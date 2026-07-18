@@ -1,0 +1,238 @@
+import { Injectable, OnDestroy } from '@angular/core';
+import { BehaviorSubject, Observable } from 'rxjs';
+import { Song, PlayMode } from '../models/song.model';
+
+@Injectable({ providedIn: 'root' })
+export class AudioService implements OnDestroy {
+  private audioCtx: AudioContext | null = null;
+  private analyser: AnalyserNode | null = null;
+
+  private _currentSong = new BehaviorSubject<Song | null>(null);
+  private _isPlaying = new BehaviorSubject<boolean>(false);
+  private _playMode = new BehaviorSubject<PlayMode>('sequential');
+  private _frequencyData = new BehaviorSubject<Uint8Array>(new Uint8Array(0));
+  private _currentTime = new BehaviorSubject<number>(0);
+  private _duration = new BehaviorSubject<number>(0);
+  private _volume = new BehaviorSubject<number>(0.8);
+
+  private audioEl: HTMLAudioElement | null = null;
+  private sourceNode: MediaElementAudioSourceNode | null = null;
+  private songs: Song[] = [];
+  private currentIndex = -1;
+  private rafId: number | null = null;
+  private smoothData: Float32Array | null = null;
+  private mediaSessionSetup = false;
+
+  readonly currentSong$: Observable<Song | null> = this._currentSong.asObservable();
+  readonly isPlaying$: Observable<boolean> = this._isPlaying.asObservable();
+  readonly playMode$: Observable<PlayMode> = this._playMode.asObservable();
+  readonly frequencyData$: Observable<Uint8Array> = this._frequencyData.asObservable();
+  readonly currentTime$: Observable<number> = this._currentTime.asObservable();
+  readonly duration$: Observable<number> = this._duration.asObservable();
+  readonly volume$: Observable<number> = this._volume.asObservable();
+
+  get currentTimeValue(): number { return this._currentTime.value; }
+  get durationValue(): number { return this._duration.value; }
+  get isPlayingValue(): boolean { return this._isPlaying.value; }
+  get frequencyDataValue(): Uint8Array { return this._frequencyData.value; }
+
+  get playModeValue(): PlayMode { return this._playMode.value; }
+  get volumeValue(): number { return this._volume.value; }
+
+  play(song: Song, allSongs: Song[]): void {
+    this.songs = allSongs;
+    this.currentIndex = allSongs.findIndex(s => s.id === song.id);
+    this.load(song);
+  }
+
+  private load(song: Song): void {
+    this.cleanupAudio();
+
+    this.audioEl = new Audio(song.url);
+    this.audioEl.volume = this._volume.value;
+    this.audioEl.crossOrigin = 'anonymous';
+
+    if (!this.audioCtx) {
+      this.audioCtx = new AudioContext();
+      this.analyser = this.audioCtx.createAnalyser();
+      this.analyser.fftSize = 256;
+      this.smoothData = new Float32Array(this.analyser.frequencyBinCount);
+    }
+
+    if (this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume();
+    }
+
+    this.sourceNode = this.audioCtx.createMediaElementSource(this.audioEl);
+    this.sourceNode.connect(this.analyser!);
+    this.analyser!.connect(this.audioCtx.destination);
+
+    this.audioEl.addEventListener('loadedmetadata', () => {
+      this._duration.next(this.audioEl!.duration);
+    });
+
+    this.audioEl.addEventListener('timeupdate', () => {
+      this._currentTime.next(this.audioEl!.currentTime);
+    });
+
+    this.audioEl.addEventListener('ended', () => this.onEnded());
+
+    this.audioEl.play().then(() => {
+      this._isPlaying.next(true);
+      this._currentSong.next(song);
+      this.startAnalysis();
+      this.setupMediaSession(song);
+    });
+  }
+
+  private onEnded(): void {
+    const mode = this._playMode.value;
+    if (mode === 'loop-one') {
+      if (this.audioEl) {
+        this.audioEl.currentTime = 0;
+        this.audioEl.play();
+      }
+      return;
+    }
+    if (this.songs.length === 0) return;
+    if (mode === 'random') {
+      this.currentIndex = Math.floor(Math.random() * this.songs.length);
+    } else if (mode === 'loop') {
+      this.currentIndex = (this.currentIndex + 1) % this.songs.length;
+    } else {
+      if (this.currentIndex < this.songs.length - 1) {
+        this.currentIndex++;
+      } else {
+        this._isPlaying.next(false);
+        return;
+      }
+    }
+    this.load(this.songs[this.currentIndex]);
+  }
+
+  togglePlay(): void {
+    if (!this.audioEl) return;
+    if (this.audioEl.paused) {
+      this.audioCtx?.resume();
+      this.audioEl.play();
+      this._isPlaying.next(true);
+      this.startAnalysis();
+    } else {
+      this.audioEl.pause();
+      this._isPlaying.next(false);
+      this.stopAnalysis();
+    }
+    this.syncMediaSessionState();
+  }
+
+  next(): void {
+    if (this.songs.length === 0) return;
+    const mode = this._playMode.value;
+    if (mode === 'random') {
+      this.currentIndex = Math.floor(Math.random() * this.songs.length);
+    } else {
+      this.currentIndex = (this.currentIndex + 1) % this.songs.length;
+    }
+    this.load(this.songs[this.currentIndex]);
+  }
+
+  prev(): void {
+    if (this.songs.length === 0) return;
+    if (this._playMode.value === 'random') {
+      this.currentIndex = Math.floor(Math.random() * this.songs.length);
+    } else {
+      this.currentIndex = (this.currentIndex - 1 + this.songs.length) % this.songs.length;
+    }
+    this.load(this.songs[this.currentIndex]);
+  }
+
+  setPlayMode(mode: PlayMode): void {
+    this._playMode.next(mode);
+  }
+
+  setVolume(v: number): void {
+    this._volume.next(v);
+    if (this.audioEl) this.audioEl.volume = v;
+  }
+
+  seek(time: number): void {
+    if (this.audioEl) this.audioEl.currentTime = time;
+  }
+
+  formatTime(s: number): string {
+    if (!s || !isFinite(s)) return '0:00';
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m}:${sec.toString().padStart(2, '0')}`;
+  }
+
+  private setupMediaSession(song: Song): void {
+    if (!('mediaSession' in navigator)) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: song.title,
+      artist: song.artist,
+      album: song.album,
+    });
+    if (this.mediaSessionSetup) return;
+    this.mediaSessionSetup = true;
+    navigator.mediaSession.setActionHandler('play', () => this.togglePlay());
+    navigator.mediaSession.setActionHandler('pause', () => this.togglePlay());
+    navigator.mediaSession.setActionHandler('previoustrack', () => this.prev());
+    navigator.mediaSession.setActionHandler('nexttrack', () => this.next());
+    navigator.mediaSession.setActionHandler('seekbackward', () => this.seek(Math.max(0, this.currentTimeValue - 5)));
+    navigator.mediaSession.setActionHandler('seekforward', () => this.seek(Math.min(this.durationValue, this.currentTimeValue + 5)));
+  }
+
+  private syncMediaSessionState(): void {
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.playbackState = this._isPlaying.value ? 'playing' : 'paused';
+    }
+  }
+
+  private startAnalysis(): void {
+    this.stopAnalysis();
+    const update = () => {
+      if (!this.analyser || !this.smoothData) return;
+      const raw = new Uint8Array(this.analyser.frequencyBinCount);
+      this.analyser.getByteFrequencyData(raw);
+      for (let i = 0; i < raw.length; i++) {
+        this.smoothData[i] += (raw[i] / 255 - this.smoothData[i]) * 0.35;
+      }
+      this._frequencyData.next(new Uint8Array(raw));
+      this.rafId = requestAnimationFrame(update);
+    };
+    update();
+  }
+
+  private stopAnalysis(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private cleanupAudio(): void {
+    this.stopAnalysis();
+    if (this.sourceNode) {
+      this.sourceNode.disconnect();
+      this.sourceNode = null;
+    }
+    if (this.audioEl) {
+      this.audioEl.pause();
+      this.audioEl.src = '';
+      this.audioEl.load();
+    }
+  }
+
+  destroy(): void {
+    this.cleanupAudio();
+    if (this.analyser) this.analyser.disconnect();
+    if (this.audioCtx) this.audioCtx.close();
+    this.audioCtx = null;
+    this.analyser = null;
+  }
+
+  ngOnDestroy(): void {
+    this.destroy();
+  }
+}

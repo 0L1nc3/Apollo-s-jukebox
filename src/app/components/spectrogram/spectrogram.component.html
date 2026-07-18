@@ -1,0 +1,32 @@
+<div class="viz-panel">
+  <div class="viz-section">
+    <canvas #canvas></canvas>
+    @if (!(audio.isPlaying$ | async)) {
+      <div class="idle-text">
+        <span class="pulse material-icons">graphic_eq</span>
+        <p>Espectrograma</p>
+      </div>
+    }
+  </div>
+  <div class="cover-section">
+    @if (currentSong$ | async; as song) {
+      @if (song.coverUrl) {
+        <img
+          [src]="song.coverUrl"
+          [alt]="song.title"
+          class="cover-art"
+          (error)="onCoverError(song)"
+        />
+      } @else {
+        <div class="cover-placeholder">
+          <span class="cover-icon material-icons">music_note</span>
+          <span class="cover-label">{{ song.title }}</span>
+        </div>
+      }
+    } @else {
+      <div class="cover-placeholder">
+        <span class="cover-icon material-icons">album</span>
+      </div>
+    }
+  </div>
+</div>

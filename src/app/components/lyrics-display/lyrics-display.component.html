@@ -1,0 +1,85 @@
+<div class="lyrics-panel">
+  <div class="lyrics-header">
+    <h3>Letra</h3>
+    @if (currentSong) {
+      <span class="track-name"
+        >{{ currentSong.title }} - {{ currentSong.artist }}</span
+      >
+    }
+  </div>
+
+  @if (searching()) {
+    <div class="searching-state">
+      <div class="spinner"></div>
+      <span>Buscando letra online...</span>
+    </div>
+  } @else if (isSynced) {
+    <div class="lyrics-body synced" #lyricsBody>
+      @if (lyricLines.length === 0) {
+        <div class="no-lyrics">
+          <span class="icon material-icons">notes</span>
+          <p>Sin letra sincronizada</p>
+          <small>Los timings del .lrc no se pudieron parsear</small>
+        </div>
+      } @else {
+        <div class="lyric-scroll">
+          @for (item of lyricLines; track item.time; let i = $index) {
+            <div
+              class="lyric-line"
+              [class.active]="i === currentLineIndex"
+              [class.past]="i < currentLineIndex"
+              [class.future]="i > currentLineIndex"
+              [class.near]="
+                i === currentLineIndex + 1 || i === currentLineIndex - 1
+              "
+            >
+              {{ item.text }}
+            </div>
+          }
+        </div>
+      }
+    </div>
+  } @else if (hasPlainText) {
+    <div class="lyrics-body plain">
+      <div class="plain-text">{{ currentSong?.lyricsRaw }}</div>
+    </div>
+  } @else if (currentSong) {
+    <div class="no-lyrics">
+      <span class="icon material-icons">search</span>
+      <p>Sin letra local</p>
+      <small>Busca online o carga un .lrc manualmente</small>
+
+      <div class="actions">
+        <button
+          class="action-btn primary"
+          (click)="searchLyricsOnline()"
+          [disabled]="searching()"
+        >
+          <span class="material-icons">language</span> Buscar letra online
+        </button>
+        <label class="action-btn secondary">
+          <span class="material-icons">file_upload</span> Cargar .lrc
+          <input
+            type="file"
+            accept=".lrc,.txt"
+            (change)="uploadLyrics($event)"
+            hidden
+          />
+        </label>
+      </div>
+
+      @if (searchError()) {
+        <div class="error-msg">{{ searchError() }}</div>
+      }
+
+      @if (apiSource()) {
+        <div class="source-info">Fuente: {{ apiSource() }}</div>
+      }
+    </div>
+  } @else {
+    <div class="no-lyrics">
+      <span class="icon material-icons">mic</span>
+      <p>Selecciona una canción para ver la letra</p>
+    </div>
+  }
+</div>

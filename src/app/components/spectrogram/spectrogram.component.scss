@@ -1,0 +1,92 @@
+:host {
+  display: flex;
+  height: 100%;
+}
+.viz-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  background: #050505;
+}
+.viz-section {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+  overflow: hidden;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.idle-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #333;
+  pointer-events: none;
+}
+.idle-text p {
+  margin: 0.5rem 0 0;
+  font-size: 0.7rem;
+  color: #444;
+}
+.pulse {
+  font-size: 2rem;
+  color: #dc143c;
+  animation: pulse 2s ease-in-out infinite;
+  opacity: 0.3;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 0.6;
+  }
+}
+.cover-section {
+  flex: 0 0 auto;
+  height: 35%;
+  max-height: 160px;
+  min-height: 80px;
+  border-top: 1px solid #1a1a1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.cover-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cover-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  color: #444;
+  text-align: center;
+  padding: 0.5rem;
+}
+.cover-icon {
+  font-size: 2rem;
+  opacity: 0.4;
+}
+.cover-label {
+  font-size: 0.65rem;
+  color: #555;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}

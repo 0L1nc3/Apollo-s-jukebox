@@ -1,0 +1,43 @@
+<div class="file-loader">
+  @if (cachedCount() > 0 && !loading()) {
+    <div class="cache-info">
+      <span class="cache-icon material-icons">save</span>
+      <span class="cache-text"
+        ><strong>{{ cachedCount() }}</strong> canciones en caché</span
+      >
+      <button class="change-btn" (click)="pickFolder()">
+        <span class="material-icons">folder_open</span> Cambiar carpeta
+      </button>
+    </div>
+  } @else {
+    <div
+      class="drop-zone"
+      (click)="fileInput.click()"
+      (dragover)="$event.preventDefault()"
+      (drop)="onDrop($event)"
+    >
+      <input
+        #fileInput
+        type="file"
+        webkitdirectory
+        multiple
+        accept=".mp3,.flac,.lrc"
+        (change)="onFilesSelected($event)"
+        hidden
+      />
+      <span class="icon material-icons">folder_open</span>
+      <p>Selecciona carpeta con .mp3, .flac</p>
+    </div>
+  }
+  @if (loading()) {
+    <div class="loading">
+      <div class="spinner"></div>
+      <span>{{ loadingMsg() }}</span>
+    </div>
+  }
+  @if (loadedCount() > 0 && !loading()) {
+    <div class="stats">
+      Canciones cargadas: <strong>{{ loadedCount() }}</strong>
+    </div>
+  }
+</div>

@@ -1,0 +1,55 @@
+<div class="player-bar">
+  <div class="now-playing">
+    @if (currentSong$ | async; as song) {
+      <div class="track-info">
+        <span class="track-title">{{ song.title }}</span>
+        <span class="track-artist">{{ song.artist }}</span>
+      </div>
+    } @else {
+      <div class="track-info muted">Ninguna canción seleccionada</div>
+    }
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn" (click)="prev()" title="Anterior">⏮</button>
+    <button class="ctrl-btn play-btn" (click)="togglePlay()" title="Play/Pause">
+      {{ (isPlaying$ | async) ? "⏸" : "▶" }}
+    </button>
+    <button class="ctrl-btn" (click)="next()" title="Siguiente">⏭</button>
+  </div>
+
+  <div class="mode-selector">
+    @for (mode of modes; track mode.value) {
+      <button
+        class="mode-btn"
+        [class.active]="(playMode$ | async) === mode.value"
+        (click)="setMode(mode.value)"
+        [title]="mode.label"
+      >
+        {{ mode.icon }}
+      </button>
+    }
+  </div>
+
+  <div class="progress">
+    <span class="time">{{ formatTime(currentTime$ | async) }}</span>
+    <div class="seekbar" (click)="seek($event)" #seekbar>
+      <div class="seek-fill" [style.width.%]="progress()"></div>
+      <div class="seek-thumb" [style.left.%]="progress()"></div>
+    </div>
+    <span class="time">{{ formatTime(duration$ | async) }}</span>
+  </div>
+
+  <div class="volume">
+    <span class="vol-icon">🔊</span>
+    <input
+      type="range"
+      min="0"
+      max="1"
+      step="0.01"
+      [value]="(volume$ | async) ?? 0.8"
+      (input)="setVolume($event)"
+      class="vol-slider"
+    />
+  </div>
+</div>

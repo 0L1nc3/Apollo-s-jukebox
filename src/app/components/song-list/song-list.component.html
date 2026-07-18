@@ -1,0 +1,60 @@
+<div class="song-list">
+  <div class="list-header">
+    <h3>Lista de Canciones</h3>
+    <div class="search-box">
+      <span class="search-icon material-icons">search</span>
+      <input
+        type="text"
+        placeholder="Buscar canciones..."
+        [(ngModel)]="searchTerm"
+        (ngModelChange)="onSearch()"
+        class="search-input"
+      />
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th (click)="sort('title')" class="sortable">
+            Título <span class="sort-icon">{{ sortIcon("title") }}</span>
+          </th>
+          <th (click)="sort('artist')" class="sortable">
+            Artista <span class="sort-icon">{{ sortIcon("artist") }}</span>
+          </th>
+          <th (click)="sort('album')" class="sortable">
+            Álbum <span class="sort-icon">{{ sortIcon("album") }}</span>
+          </th>
+          <th (click)="sort('year')" class="sortable">
+            Año <span class="sort-icon">{{ sortIcon("year") }}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (song of filteredSongs$ | async; track song.id; let i = $index) {
+          <tr
+            (dblclick)="play(song)"
+            [class.active]="(currentSong$ | async)?.id === song.id"
+          >
+            <td class="num">{{ i + 1 }}</td>
+            <td class="title">{{ song.title }}</td>
+            <td>{{ song.artist }}</td>
+            <td>{{ song.album }}</td>
+            <td>{{ song.year || "-" }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty">
+              {{
+                searchTerm
+                  ? 'Sin resultados para "' + searchTerm + '"'
+                  : "No hay canciones. Selecciona una carpeta."
+              }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
