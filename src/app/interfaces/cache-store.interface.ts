@@ -1,4 +1,4 @@
-import { Song } from '../models/song.model';
+import { Song, LyricLine } from '../models/song.model';
 
 export interface ICacheStore {
   saveSongs(songs: Song[]): Promise<void>;
@@ -6,4 +6,9 @@ export interface ICacheStore {
   hasCachedSongs(): Promise<boolean>;
   clearCache(): Promise<void>;
   getCachedCount(): Promise<number>;
+  updateSongLyrics(
+    id: string,
+    lyricsRaw?: string,
+    lrcTimings?: LyricLine[],
+  ): Promise<void>;
 }

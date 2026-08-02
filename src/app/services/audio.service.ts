@@ -4,6 +4,7 @@ import { Song, PlayMode } from '../models/song.model';
 import { IAudioPlayer } from '../interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from '../interfaces/playback-orchestrator.interface';
 import { IAudioAnalyzer } from '../interfaces/audio-analyzer.interface';
+import { formatTime } from '../utils/lrc-utils';
 
 @Injectable({ providedIn: 'root' })
 export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestrator, IAudioAnalyzer {
@@ -80,11 +81,18 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
 
     this.audioEl.addEventListener('ended', () => this.onEnded());
 
+    this.audioEl.addEventListener('error', () => {
+      this._isPlaying.next(false);
+      this.stopAnalysis();
+    });
+
     this.audioEl.play().then(() => {
       this._isPlaying.next(true);
       this._currentSong.next(song);
       this.startAnalysis();
       this.setupMediaSession(song);
+    }).catch(() => {
+      this._isPlaying.next(false);
     });
   }
 
@@ -163,10 +171,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   }
 
   formatTime(s: number): string {
-    if (!s || !isFinite(s)) return '0:00';
-    const m = Math.floor(s / 60);
-    const sec = Math.floor(s % 60);
-    return `${m}:${sec.toString().padStart(2, '0')}`;
+    return formatTime(s);
   }
 
   private setupMediaSession(song: Song): void {
@@ -198,10 +203,13 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
       if (!this.analyser || !this.smoothData) return;
       const raw = new Uint8Array(this.analyser.frequencyBinCount);
       this.analyser.getByteFrequencyData(raw);
+      const out = new Uint8Array(this.smoothData.length);
       for (let i = 0; i < raw.length; i++) {
-        this.smoothData[i] += (raw[i] / 255 - this.smoothData[i]) * 0.35;
+        const target = raw[i] / 255;
+        this.smoothData[i] += (target - this.smoothData[i]) * 0.35;
+        out[i] = Math.round(this.smoothData[i] * 255);
       }
-      this._frequencyData.next(new Uint8Array(raw));
+      this._frequencyData.next(out);
       this.rafId = requestAnimationFrame(update);
     };
     update();

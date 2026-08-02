@@ -10,7 +10,8 @@ import {
 import { CommonModule } from '@angular/common';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
 import { ILyricsService } from '../../interfaces/lyrics-service.interface';
-import { AUDIO_PLAYER, LYRICS_SERVICE } from '../../interfaces/tokens';
+import { ICacheStore } from '../../interfaces/cache-store.interface';
+import { AUDIO_PLAYER, LYRICS_SERVICE, CACHE_STORE } from '../../interfaces/tokens';
 import { Song, LyricLine } from '../../models/song.model';
 import { Subscription } from 'rxjs';
 
@@ -24,6 +25,7 @@ import { Subscription } from 'rxjs';
 export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private lyricsService = inject<ILyricsService>(LYRICS_SERVICE);
+  private cacheStore = inject<ICacheStore>(CACHE_STORE);
   @ViewChild('lyricsBody', { static: false })
   lyricsBodyRef?: ElementRef<HTMLElement>;
 
@@ -38,6 +40,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
 
   private subs: Subscription[] = [];
   private autoSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  private searchingSongId: string | null = null;
 
   ngAfterViewInit(): void {
     this.subs.push(
@@ -50,6 +53,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
         this.searching.set(false);
         this.searchError.set('');
         this.apiSource.set('');
+        this.searchingSongId = null;
 
         if (this.autoSearchTimer) clearTimeout(this.autoSearchTimer);
         if (song && !this.isSynced && !this.hasPlainText) {
@@ -81,10 +85,16 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   async searchLyricsOnline(): Promise<void> {
     const song = this.currentSong;
     if (!song) return;
+    this.searchingSongId = song.id;
     this.searching.set(true);
     this.searchError.set('');
 
     const result = await this.lyricsService.searchLyricsOnline(song.artist, song.title, song.album);
+    if (this.searchingSongId !== song.id || this.currentSong?.id !== song.id) {
+      this.searching.set(false);
+      this.searchError.set('');
+      return;
+    }
     if (result) {
       this.applyApiLyrics(result.raw, result.timings, result.source);
       this.searching.set(false);
@@ -107,6 +117,19 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     this.isSynced = timings.length > 0;
     this.hasPlainText = !this.isSynced;
     this.apiSource.set(source);
+    this.persistLyrics(song.id, raw, timings);
+  }
+
+  private persistLyrics(
+    id: string,
+    raw: string,
+    timings: LyricLine[],
+  ): void {
+    void this.cacheStore
+      .updateSongLyrics(id, raw, timings)
+      .catch(() => {
+        /* la persistencia es best-effort */
+      });
   }
 
   uploadLyrics(event: Event): void {
@@ -124,10 +147,12 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
         this.lyricLines = parsed;
         this.isSynced = true;
         this.hasPlainText = false;
+        this.persistLyrics(song.id, content, parsed);
       } else {
         this.currentSong!.lyricsRaw = content;
         this.hasPlainText = true;
         this.isSynced = false;
+        this.persistLyrics(this.currentSong!.id, content, []);
       }
     };
     reader.readAsText(file);

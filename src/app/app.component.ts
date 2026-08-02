@@ -10,8 +10,9 @@ import { IPlaybackOrchestrator } from './interfaces/playback-orchestrator.interf
 import { ISongRepository } from './interfaces/song-repository.interface';
 import { ICacheStore } from './interfaces/cache-store.interface';
 import { IColorPaletteService } from './interfaces/color-palette.interface';
-import { Song } from './models/song.model';
-import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE, COLOR_PALETTE_SERVICE } from './interfaces/tokens';
+import { IPreferencesService } from './interfaces/preferences.interface';
+import { Song, PlayMode, ThemeName } from './models/song.model';
+import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE, COLOR_PALETTE_SERVICE, PREFERENCES_SERVICE } from './interfaces/tokens';
 
 @Component({
   selector: 'app-root',
@@ -413,8 +414,18 @@ export class AppComponent implements OnInit {
   private cacheStore = inject<ICacheStore>(CACHE_STORE);
   protected songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private colorPalette = inject<IColorPaletteService>(COLOR_PALETTE_SERVICE);
+  private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
 
   async ngOnInit(): Promise<void> {
+    const savedTheme = this.preferences.loadTheme();
+    if (savedTheme) this.setTheme(savedTheme);
+
+    const savedVolume = this.preferences.loadVolume();
+    if (savedVolume !== null) this.player.setVolume(savedVolume);
+
+    const savedMode = this.preferences.loadPlayMode();
+    if (savedMode) this.orchestrator.setPlayMode(savedMode);
+
     const hasCache = await this.cacheStore.hasCachedSongs();
     if (hasCache) {
       const songs = await this.cacheStore.loadSongs();
@@ -448,11 +459,16 @@ export class AppComponent implements OnInit {
   prev(): void {
     this.orchestrator.prev();
   }
-  setMode(m: any): void {
+  setMode(m: PlayMode): void {
     this.orchestrator.setPlayMode(m);
+    this.preferences.savePlayMode(m);
   }
   setVolume(e: Event): void {
-    this.player.setVolume(parseFloat((e.target as HTMLInputElement).value));
+    this.setVolumeValue(parseFloat((e.target as HTMLInputElement).value));
+  }
+  private setVolumeValue(v: number): void {
+    this.player.setVolume(v);
+    this.preferences.saveVolume(v);
   }
   seek(e: MouseEvent): void {
     const bar = e.currentTarget as HTMLElement;
@@ -473,8 +489,9 @@ export class AppComponent implements OnInit {
     return active ? active : 'dark';
   }
 
-  setTheme(theme: 'dark' | 'light' | 'dynamic'): void {
+  setTheme(theme: ThemeName): void {
     document.documentElement.setAttribute('data-theme', theme);
+    this.preferences.saveTheme(theme);
     if (theme === 'dynamic') {
       this.applyDynamicPalette(this.activeSong);
     } else {
@@ -534,11 +551,11 @@ export class AppComponent implements OnInit {
         break;
       case 'ArrowUp':
         event.preventDefault();
-        this.player.setVolume(Math.min(1, this.player.volumeValue + 0.05));
+        this.setVolumeValue(Math.min(1, this.player.volumeValue + 0.05));
         break;
       case 'ArrowDown':
         event.preventDefault();
-        this.player.setVolume(Math.max(0, this.player.volumeValue - 0.05));
+        this.setVolumeValue(Math.max(0, this.player.volumeValue - 0.05));
         break;
       case 'MediaPlayPause':
         event.preventDefault();

@@ -1,9 +1,10 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
-import { AUDIO_PLAYER, SONG_REPOSITORY } from '../../interfaces/tokens';
+import { AUDIO_PLAYER, SONG_REPOSITORY, PREFERENCES_SERVICE } from '../../interfaces/tokens';
 import { ISongRepository } from '../../interfaces/song-repository.interface';
+import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { Song, SortField } from '../../models/song.model';
 import { map } from 'rxjs/operators';
 import { Observable } from 'rxjs';
@@ -15,16 +16,23 @@ import { Observable } from 'rxjs';
   templateUrl: 'song-list.component.html',
   styleUrls: ['song-list.component.scss'],
 })
-export class SongListComponent {
+export class SongListComponent implements OnInit {
   private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
+  private prefs = inject<IPreferencesService>(PREFERENCES_SERVICE);
   currentSong$ = this.player.currentSong$;
   searchTerm = '';
 
   private allSongs$ = this.songRepo.songs$;
   filteredSongs$: Observable<Song[]> = this.allSongs$;
 
+  ngOnInit(): void {
+    this.searchTerm = this.prefs.loadSearch();
+    this.onSearch();
+  }
+
   onSearch(): void {
+    this.prefs.saveSearch(this.searchTerm);
     const term = this.searchTerm.toLowerCase().trim();
     this.filteredSongs$ = this.allSongs$.pipe(
       map((songs) => {

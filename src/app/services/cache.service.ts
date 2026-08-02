@@ -120,6 +120,33 @@ export class CacheService implements ICacheStore {
     });
   }
 
+  async updateSongLyrics(
+    id: string,
+    lyricsRaw?: string,
+    lrcTimings?: { time: number; text: string }[],
+  ): Promise<void> {
+    const db = await openDB();
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const existing = await new Promise<StoredSong | undefined>((resolve, reject) => {
+      const req = store.get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (!existing) {
+      db.close();
+      return;
+    }
+    if (lyricsRaw !== undefined) existing.lyricsRaw = lyricsRaw;
+    if (lrcTimings !== undefined) existing.lrcTimings = lrcTimings;
+    store.put(existing);
+
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+
   async hasCachedSongs(): Promise<boolean> {
     const db = await openDB();
     const tx = db.transaction(STORE_NAME, 'readonly');

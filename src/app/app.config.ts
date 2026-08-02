@@ -10,6 +10,7 @@ import {
   METADATA_EXTRACTOR,
   METADATA_SERVICE,
   COLOR_PALETTE_SERVICE,
+  PREFERENCES_SERVICE,
 } from './interfaces/tokens';
 import { AudioService } from './services/audio.service';
 import { SongService } from './services/song.service';
@@ -20,6 +21,7 @@ import { MusicMetadataBrowserExtractor } from './services/metadata/music-metadat
 import { CoverArtExtractor } from './services/metadata/cover-art-extractor';
 import { MetadataService } from './services/metadata/metadata.service';
 import { ColorPaletteService } from './services/color-palette.service';
+import { PreferencesService } from './services/preferences.service';
 import { LRCLIBProvider } from './services/lyrics/providers/lrclib-provider';
 import { LyricsOvhProvider } from './services/lyrics/providers/lyrics-ovh-provider';
 
@@ -33,6 +35,7 @@ export const appConfig: ApplicationConfig = {
     { provide: CACHE_STORE, useExisting: CacheService },
     { provide: LYRICS_SERVICE, useExisting: LyricsService },
     { provide: COLOR_PALETTE_SERVICE, useClass: ColorPaletteService },
+    { provide: PREFERENCES_SERVICE, useExisting: PreferencesService },
     { provide: METADATA_EXTRACTOR, useClass: FlacMetadataExtractor, multi: true },
     { provide: METADATA_EXTRACTOR, useClass: MusicMetadataBrowserExtractor, multi: true },
     { provide: METADATA_EXTRACTOR, useClass: CoverArtExtractor, multi: true },

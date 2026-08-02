@@ -8,9 +8,7 @@ export class LRCLIBProvider implements ILyricsProvider {
     const params = new URLSearchParams({ artist_name: artist, track_name: title });
     if (album && album !== 'Desconocido') params.set('album_name', album);
     try {
-      const res = await fetch(`https://lrclib.net/api/get?${params}`, {
-        headers: { 'User-Agent': 'KaraokeApp/1.0' },
-      });
+      const res = await fetch(`https://lrclib.net/api/get?${params}`);
       if (!res.ok) return null;
       const data = await res.json();
       if (data.syncedLyrics) {

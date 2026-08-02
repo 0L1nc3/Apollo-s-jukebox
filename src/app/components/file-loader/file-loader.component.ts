@@ -111,7 +111,6 @@ export class FileLoaderComponent implements OnInit {
 
     this.loading.set(true);
     this.loadingMsg.set('Procesando archivos...');
-    const songs: Song[] = [];
 
     const getBaseName = (name: string) =>
       name.replace(/\.\w+$/, '').toLowerCase();
@@ -155,33 +154,47 @@ export class FileLoaderComponent implements OnInit {
       }
     }
 
-    for (const file of audioFiles) {
-      let lyricsRaw: string | undefined;
-      let lrcTimings: LyricLine[] | undefined;
-      const baseName = getBaseName(file.name);
-      if (lrcMap.has(baseName)) {
-        lyricsRaw = lrcMap.get(baseName);
-        const parsed = parseLRC(lyricsRaw!);
-        if (parsed.length > 0) lrcTimings = parsed;
+    const CONCURRENCY = 4;
+    const songs: Song[] = new Array(audioFiles.length);
+    let cursor = 0;
+    const worker = async (): Promise<void> => {
+      while (cursor < audioFiles.length) {
+        const index = cursor++;
+        const file = audioFiles[index];
+
+        let lyricsRaw: string | undefined;
+        let lrcTimings: LyricLine[] | undefined;
+        const baseName = getBaseName(file.name);
+        if (lrcMap.has(baseName)) {
+          lyricsRaw = lrcMap.get(baseName);
+          const parsed = parseLRC(lyricsRaw!);
+          if (parsed.length > 0) lrcTimings = parsed;
+        }
+
+        const meta = await this.metadataService.extractMetadata(file);
+
+        songs[index] = {
+          id: crypto.randomUUID(),
+          title: (meta.title || file.name.replace(/\.(mp3|flac)$/i, '')).replace(/\0/g, ''),
+          artist: (meta.artist || 'Desconocido').replace(/\0/g, ''),
+          album: (meta.album || 'Desconocido').replace(/\0/g, ''),
+          year: meta.year || 0,
+          genre: (meta.genre || 'Desconocido').replace(/\0/g, ''),
+          duration: meta.duration || 0,
+          file,
+          url: URL.createObjectURL(file),
+          coverUrl: meta.coverUrl || pickCover(file),
+          lyricsRaw,
+          lrcTimings,
+        };
       }
+    };
 
-      const meta = await this.metadataService.extractMetadata(file);
-
-      songs.push({
-        id: crypto.randomUUID(),
-        title: (meta.title || file.name.replace(/\.(mp3|flac)$/i, '')).replace(/\0/g, ''),
-        artist: (meta.artist || 'Desconocido').replace(/\0/g, ''),
-        album: (meta.album || 'Desconocido').replace(/\0/g, ''),
-        year: meta.year || 0,
-        genre: (meta.genre || 'Desconocido').replace(/\0/g, ''),
-        duration: meta.duration || 0,
-        file,
-        url: URL.createObjectURL(file),
-        coverUrl: meta.coverUrl || pickCover(file),
-        lyricsRaw,
-        lrcTimings,
-      });
-    }
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, audioFiles.length) }, () =>
+        worker(),
+      ),
+    );
 
     this.loadingMsg.set('Guardando en caché...');
     await this.cacheService.saveSongs(songs);

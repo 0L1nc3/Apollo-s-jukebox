@@ -9,6 +9,7 @@ import { IMetadataExtractor } from './metadata-extractor.interface';
 import { ILyricsService } from './lyrics-service.interface';
 import { ILyricsProvider } from './lyrics-provider.interface';
 import { IColorPaletteService } from './color-palette.interface';
+import { IPreferencesService } from './preferences.interface';
 
 export const AUDIO_PLAYER = new InjectionToken<IAudioPlayer>('AUDIO_PLAYER');
 export const PLAYBACK_ORCHESTRATOR = new InjectionToken<IPlaybackOrchestrator>('PLAYBACK_ORCHESTRATOR');
@@ -20,3 +21,4 @@ export const METADATA_EXTRACTOR = new InjectionToken<IMetadataExtractor[]>('META
 export const LYRICS_SERVICE = new InjectionToken<ILyricsService>('LYRICS_SERVICE');
 export const LYRICS_PROVIDER = new InjectionToken<ILyricsProvider[]>('LYRICS_PROVIDER');
 export const COLOR_PALETTE_SERVICE = new InjectionToken<IColorPaletteService>('COLOR_PALETTE_SERVICE');
+export const PREFERENCES_SERVICE = new InjectionToken<IPreferencesService>('PREFERENCES_SERVICE');

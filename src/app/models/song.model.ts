@@ -21,3 +21,4 @@ export interface Song {
 export type SortField = 'title' | 'artist' | 'album' | 'year' | 'genre' | 'duration';
 export type SortDirection = 'asc' | 'desc';
 export type PlayMode = 'sequential' | 'random' | 'loop' | 'loop-one';
+export type ThemeName = 'dark' | 'light' | 'dynamic';
