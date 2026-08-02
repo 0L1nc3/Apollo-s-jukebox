@@ -1,9 +1,9 @@
 import { Component, signal, inject, OnInit } from '@angular/core';
 import { Song, LyricLine } from '../../models/song.model';
-import { CacheService } from '../../services/cache.service';
 import { ISongRepository } from '../../interfaces/song-repository.interface';
 import { IMetadataService } from '../../interfaces/metadata-service.interface';
-import { METADATA_SERVICE, SONG_REPOSITORY } from '../../interfaces/tokens';
+import { ICacheStore } from '../../interfaces/cache-store.interface';
+import { METADATA_SERVICE, SONG_REPOSITORY, CACHE_STORE } from '../../interfaces/tokens';
 import { parseLRC } from '../../utils/lrc-utils';
 
 const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
@@ -17,7 +17,7 @@ const COVER_RANK = ['cover.', 'folder.', 'front.', 'image.'];
 })
 export class FileLoaderComponent implements OnInit {
   private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
-  private cacheService = inject(CacheService);
+  private cacheStore = inject<ICacheStore>(CACHE_STORE);
   private metadataService = inject<IMetadataService>(METADATA_SERVICE);
   loading = signal(false);
   loadingMsg = signal('Cargando...');
@@ -25,9 +25,9 @@ export class FileLoaderComponent implements OnInit {
   cachedCount = signal(0);
 
   async ngOnInit(): Promise<void> {
-    const hasCache = await this.cacheService.hasCachedSongs();
+    const hasCache = await this.cacheStore.hasCachedSongs();
     if (hasCache) {
-      const count = await this.cacheService.getCachedCount();
+      const count = await this.cacheStore.getCachedCount();
       this.cachedCount.set(count);
     }
   }
@@ -197,7 +197,7 @@ export class FileLoaderComponent implements OnInit {
     );
 
     this.loadingMsg.set('Guardando en caché...');
-    await this.cacheService.saveSongs(songs);
+    await this.cacheStore.saveSongs(songs);
 
     this.songRepo.setSongs(songs);
     this.loadedCount.set(songs.length);

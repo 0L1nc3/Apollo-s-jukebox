@@ -161,7 +161,7 @@ export class ColorPaletteService implements IColorPaletteService {
     root.setProperty('--rgb-brand-dark', this.rgbStringOf(this.mixRgb(p.brandRgb, p.bgRgb, 0.5)));
     root.setProperty('--rgb-brand-dimmer', this.rgbStringOf(this.mixRgb(p.brandRgb, p.bgRgb, 0.75)));
     root.setProperty('--rgb-brand-accent', p.accentRgb);
-    root.setProperty('--rgb-text-highest', '255, 255, 255');
+    root.setProperty('--rgb-text-highest', p.textRgb);
   }
 
   clear(): void {

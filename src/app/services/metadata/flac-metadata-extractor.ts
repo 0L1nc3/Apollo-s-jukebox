@@ -1,5 +1,5 @@
 import { IMetadataExtractor, MetadataResult } from '../../interfaces/metadata-extractor.interface';
-import { parseFlacBuffer } from '../flac-parser';
+import { FlacPicture, parseFlacBuffer } from '../flac-parser';
 
 export class FlacMetadataExtractor implements IMetadataExtractor {
   canHandle(file: File): boolean {
@@ -7,11 +7,13 @@ export class FlacMetadataExtractor implements IMetadataExtractor {
   }
 
   async extract(file: File): Promise<MetadataResult> {
-    const chunk = file.slice(0, 200 * 1024);
-    const buf = await chunk.arrayBuffer();
-    const tags = parseFlacBuffer(buf);
+    const sliceSize = Math.min(file.size, 5 * 1024 * 1024);
+    let tags = parseFlacBuffer(await file.slice(0, sliceSize).arrayBuffer());
+    if (!tags?.picture && file.size > sliceSize) {
+      tags = parseFlacBuffer(await file.arrayBuffer());
+    }
     if (!tags) return {};
-    return {
+    const result: MetadataResult = {
       title: tags.title,
       artist: tags.artist,
       album: tags.album,
@@ -19,5 +21,18 @@ export class FlacMetadataExtractor implements IMetadataExtractor {
       genre: tags.genre,
       duration: tags.duration,
     };
+    const coverUrl = this.pictureToUrl(tags.picture);
+    if (coverUrl) result.coverUrl = coverUrl;
+    return result;
+  }
+
+  private pictureToUrl(picture?: FlacPicture): string | undefined {
+    if (!picture || picture.data.length === 0) return undefined;
+    try {
+      const type = picture.mime || 'image/jpeg';
+      return URL.createObjectURL(new Blob([picture.data], { type }));
+    } catch {
+      return undefined;
+    }
   }
 }
