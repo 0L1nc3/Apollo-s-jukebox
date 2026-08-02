@@ -6,12 +6,27 @@
   display: flex;
   flex-direction: column;
   flex: 1;
-  background: #050505;
+  background: var(--bg-canvas);
+}
+.cover-section {
+  position: relative;
+  flex: 0 0 auto;
+  height: 60%;
+  min-height: 90px;
+  border-bottom: 1px solid var(--border-default);
+  overflow: hidden;
+}
+.cover-section canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .viz-section {
   position: relative;
   flex: 1;
+  width: 100%;
   min-height: 200px;
+  max-height: 40%;
   overflow: hidden;
 }
 canvas {
@@ -26,17 +41,17 @@ canvas {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #333;
+  color: var(--text-subtle);
   pointer-events: none;
 }
 .idle-text p {
   margin: 0.5rem 0 0;
-  font-size: 0.7rem;
-  color: #444;
+  font-size: var(--font-xs);
+  color: var(--text-fainter);
 }
 .pulse {
-  font-size: 2rem;
-  color: #dc143c;
+  font-size: var(--font-8xl);
+  color: var(--brand);
   animation: pulse 2s ease-in-out infinite;
   opacity: 0.3;
 }
@@ -51,16 +66,29 @@ canvas {
     opacity: 0.6;
   }
 }
-.cover-section {
-  flex: 0 0 auto;
-  height: 35%;
-  max-height: 160px;
-  min-height: 80px;
-  border-top: 1px solid #1a1a1a;
+.cover-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.5rem;
+  background: var(--gradient-cover-caption);
+  color: var(--text-highest);
+  font-size: var(--font-sm);
+  pointer-events: none;
+}
+.cover-caption .material-icons {
+  font-size: var(--font-base);
+  opacity: 0.8;
+}
+.cover-title {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cover-art {
   width: 100%;
@@ -74,19 +102,31 @@ canvas {
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
-  color: #444;
+  color: var(--text-subtle);
   text-align: center;
   padding: 0.5rem;
 }
 .cover-icon {
-  font-size: 2rem;
+  font-size: var(--font-8xl);
   opacity: 0.4;
 }
 .cover-label {
-  font-size: 0.65rem;
-  color: #555;
+  font-size: var(--font-2xs);
+  color: var(--text-faint);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
+}
+
+/* Responsive: give the visualizer room on short viewports */
+@media (max-height: 560px) {
+  .viz-section {
+    min-height: 120px;
+  }
+}
+@media (max-height: 400px) {
+  .viz-section {
+    min-height: 90px;
+  }
 }

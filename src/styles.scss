@@ -1,4 +1,4 @@
-@use 'material-icons/iconfont/material-icons';
+@use './theme/tokens' as *;
 
 *,
 *::before,
@@ -6,21 +6,22 @@
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   height: 100%;
-  background: #0a0a0a;
-  color: #e0e0e0;
+  background: var(--bg-app);
+  color: var(--text-high);
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  font-size: 14px;
+  font-size: var(--font-body);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 
 .material-icons {
-  font-size: 1.3rem;
+  font-size: var(--font-5xl);
   vertical-align: middle;
   line-height: 1;
 }
@@ -31,14 +32,14 @@ html, body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #111;
+  background: var(--scroll-track);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #333;
+  background: var(--scroll-thumb);
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #555;
+  background: var(--scroll-thumb-hover);
 }

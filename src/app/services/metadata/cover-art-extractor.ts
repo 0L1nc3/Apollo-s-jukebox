@@ -9,31 +9,61 @@ export class CoverArtExtractor implements IMetadataExtractor {
   }
 
   async extract(file: File): Promise<MetadataResult> {
-    try {
-      const fullBuf = await file.arrayBuffer();
-      const mm = await mmb.parseBuffer(
-        new Uint8Array(fullBuf),
-        { path: file.name },
-        { skipCovers: false },
-      );
-      return { coverUrl: this.extractCoverUrl(mm) };
-    } catch {
-      try {
-        const mm = await mmb.parseBlob(file, { skipCovers: false });
-        return { coverUrl: this.extractCoverUrl(mm) };
-      } catch {
-        return {};
-      }
-    }
+    const picture = await this.readPicture(file);
+    if (!picture) return {};
+    const coverUrl = this.toObjectURL(picture);
+    return coverUrl ? { coverUrl } : {};
   }
 
-  private extractCoverUrl(mm: mmb.IAudioMetadata): string | undefined {
-    if (!mm.common.picture?.length) return undefined;
-    const pic = mm.common.picture[0];
-    const mime = pic.format?.startsWith('image/') ? pic.format : 'image/jpeg';
-    const bytes = new Uint8Array(pic.data.length);
-    bytes.set(pic.data);
-    const blob = new Blob([bytes], { type: mime });
-    return URL.createObjectURL(blob);
+  private async readPicture(file: File): Promise<Uint8Array | undefined> {
+    const attempts: Array<() => Promise<mmb.IAudioMetadata>> = [
+      () => this.parseSlice(file),
+      () => this.parseWhole(file),
+      () => this.parseBlob(file),
+    ];
+
+    for (const attempt of attempts) {
+      try {
+        const mm = await attempt();
+        const pic = mm.common.picture?.[0];
+        if (pic && pic.data && pic.data.length > 0) {
+          return this.ensureBytes(pic.data);
+        }
+      } catch {
+        // try next strategy
+      }
+    }
+    return undefined;
+  }
+
+  private parseSlice(file: File): Promise<mmb.IAudioMetadata> {
+    const chunk = file.slice(0, Math.min(file.size, 5 * 1024 * 1024));
+    return chunk
+      .arrayBuffer()
+      .then((buf) => mmb.parseBuffer(new Uint8Array(buf), { path: file.name }));
+  }
+
+  private parseWhole(file: File): Promise<mmb.IAudioMetadata> {
+    return file.arrayBuffer().then(
+      (buf) => mmb.parseBuffer(new Uint8Array(buf), { path: file.name }),
+    );
+  }
+
+  private parseBlob(file: File): Promise<mmb.IAudioMetadata> {
+    return mmb.parseBlob(file);
+  }
+
+  private ensureBytes(data: Uint8Array | ArrayBuffer): Uint8Array {
+    if (data instanceof Uint8Array) return data;
+    if (data instanceof ArrayBuffer) return new Uint8Array(data);
+    return new Uint8Array(data);
+  }
+
+  private toObjectURL(bytes: Uint8Array): string | undefined {
+    try {
+      return URL.createObjectURL(new Blob([bytes]));
+    } catch {
+      return undefined;
+    }
   }
 }

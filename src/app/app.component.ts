@@ -33,6 +33,15 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         <span class="song-count"
           >{{ (songRepo.songs$ | async)?.length || 0 }} canciones</span
         >
+        <button
+          class="theme-toggle"
+          (click)="toggleTheme()"
+          [attr.title]="isDarkTheme() ? 'Modo claro' : 'Modo oscuro'"
+        >
+          <span class="material-icons">{{
+            isDarkTheme() ? 'wb_sunny' : 'brightness_4'
+          }}</span>
+        </button>
       </header>
 
       <div class="controls-bar">
@@ -121,8 +130,8 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         display: flex;
         flex-direction: column;
         height: 100vh;
-        background: #0a0a0a;
-        color: #e0e0e0;
+        background: var(--bg-app);
+        color: var(--text-high);
       }
 
       .header {
@@ -130,8 +139,8 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         align-items: center;
         gap: 0.75rem;
         padding: 0.4rem 1rem;
-        background: #0d0d0d;
-        border-bottom: 1px solid #1a1a1a;
+        background: var(--bg-header);
+        border-bottom: 1px solid var(--border-default);
         flex-shrink: 0;
       }
       .brand {
@@ -141,25 +150,35 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         flex-shrink: 0;
       }
       .brand-icon {
-        font-size: 1rem;
+        font-size: var(--font-2xl);
       }
       .brand h1 {
         margin: 0;
-        font-size: 0.95rem;
-        color: #dc143c;
+        font-size: var(--font-xl);
+        color: var(--brand);
         letter-spacing: 2px;
-        font-weight: 800;
-      }
-      .brand-sub {
-        font-size: 0.6rem;
-        color: #555;
-        text-transform: uppercase;
-        margin-top: 2px;
+        font-weight: var(--font-w-extrabold);
       }
       .song-count {
-        color: #555;
-        font-size: 0.72rem;
+        color: var(--text-faint);
+        font-size: var(--font-sm);
         white-space: nowrap;
+      }
+      .theme-toggle {
+        margin-left: auto;
+        background: none;
+        border: 1px solid var(--border-control);
+        color: var(--text-soft);
+        cursor: pointer;
+        padding: 0.25rem 0.4rem;
+        border-radius: 6px;
+        line-height: 1;
+        transition: all 0.2s;
+        flex-shrink: 0;
+      }
+      .theme-toggle:hover {
+        border-color: var(--brand);
+        color: var(--brand);
       }
 
       .controls-bar {
@@ -167,8 +186,8 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         align-items: center;
         gap: 0.8rem;
         padding: 0.6rem 1.2rem;
-        background: #0d0d0d;
-        border-bottom: 1px solid #1a1a1a;
+        background: var(--bg-controls);
+        border-bottom: 1px solid var(--border-default);
         flex-shrink: 0;
         min-height: 56px;
       }
@@ -181,27 +200,27 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         flex-shrink: 0;
       }
       .np-title {
-        color: #fff;
-        font-size: 1rem;
-        font-weight: 600;
+        color: var(--text-high);
+        font-size: var(--font-2xl);
+        font-weight: var(--font-w-semibold);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
       .np-sep {
-        color: #444;
-        font-size: 0.9rem;
+        color: var(--text-subtle);
+        font-size: var(--font-lg);
       }
       .np-artist {
-        color: #999;
-        font-size: 0.95rem;
+        color: var(--text-muted);
+        font-size: var(--font-xl);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
       .np-muted {
-        color: #555;
-        font-size: 0.9rem;
+        color: var(--text-faint);
+        font-size: var(--font-lg);
       }
 
       .transport {
@@ -213,7 +232,7 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
       .ctrl-btn {
         background: none;
         border: none;
-        color: #aaa;
+        color: var(--text-soft);
         cursor: pointer;
         padding: 0.4rem 0.5rem;
         border-radius: 6px;
@@ -221,18 +240,18 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         line-height: 1;
       }
       .ctrl-btn .material-icons {
-        font-size: 1.6rem;
+        font-size: var(--font-7xl);
       }
       .ctrl-btn:hover {
-        color: #fff;
-        background: rgba(255, 255, 255, 0.08);
+        color: var(--text-highest);
+        background: var(--bg-hover);
       }
       .play-btn .material-icons {
-        font-size: 2rem;
-        color: #dc143c;
+        font-size: var(--font-8xl);
+        color: var(--brand);
       }
       .play-btn:hover {
-        background: rgba(220, 20, 60, 0.15);
+        background: var(--brand-tint-strong);
       }
 
       .mode-row {
@@ -243,22 +262,22 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
       .mode-btn {
         background: none;
         border: 1px solid transparent;
-        color: #666;
+        color: var(--text-subtle);
         cursor: pointer;
         padding: 0.35rem 0.5rem;
         border-radius: 6px;
         transition: all 0.2s;
       }
       .mode-btn .material-icons {
-        font-size: 1.2rem;
+        font-size: var(--font-4xl);
       }
       .mode-btn.active {
-        color: #dc143c;
-        border-color: #dc143c;
-        background: rgba(220, 20, 60, 0.1);
+        color: var(--brand);
+        border-color: var(--brand);
+        background: var(--brand-tint-mid);
       }
       .mode-btn:hover:not(.active) {
-        color: #aaa;
+        color: var(--text-soft);
       }
 
       .progress-row {
@@ -269,22 +288,22 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         min-width: 160px;
       }
       .time {
-        color: #888;
-        font-size: 0.82rem;
+        color: var(--text-dim);
+        font-size: var(--font-md);
         font-variant-numeric: tabular-nums;
         min-width: 36px;
       }
       .seekbar {
         flex: 1;
         height: 8px;
-        background: #333;
+        background: var(--control-track);
         border-radius: 4px;
         cursor: pointer;
         position: relative;
       }
       .seek-fill {
         height: 100%;
-        background: linear-gradient(90deg, #8b0000, #dc143c);
+        background: var(--gradient-seekbar);
         border-radius: 4px;
         transition: width 0.1s linear;
       }
@@ -294,7 +313,7 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         transform: translate(-50%, -50%);
         width: 16px;
         height: 16px;
-        background: #dc143c;
+        background: var(--brand);
         border-radius: 50%;
         opacity: 0;
         transition: opacity 0.2s;
@@ -310,13 +329,13 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         flex-shrink: 0;
       }
       .vol-icon {
-        font-size: 1.3rem;
-        color: #888;
+        font-size: var(--font-5xl);
+        color: var(--text-dim);
       }
       .vol-slider {
         width: 80px;
-        accent-color: #dc143c;
-        background: #333;
+        accent-color: var(--brand);
+        background: var(--control-track);
         height: 6px;
         border-radius: 3px;
       }
@@ -324,7 +343,7 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         -webkit-appearance: none;
         width: 16px;
         height: 16px;
-        background: #dc143c;
+        background: var(--brand);
         border-radius: 50%;
         cursor: pointer;
       }
@@ -340,12 +359,12 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
       .panel-list {
         width: 30%;
         min-width: 220px;
-        border-right: 1px solid #161616;
+        border-right: 1px solid var(--border-subtle);
       }
       .panel-lyrics {
         width: 50%;
         min-width: 0;
-        border-right: 1px solid #161616;
+        border-right: 1px solid var(--border-subtle);
       }
       .panel-viz {
         width: 20%;
@@ -407,6 +426,21 @@ export class AppComponent implements OnInit {
   }
   formatTime(s: number | null): string {
     return this.player.formatTime(s ?? 0);
+  }
+
+  private resolveTheme(): string {
+    const active = document.documentElement.getAttribute('data-theme');
+    return active ? active : 'dark';
+  }
+
+  isDarkTheme(): boolean {
+    return this.resolveTheme() === 'dark';
+  }
+
+  toggleTheme(): void {
+    const current = this.resolveTheme();
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
   }
   progress(): number {
     const dur = this.player.durationValue;

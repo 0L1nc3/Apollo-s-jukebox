@@ -6,6 +6,9 @@ import { IMetadataService } from '../../interfaces/metadata-service.interface';
 import { METADATA_SERVICE, SONG_REPOSITORY } from '../../interfaces/tokens';
 import { parseLRC } from '../../utils/lrc-utils';
 
+const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
+const COVER_RANK = ['cover.', 'folder.', 'front.', 'image.'];
+
 @Component({
   selector: 'app-file-loader',
   standalone: true,
@@ -86,7 +89,8 @@ export class FileLoaderComponent implements OnInit {
           if (
             name.endsWith('.mp3') ||
             name.endsWith('.flac') ||
-            name.endsWith('.lrc')
+            name.endsWith('.lrc') ||
+            IMAGE_EXTS.some((ext) => name.endsWith(ext))
           ) {
             entry.file((f: File) => files.push(f));
           }
@@ -111,6 +115,35 @@ export class FileLoaderComponent implements OnInit {
 
     const getBaseName = (name: string) =>
       name.replace(/\.\w+$/, '').toLowerCase();
+
+    const imageFiles = files.filter((f) =>
+      IMAGE_EXTS.some((ext) => f.name.toLowerCase().endsWith(ext)),
+    );
+    const coverByDir = new Map<string, File>();
+    for (const img of imageFiles) {
+      const dir = img.webkitRelativePath
+        ? img.webkitRelativePath.replace(/\/[^/]*$/, '')
+        : '';
+      const existing = coverByDir.get(dir);
+      if (!existing) {
+        coverByDir.set(dir, img);
+        continue;
+      }
+      const rank = (f: File) =>
+        COVER_RANK.findIndex((p) =>
+          f.name.toLowerCase().startsWith(p),
+        );
+      const cur = rank(existing) === -1 ? Infinity : rank(existing);
+      const next = rank(img) === -1 ? Infinity : rank(img);
+      if (next < cur) coverByDir.set(dir, img);
+    }
+    const pickCover = (file: File): string | undefined => {
+      const dir = file.webkitRelativePath
+        ? file.webkitRelativePath.replace(/\/[^/]*$/, '')
+        : '';
+      const cover = coverByDir.get(dir);
+      return cover ? URL.createObjectURL(cover) : undefined;
+    };
 
     const lrcMap = new Map<string, string>();
     for (const lf of lrcFiles) {
@@ -144,7 +177,7 @@ export class FileLoaderComponent implements OnInit {
         duration: meta.duration || 0,
         file,
         url: URL.createObjectURL(file),
-        coverUrl: meta.coverUrl,
+        coverUrl: meta.coverUrl || pickCover(file),
         lyricsRaw,
         lrcTimings,
       });

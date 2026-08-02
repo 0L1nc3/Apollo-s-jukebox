@@ -26,9 +26,6 @@
           <th (click)="sort('album')" class="sortable">
             Álbum <span class="sort-icon">{{ sortIcon("album") }}</span>
           </th>
-          <th (click)="sort('year')" class="sortable">
-            Año <span class="sort-icon">{{ sortIcon("year") }}</span>
-          </th>
         </tr>
       </thead>
       <tbody>
@@ -41,11 +38,10 @@
             <td class="title">{{ song.title }}</td>
             <td>{{ song.artist }}</td>
             <td>{{ song.album }}</td>
-            <td>{{ song.year || "-" }}</td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="6" class="empty">
+            <td colspan="5" class="empty">
               {{
                 searchTerm
                   ? 'Sin resultados para "' + searchTerm + '"'
