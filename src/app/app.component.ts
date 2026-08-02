@@ -530,6 +530,8 @@ export class AppComponent implements OnInit {
     if (
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA' ||
+      target.tagName === 'BUTTON' ||
+      target.tagName === 'A' ||
       target.isContentEditable
     )
       return;

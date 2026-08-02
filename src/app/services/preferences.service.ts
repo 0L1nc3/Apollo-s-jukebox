@@ -24,52 +24,67 @@ const KEYS = {
 @Injectable({ providedIn: 'root' })
 export class PreferencesService implements IPreferencesService {
   loadTheme(): ThemeName | null {
-    const value = localStorage.getItem(KEYS.theme) as ThemeName | null;
+    const value = this.safeGet(KEYS.theme) as ThemeName | null;
     return value && THEMES.includes(value) ? value : null;
   }
 
   saveTheme(t: ThemeName): void {
-    localStorage.setItem(KEYS.theme, t);
+    this.safeSet(KEYS.theme, t);
   }
 
   loadVolume(): number | null {
-    const raw = localStorage.getItem(KEYS.volume);
+    const raw = this.safeGet(KEYS.volume);
     if (raw === null) return null;
     const v = Number(raw);
     return Number.isFinite(v) && v >= 0 && v <= 1 ? v : null;
   }
 
   saveVolume(v: number): void {
-    localStorage.setItem(KEYS.volume, String(v));
+    this.safeSet(KEYS.volume, String(v));
   }
 
   loadPlayMode(): PlayMode | null {
-    const raw = localStorage.getItem(KEYS.mode) as PlayMode | null;
+    const raw = this.safeGet(KEYS.mode) as PlayMode | null;
     return raw && PLAY_MODES.includes(raw) ? raw : null;
   }
 
   savePlayMode(m: PlayMode): void {
-    localStorage.setItem(KEYS.mode, m);
+    this.safeSet(KEYS.mode, m);
   }
 
   loadSort(): { field: SortField; direction: SortDirection } | null {
-    const field = localStorage.getItem(KEYS.sortField) as SortField | null;
-    const direction = localStorage.getItem(KEYS.sortDirection) as SortDirection | null;
+    const field = this.safeGet(KEYS.sortField) as SortField | null;
+    const direction = this.safeGet(KEYS.sortDirection) as SortDirection | null;
     if (!field || !direction) return null;
     if (!SORT_FIELDS.includes(field) || !SORT_DIRECTIONS.includes(direction)) return null;
     return { field, direction };
   }
 
   saveSort(field: SortField, direction: SortDirection): void {
-    localStorage.setItem(KEYS.sortField, field);
-    localStorage.setItem(KEYS.sortDirection, direction);
+    this.safeSet(KEYS.sortField, field);
+    this.safeSet(KEYS.sortDirection, direction);
   }
 
   loadSearch(): string {
-    return localStorage.getItem(KEYS.search) ?? '';
+    return this.safeGet(KEYS.search) ?? '';
   }
 
   saveSearch(s: string): void {
-    localStorage.setItem(KEYS.search, s);
+    this.safeSet(KEYS.search, s);
+  }
+
+  private safeGet(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  private safeSet(key: string, value: string): void {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+    }
   }
 }

@@ -36,6 +36,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
 
   coverLoaded = false;
   private currentCover: { url: string; image: HTMLImageElement } | null = null;
+  private pendingCoverUrl: string | null = null;
 
   private ctx!: CanvasRenderingContext2D;
   private coverCtx!: CanvasRenderingContext2D;
@@ -116,17 +117,21 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     this.revokeCover(song);
     const url = song?.coverUrl;
     if (!url) {
+      this.pendingCoverUrl = null;
       this.coverLoaded = false;
       this.drawCover();
       return;
     }
+    this.pendingCoverUrl = url;
     const img = new Image();
     img.onload = () => {
+      if (this.pendingCoverUrl !== url) return;
       this.currentCover = { url, image: img };
       this.coverLoaded = true;
       this.drawCover();
     };
     img.onerror = () => {
+      if (this.pendingCoverUrl !== url) return;
       this.currentCover = null;
       this.coverLoaded = false;
       this.drawCover();
