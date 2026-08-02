@@ -1,9 +1,12 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { Song, PlayMode } from '../models/song.model';
+import { IAudioPlayer } from '../interfaces/audio-player.interface';
+import { IPlaybackOrchestrator } from '../interfaces/playback-orchestrator.interface';
+import { IAudioAnalyzer } from '../interfaces/audio-analyzer.interface';
 
 @Injectable({ providedIn: 'root' })
-export class AudioService implements OnDestroy {
+export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestrator, IAudioAnalyzer {
   private audioCtx: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
 

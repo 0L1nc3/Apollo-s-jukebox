@@ -1,9 +1,10 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { Song, SortField, SortDirection } from '../models/song.model';
+import { ISongRepository } from '../interfaces/song-repository.interface';
 
 @Injectable({ providedIn: 'root' })
-export class SongService {
+export class SongService implements ISongRepository {
   private songs = new BehaviorSubject<Song[]>([]);
   private _sortField: SortField = 'title';
   private _sortDirection: SortDirection = 'asc';

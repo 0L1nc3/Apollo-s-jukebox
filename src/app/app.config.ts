@@ -1,5 +1,40 @@
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import {
+  AUDIO_PLAYER,
+  PLAYBACK_ORCHESTRATOR,
+  AUDIO_ANALYZER,
+  SONG_REPOSITORY,
+  CACHE_STORE,
+  LYRICS_SERVICE,
+  LYRICS_PROVIDER,
+  METADATA_EXTRACTOR,
+  METADATA_SERVICE,
+} from './interfaces/tokens';
+import { AudioService } from './services/audio.service';
+import { SongService } from './services/song.service';
+import { CacheService } from './services/cache.service';
+import { LyricsService } from './services/lyrics/lyrics.service';
+import { FlacMetadataExtractor } from './services/metadata/flac-metadata-extractor';
+import { MusicMetadataBrowserExtractor } from './services/metadata/music-metadata-browser-extractor';
+import { CoverArtExtractor } from './services/metadata/cover-art-extractor';
+import { MetadataService } from './services/metadata/metadata.service';
+import { LRCLIBProvider } from './services/lyrics/providers/lrclib-provider';
+import { LyricsOvhProvider } from './services/lyrics/providers/lyrics-ovh-provider';
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideZoneChangeDetection({ eventCoalescing: true })]
+  providers: [
+    provideZoneChangeDetection({ eventCoalescing: true }),
+    { provide: AUDIO_PLAYER, useExisting: AudioService },
+    { provide: PLAYBACK_ORCHESTRATOR, useExisting: AudioService },
+    { provide: AUDIO_ANALYZER, useExisting: AudioService },
+    { provide: SONG_REPOSITORY, useExisting: SongService },
+    { provide: CACHE_STORE, useExisting: CacheService },
+    { provide: LYRICS_SERVICE, useExisting: LyricsService },
+    { provide: METADATA_EXTRACTOR, useClass: FlacMetadataExtractor, multi: true },
+    { provide: METADATA_EXTRACTOR, useClass: MusicMetadataBrowserExtractor, multi: true },
+    { provide: METADATA_EXTRACTOR, useClass: CoverArtExtractor, multi: true },
+    { provide: METADATA_SERVICE, useClass: MetadataService },
+    { provide: LYRICS_PROVIDER, useClass: LRCLIBProvider, multi: true },
+    { provide: LYRICS_PROVIDER, useClass: LyricsOvhProvider, multi: true },
+  ],
 };

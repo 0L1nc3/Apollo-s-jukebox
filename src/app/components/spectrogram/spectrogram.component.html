@@ -1,7 +1,7 @@
 <div class="viz-panel">
   <div class="viz-section">
     <canvas #canvas></canvas>
-    @if (!(audio.isPlaying$ | async)) {
+    @if (!(isPlaying$ | async)) {
       <div class="idle-text">
         <span class="pulse material-icons">graphic_eq</span>
         <p>Espectrograma</p>

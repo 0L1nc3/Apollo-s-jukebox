@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Song } from '../models/song.model';
+import { ICacheStore } from '../interfaces/cache-store.interface';
 
 interface StoredSong {
   id: string;
@@ -37,7 +38,7 @@ function openDB(): Promise<IDBDatabase> {
 }
 
 @Injectable({ providedIn: 'root' })
-export class CacheService {
+export class CacheService implements ICacheStore {
 
   async saveSongs(songs: Song[]): Promise<void> {
     const entries: StoredSong[] = await Promise.all(

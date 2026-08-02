@@ -1,8 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { SongService } from '../../services/song.service';
-import { AudioService } from '../../services/audio.service';
+import { IAudioPlayer } from '../../interfaces/audio-player.interface';
+import { AUDIO_PLAYER, SONG_REPOSITORY } from '../../interfaces/tokens';
+import { ISongRepository } from '../../interfaces/song-repository.interface';
 import { Song, SortField } from '../../models/song.model';
 import { map } from 'rxjs/operators';
 import { Observable } from 'rxjs';
@@ -15,12 +16,12 @@ import { Observable } from 'rxjs';
   styleUrls: ['song-list.component.scss'],
 })
 export class SongListComponent {
-  private songService = inject(SongService);
-  private audioService = inject(AudioService);
-  currentSong$ = this.audioService.currentSong$;
+  private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
+  private player = inject<IAudioPlayer>(AUDIO_PLAYER);
+  currentSong$ = this.player.currentSong$;
   searchTerm = '';
 
-  private allSongs$ = this.songService.songs$;
+  private allSongs$ = this.songRepo.songs$;
   filteredSongs$: Observable<Song[]> = this.allSongs$;
 
   onSearch(): void {
@@ -40,20 +41,20 @@ export class SongListComponent {
   }
 
   sort(field: SortField): void {
-    this.songService.toggleSort(field);
+    this.songRepo.toggleSort(field);
   }
 
   sortIcon(field: SortField): string {
-    const cur = this.songService.currentSort;
+    const cur = this.songRepo.currentSort;
     if (cur.field !== field) return '';
     return cur.direction === 'asc' ? '▲' : '▼';
   }
 
   play(song: Song): void {
-    this.audioService.play(song, this.songService.songsValue);
+    this.player.play(song, this.songRepo.songsValue);
   }
 
   formatDur(sec: number): string {
-    return this.audioService.formatTime(sec);
+    return this.player.formatTime(sec);
   }
 }

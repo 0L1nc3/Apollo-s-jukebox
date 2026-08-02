@@ -1,27 +1,10 @@
 import { Component, signal, inject, OnInit } from '@angular/core';
 import { Song, LyricLine } from '../../models/song.model';
-import { SongService } from '../../services/song.service';
 import { CacheService } from '../../services/cache.service';
-import * as mmb from 'music-metadata-browser';
-import { parseFlacBuffer } from '../../services/flac-parser';
-
-function parseLRC(content: string): LyricLine[] {
-  const lines = content.split('\n');
-  const result: LyricLine[] = [];
-  const regex = /\[(\d{2}):(\d{2})[.:](\d{2,3})\](.*)/;
-  for (const line of lines) {
-    const m = line.match(regex);
-    if (m) {
-      const min = parseInt(m[1]);
-      const sec = parseInt(m[2]);
-      const frac = parseInt(m[3].padEnd(3, '0').substring(0, 3));
-      const time = min * 60 + sec + frac / 1000;
-      const text = m[4].trim();
-      if (text) result.push({ time, text });
-    }
-  }
-  return result.sort((a, b) => a.time - b.time);
-}
+import { ISongRepository } from '../../interfaces/song-repository.interface';
+import { IMetadataService } from '../../interfaces/metadata-service.interface';
+import { METADATA_SERVICE, SONG_REPOSITORY } from '../../interfaces/tokens';
+import { parseLRC } from '../../utils/lrc-utils';
 
 @Component({
   selector: 'app-file-loader',
@@ -30,8 +13,9 @@ function parseLRC(content: string): LyricLine[] {
   styleUrls: ['file-loader.component.scss'],
 })
 export class FileLoaderComponent implements OnInit {
-  private songService = inject(SongService);
+  private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private cacheService = inject(CacheService);
+  private metadataService = inject<IMetadataService>(METADATA_SERVICE);
   loading = signal(false);
   loadingMsg = signal('Cargando...');
   loadedCount = signal(0);
@@ -148,113 +132,19 @@ export class FileLoaderComponent implements OnInit {
         if (parsed.length > 0) lrcTimings = parsed;
       }
 
-      let title = file.name.replace(/\.(mp3|flac)$/i, '');
-      let artist = 'Desconocido';
-      let album = 'Desconocido';
-      let year = 0;
-      let genre = 'Desconocido';
-      let duration = 0;
-
-      try {
-        if (/\.flac$/i.test(file.name)) {
-          const chunk = file.slice(0, 200 * 1024);
-          const buf = await chunk.arrayBuffer();
-          const flac = parseFlacBuffer(buf);
-          if (flac) {
-            if (flac.title) title = flac.title;
-            if (flac.artist) artist = flac.artist;
-            if (flac.album) album = flac.album;
-            if (flac.year) year = flac.year;
-            if (flac.genre) genre = flac.genre;
-            if (flac.duration) duration = flac.duration;
-          } else {
-            throw new Error('FLAC parser returned null');
-          }
-        } else {
-          const chunk = file.slice(0, 5 * 1024 * 1024);
-          const buf = await chunk.arrayBuffer();
-          const mm = await mmb.parseBuffer(
-            new Uint8Array(buf),
-            { path: file.name },
-            { duration: true, skipCovers: true },
-          );
-          const c = mm.common;
-          if (c.title) title = c.title;
-          if (c.artist || c.albumartist) artist = c.artist || c.albumartist!;
-          if (c.album) album = c.album;
-          if (c.year) year = c.year;
-          if (c.genre && c.genre.length > 0) genre = c.genre[0];
-          if (mm.format.duration) duration = mm.format.duration;
-        }
-      } catch {
-        try {
-          const mm = await mmb.parseBlob(file, {
-            duration: true,
-            skipCovers: true,
-          });
-          const c = mm.common;
-          if (c.title) title = c.title;
-          if (c.artist || c.albumartist) artist = c.artist || c.albumartist!;
-          if (c.album) album = c.album;
-          if (c.year) year = c.year;
-          if (c.genre && c.genre.length > 0) genre = c.genre[0];
-          if (mm.format.duration) duration = mm.format.duration;
-        } catch {}
-      }
-
-      let coverUrl: string | undefined;
-      try {
-        const fullBuf = await file.arrayBuffer();
-        const mmPic = await mmb.parseBuffer(
-          new Uint8Array(fullBuf),
-          { path: file.name },
-          { skipCovers: false },
-        );
-        if (mmPic.common.picture?.length) {
-          const pic = mmPic.common.picture[0];
-          const mime = pic.format?.startsWith('image/')
-            ? pic.format
-            : 'image/jpeg';
-          const bytes = new Uint8Array(pic.data.length);
-          bytes.set(pic.data);
-
-          const blob = new Blob([bytes], {
-            type: mime,
-          });
-
-          coverUrl = URL.createObjectURL(blob);
-        }
-      } catch {
-        try {
-          const mmPic = await mmb.parseBlob(file, { skipCovers: false });
-          if (mmPic.common.picture?.length) {
-            const pic = mmPic.common.picture[0];
-            const mime = pic.format?.startsWith('image/')
-              ? pic.format
-              : 'image/jpeg';
-            const bytes = new Uint8Array(pic.data.length);
-            bytes.set(pic.data);
-
-            const blob = new Blob([bytes], {
-              type: mime,
-            });
-
-            coverUrl = URL.createObjectURL(blob);
-          }
-        } catch {}
-      }
+      const meta = await this.metadataService.extractMetadata(file);
 
       songs.push({
         id: crypto.randomUUID(),
-        title: title.replace(/\0/g, ''),
-        artist: artist.replace(/\0/g, ''),
-        album: album.replace(/\0/g, ''),
-        year,
-        genre: genre.replace(/\0/g, ''),
-        duration,
+        title: (meta.title || file.name.replace(/\.(mp3|flac)$/i, '')).replace(/\0/g, ''),
+        artist: (meta.artist || 'Desconocido').replace(/\0/g, ''),
+        album: (meta.album || 'Desconocido').replace(/\0/g, ''),
+        year: meta.year || 0,
+        genre: (meta.genre || 'Desconocido').replace(/\0/g, ''),
+        duration: meta.duration || 0,
         file,
         url: URL.createObjectURL(file),
-        coverUrl,
+        coverUrl: meta.coverUrl,
         lyricsRaw,
         lrcTimings,
       });
@@ -263,7 +153,7 @@ export class FileLoaderComponent implements OnInit {
     this.loadingMsg.set('Guardando en caché...');
     await this.cacheService.saveSongs(songs);
 
-    this.songService.setSongs(songs);
+    this.songRepo.setSongs(songs);
     this.loadedCount.set(songs.length);
     this.cachedCount.set(songs.length);
     this.loading.set(false);

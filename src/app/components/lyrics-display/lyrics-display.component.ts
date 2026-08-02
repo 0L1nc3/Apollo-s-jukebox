@@ -8,73 +8,11 @@ import {
   OnDestroy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { AudioService } from '../../services/audio.service';
+import { IAudioPlayer } from '../../interfaces/audio-player.interface';
+import { ILyricsService } from '../../interfaces/lyrics-service.interface';
+import { AUDIO_PLAYER, LYRICS_SERVICE } from '../../interfaces/tokens';
 import { Song, LyricLine } from '../../models/song.model';
 import { Subscription } from 'rxjs';
-
-function parseLRC(content: string): LyricLine[] {
-  const lines = content.split('\n');
-  const result: LyricLine[] = [];
-  const regex = /\[(\d{2}):(\d{2})[.:](\d{2,3})\](.*)/;
-  for (const line of lines) {
-    const m = line.match(regex);
-    if (m) {
-      const min = parseInt(m[1]);
-      const sec = parseInt(m[2]);
-      const frac = parseInt(m[3].padEnd(3, '0').substring(0, 3));
-      const time = min * 60 + sec + frac / 1000;
-      const text = m[4].trim();
-      if (text) result.push({ time, text });
-    }
-  }
-  return result.sort((a, b) => a.time - b.time);
-}
-
-interface LRCLIBResponse {
-  syncedLyrics: string | null;
-  plainLyrics: string | null;
-}
-
-async function fetchLRCLIB(
-  artist: string,
-  title: string,
-  album?: string,
-): Promise<LRCLIBResponse | null> {
-  const params = new URLSearchParams({
-    artist_name: artist,
-    track_name: title,
-  });
-  if (album && album !== 'Desconocido') params.set('album_name', album);
-  try {
-    const res = await fetch(`https://lrclib.net/api/get?${params}`, {
-      headers: { 'User-Agent': 'KaraokeApp/1.0' },
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return {
-      syncedLyrics: data.syncedLyrics || null,
-      plainLyrics: data.plainLyrics || null,
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function fetchLyricsOvh(
-  artist: string,
-  title: string,
-): Promise<string | null> {
-  try {
-    const res = await fetch(
-      `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`,
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.lyrics || null;
-  } catch {
-    return null;
-  }
-}
 
 @Component({
   selector: 'app-lyrics-display',
@@ -84,13 +22,12 @@ async function fetchLyricsOvh(
   styleUrls: ['lyrics-display.component.scss'],
 })
 export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
-  private audio = inject(AudioService);
+  private player = inject<IAudioPlayer>(AUDIO_PLAYER);
+  private lyricsService = inject<ILyricsService>(LYRICS_SERVICE);
   @ViewChild('lyricsBody', { static: false })
   lyricsBodyRef?: ElementRef<HTMLElement>;
 
-  currentSong:
-    | (Song & { lyricsRaw?: string; lrcTimings?: LyricLine[] })
-    | null = null;
+  currentSong: Song | null = null;
   lyricLines: LyricLine[] = [];
   currentLineIndex = -1;
   isSynced = false;
@@ -104,8 +41,8 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     this.subs.push(
-      this.audio.currentSong$.subscribe((song) => {
-        this.currentSong = song as any;
+      this.player.currentSong$.subscribe((song) => {
+        this.currentSong = song;
         this.lyricLines = song?.lrcTimings || [];
         this.isSynced = this.lyricLines.length > 0;
         this.hasPlainText = !!song?.lyricsRaw && this.lyricLines.length === 0;
@@ -124,7 +61,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
       }),
     );
     this.subs.push(
-      this.audio.currentTime$.subscribe((time) => {
+      this.player.currentTime$.subscribe((time) => {
         if (!this.isSynced || this.lyricLines.length === 0) return;
         let idx = -1;
         for (let i = this.lyricLines.length - 1; i >= 0; i--) {
@@ -147,30 +84,9 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     this.searching.set(true);
     this.searchError.set('');
 
-    const lrc = await fetchLRCLIB(song.artist, song.title, song.album);
-    if (lrc && (lrc.syncedLyrics || lrc.plainLyrics)) {
-      if (lrc.syncedLyrics) {
-        const parsed = parseLRC(lrc.syncedLyrics);
-        if (parsed.length > 0) {
-          this.applyApiLyrics(
-            lrc.syncedLyrics,
-            parsed,
-            'LRCLIB (sincronizada)',
-          );
-          this.searching.set(false);
-          return;
-        }
-      }
-      if (lrc.plainLyrics) {
-        this.applyApiLyrics(lrc.plainLyrics, [], 'LRCLIB');
-        this.searching.set(false);
-        return;
-      }
-    }
-
-    const ovh = await fetchLyricsOvh(song.artist, song.title);
-    if (ovh && ovh.length > 3) {
-      this.applyApiLyrics(ovh, [], 'lyrics.ovh');
+    const result = await this.lyricsService.searchLyricsOnline(song.artist, song.title, song.album);
+    if (result) {
+      this.applyApiLyrics(result.raw, result.timings, result.source);
       this.searching.set(false);
       return;
     }
@@ -185,12 +101,36 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     source: string,
   ): void {
     const song = this.currentSong!;
-    (song as any).lyricsRaw = raw;
-    (song as any).lrcTimings = timings;
+    song.lyricsRaw = raw;
+    song.lrcTimings = timings;
     this.lyricLines = timings;
     this.isSynced = timings.length > 0;
     this.hasPlainText = !this.isSynced;
     this.apiSource.set(source);
+  }
+
+  uploadLyrics(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    if (!file || !this.currentSong) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = reader.result as string;
+      const parsed = this.lyricsService.parseLRC(content);
+      if (parsed.length > 0) {
+        const song = this.currentSong!;
+        song.lyricsRaw = content;
+        song.lrcTimings = parsed;
+        this.lyricLines = parsed;
+        this.isSynced = true;
+        this.hasPlainText = false;
+      } else {
+        this.currentSong!.lyricsRaw = content;
+        this.hasPlainText = true;
+        this.isSynced = false;
+      }
+    };
+    reader.readAsText(file);
   }
 
   private scrollToActive(): void {
@@ -210,30 +150,6 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
         activeRect.height / 2;
       body.scrollBy({ top: offset, behavior: 'smooth' });
     });
-  }
-
-  uploadLyrics(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input?.files?.[0];
-    if (!file || !this.currentSong) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const content = reader.result as string;
-      const parsed = parseLRC(content);
-      if (parsed.length > 0) {
-        const song = this.currentSong!;
-        (song as any).lyricsRaw = content;
-        (song as any).lrcTimings = parsed;
-        this.lyricLines = parsed;
-        this.isSynced = true;
-        this.hasPlainText = false;
-      } else {
-        (this.currentSong as any).lyricsRaw = content;
-        this.hasPlainText = true;
-        this.isSynced = false;
-      }
-    };
-    reader.readAsText(file);
   }
 
   ngOnDestroy(): void {

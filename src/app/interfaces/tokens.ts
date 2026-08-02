@@ -1,0 +1,20 @@
+import { InjectionToken } from '@angular/core';
+import { IAudioPlayer } from './audio-player.interface';
+import { IPlaybackOrchestrator } from './playback-orchestrator.interface';
+import { IAudioAnalyzer } from './audio-analyzer.interface';
+import { ISongRepository } from './song-repository.interface';
+import { ICacheStore } from './cache-store.interface';
+import { IMetadataService } from './metadata-service.interface';
+import { IMetadataExtractor } from './metadata-extractor.interface';
+import { ILyricsService } from './lyrics-service.interface';
+import { ILyricsProvider } from './lyrics-provider.interface';
+
+export const AUDIO_PLAYER = new InjectionToken<IAudioPlayer>('AUDIO_PLAYER');
+export const PLAYBACK_ORCHESTRATOR = new InjectionToken<IPlaybackOrchestrator>('PLAYBACK_ORCHESTRATOR');
+export const AUDIO_ANALYZER = new InjectionToken<IAudioAnalyzer>('AUDIO_ANALYZER');
+export const SONG_REPOSITORY = new InjectionToken<ISongRepository>('SONG_REPOSITORY');
+export const CACHE_STORE = new InjectionToken<ICacheStore>('CACHE_STORE');
+export const METADATA_SERVICE = new InjectionToken<IMetadataService>('METADATA_SERVICE');
+export const METADATA_EXTRACTOR = new InjectionToken<IMetadataExtractor[]>('METADATA_EXTRACTOR');
+export const LYRICS_SERVICE = new InjectionToken<ILyricsService>('LYRICS_SERVICE');
+export const LYRICS_PROVIDER = new InjectionToken<ILyricsProvider[]>('LYRICS_PROVIDER');

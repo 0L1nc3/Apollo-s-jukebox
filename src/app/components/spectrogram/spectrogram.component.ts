@@ -4,9 +4,12 @@ import {
   ViewChild,
   AfterViewInit,
   OnDestroy,
+  inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { AudioService } from '../../services/audio.service';
+import { IAudioAnalyzer } from '../../interfaces/audio-analyzer.interface';
+import { IAudioPlayer } from '../../interfaces/audio-player.interface';
+import { AUDIO_ANALYZER, AUDIO_PLAYER } from '../../interfaces/tokens';
 import { Song } from '../../models/song.model';
 
 @Component({
@@ -19,17 +22,25 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   @ViewChild('canvas', { static: true })
   canvasRef!: ElementRef<HTMLCanvasElement>;
 
-  constructor(public audio: AudioService) {}
+  private analyzer = inject<IAudioAnalyzer>(AUDIO_ANALYZER);
+  private player = inject<IAudioPlayer>(AUDIO_PLAYER);
 
   get currentSong$() {
-    return this.audio.currentSong$;
+    return this.player.currentSong$;
+  }
+  get isPlaying$() {
+    return this.player.isPlaying$;
   }
 
   private ctx!: CanvasRenderingContext2D;
 
+  get frequencyDataValue() { return this.analyzer.frequencyDataValue; }
+  get isPlayingValue() { return this.analyzer.isPlayingValue; }
+
   onCoverError(song: Song): void {
-    (song as any).coverUrl = undefined;
+    song.coverUrl = undefined;
   }
+
   private rafId: number | null = null;
   private smoothBars: number[] = [];
   private peakValues: number[] = [];
@@ -66,8 +77,8 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     const h = rect.height;
     const ctx = this.ctx;
 
-    const data = this.audio.frequencyDataValue;
-    const isPlaying = this.audio.isPlayingValue;
+    const data = this.frequencyDataValue;
+    const isPlaying = this.isPlayingValue;
     const binCount = data.length;
 
     if (this.smoothBars.length !== this.barCount) {

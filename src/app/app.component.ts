@@ -5,9 +5,11 @@ import { FileLoaderComponent } from './components/file-loader/file-loader.compon
 import { SongListComponent } from './components/song-list/song-list.component';
 import { SpectrogramComponent } from './components/spectrogram/spectrogram.component';
 import { LyricsDisplayComponent } from './components/lyrics-display/lyrics-display.component';
-import { AudioService } from './services/audio.service';
-import { SongService } from './services/song.service';
-import { CacheService } from './services/cache.service';
+import { IAudioPlayer } from './interfaces/audio-player.interface';
+import { IPlaybackOrchestrator } from './interfaces/playback-orchestrator.interface';
+import { ISongRepository } from './interfaces/song-repository.interface';
+import { ICacheStore } from './interfaces/cache-store.interface';
+import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } from './interfaces/tokens';
 
 @Component({
   selector: 'app-root',
@@ -29,7 +31,7 @@ import { CacheService } from './services/cache.service';
         </div>
         <app-file-loader />
         <span class="song-count"
-          >{{ (songService.songs$ | async)?.length || 0 }} canciones</span
+          >{{ (songRepo.songs$ | async)?.length || 0 }} canciones</span
         >
       </header>
 
@@ -353,26 +355,27 @@ import { CacheService } from './services/cache.service';
   ],
 })
 export class AppComponent implements OnInit {
-  private audio = inject(AudioService);
-  private cacheService = inject(CacheService);
-  protected songService = inject(SongService);
+  private player = inject<IAudioPlayer>(AUDIO_PLAYER);
+  private orchestrator = inject<IPlaybackOrchestrator>(PLAYBACK_ORCHESTRATOR);
+  private cacheStore = inject<ICacheStore>(CACHE_STORE);
+  protected songRepo = inject<ISongRepository>(SONG_REPOSITORY);
 
   async ngOnInit(): Promise<void> {
-    const hasCache = await this.cacheService.hasCachedSongs();
+    const hasCache = await this.cacheStore.hasCachedSongs();
     if (hasCache) {
-      const songs = await this.cacheService.loadSongs();
+      const songs = await this.cacheStore.loadSongs();
       if (songs.length > 0) {
-        this.songService.setSongs(songs);
+        this.songRepo.setSongs(songs);
       }
     }
   }
 
-  currentSong$ = this.audio.currentSong$;
-  isPlaying$ = this.audio.isPlaying$;
-  playMode$ = this.audio.playMode$;
-  currentTime$ = this.audio.currentTime$;
-  duration$ = this.audio.duration$;
-  volume$ = this.audio.volume$;
+  currentSong$ = this.player.currentSong$;
+  isPlaying$ = this.player.isPlaying$;
+  playMode$ = this.orchestrator.playMode$;
+  currentTime$ = this.player.currentTime$;
+  duration$ = this.player.duration$;
+  volume$ = this.player.volume$;
 
   modes = [
     { value: 'sequential' as const, label: 'Orden secuencial', icon: 'repeat' },
@@ -382,32 +385,32 @@ export class AppComponent implements OnInit {
   ];
 
   togglePlay(): void {
-    this.audio.togglePlay();
+    this.player.togglePlay();
   }
   next(): void {
-    this.audio.next();
+    this.orchestrator.next();
   }
   prev(): void {
-    this.audio.prev();
+    this.orchestrator.prev();
   }
   setMode(m: any): void {
-    this.audio.setPlayMode(m);
+    this.orchestrator.setPlayMode(m);
   }
   setVolume(e: Event): void {
-    this.audio.setVolume(parseFloat((e.target as HTMLInputElement).value));
+    this.player.setVolume(parseFloat((e.target as HTMLInputElement).value));
   }
   seek(e: MouseEvent): void {
     const bar = e.currentTarget as HTMLElement;
     const rect = bar.getBoundingClientRect();
     const pct = (e.clientX - rect.left) / rect.width;
-    this.audio.seek(pct * this.audio.durationValue);
+    this.player.seek(pct * this.player.durationValue);
   }
   formatTime(s: number | null): string {
-    return this.audio.formatTime(s ?? 0);
+    return this.player.formatTime(s ?? 0);
   }
   progress(): number {
-    const dur = this.audio.durationValue;
-    return dur > 0 ? (this.audio.currentTimeValue / dur) * 100 : 0;
+    const dur = this.player.durationValue;
+    return dur > 0 ? (this.player.currentTimeValue / dur) * 100 : 0;
   }
 
   @HostListener('document:keydown', ['$event'])
@@ -427,21 +430,21 @@ export class AppComponent implements OnInit {
         break;
       case 'ArrowLeft':
         event.preventDefault();
-        this.audio.seek(Math.max(0, this.audio.currentTimeValue - 5));
+        this.player.seek(Math.max(0, this.player.currentTimeValue - 5));
         break;
       case 'ArrowRight':
         event.preventDefault();
-        this.audio.seek(
-          Math.min(this.audio.durationValue, this.audio.currentTimeValue + 5),
+        this.player.seek(
+          Math.min(this.player.durationValue, this.player.currentTimeValue + 5),
         );
         break;
       case 'ArrowUp':
         event.preventDefault();
-        this.audio.setVolume(Math.min(1, this.audio.volumeValue + 0.05));
+        this.player.setVolume(Math.min(1, this.player.volumeValue + 0.05));
         break;
       case 'ArrowDown':
         event.preventDefault();
-        this.audio.setVolume(Math.max(0, this.audio.volumeValue - 0.05));
+        this.player.setVolume(Math.max(0, this.player.volumeValue - 0.05));
         break;
       case 'MediaPlayPause':
         event.preventDefault();
