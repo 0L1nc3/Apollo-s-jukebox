@@ -86,7 +86,8 @@ th {
   user-select: none;
 }
 th.num {
-  width: 34px;
+  width: 48px;
+  padding-right: 0.75rem;
 }
 th.title {
   width: 40%;
@@ -123,7 +124,8 @@ td.title {
 }
 td.num {
   color: var(--text-faint);
-  text-align: center;
+  text-align: right;
+  padding-right: 0.9rem;
 }
 tr {
   cursor: pointer;

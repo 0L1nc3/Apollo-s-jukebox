@@ -9,7 +9,9 @@ import { IAudioPlayer } from './interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from './interfaces/playback-orchestrator.interface';
 import { ISongRepository } from './interfaces/song-repository.interface';
 import { ICacheStore } from './interfaces/cache-store.interface';
-import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } from './interfaces/tokens';
+import { IColorPaletteService } from './interfaces/color-palette.interface';
+import { Song } from './models/song.model';
+import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE, COLOR_PALETTE_SERVICE } from './interfaces/tokens';
 
 @Component({
   selector: 'app-root',
@@ -33,15 +35,32 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         <span class="song-count"
           >{{ (songRepo.songs$ | async)?.length || 0 }} canciones</span
         >
-        <button
-          class="theme-toggle"
-          (click)="toggleTheme()"
-          [attr.title]="isDarkTheme() ? 'Modo claro' : 'Modo oscuro'"
-        >
-          <span class="material-icons">{{
-            isDarkTheme() ? 'wb_sunny' : 'brightness_4'
-          }}</span>
-        </button>
+        <div class="theme-bar" role="group" aria-label="Tema">
+          <button
+            class="theme-opt"
+            [class.active]="resolveTheme() === 'dark'"
+            (click)="setTheme('dark')"
+            title="Modo oscuro"
+          >
+            <span class="material-icons">brightness_4</span>
+          </button>
+          <button
+            class="theme-opt"
+            [class.active]="resolveTheme() === 'light'"
+            (click)="setTheme('light')"
+            title="Modo claro"
+          >
+            <span class="material-icons">wb_sunny</span>
+          </button>
+          <button
+            class="theme-opt"
+            [class.active]="resolveTheme() === 'dynamic'"
+            (click)="setTheme('dynamic')"
+            title="Dinámico"
+          >
+            <span class="material-icons">auto_awesome</span>
+          </button>
+        </div>
       </header>
 
       <div class="controls-bar">
@@ -164,21 +183,36 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE } fro
         font-size: var(--font-sm);
         white-space: nowrap;
       }
-      .theme-toggle {
+      .theme-bar {
         margin-left: auto;
-        background: none;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 2px;
+        background: var(--bg-surface);
         border: 1px solid var(--border-control);
+        border-radius: 8px;
+        flex-shrink: 0;
+      }
+      .theme-opt {
+        background: none;
+        border: none;
         color: var(--text-soft);
         cursor: pointer;
-        padding: 0.25rem 0.4rem;
+        padding: 0.3rem 0.55rem;
         border-radius: 6px;
         line-height: 1;
         transition: all 0.2s;
-        flex-shrink: 0;
+        display: flex;
+        align-items: center;
       }
-      .theme-toggle:hover {
-        border-color: var(--brand);
+      .theme-opt:hover {
         color: var(--brand);
+        background: var(--brand-tint-2);
+      }
+      .theme-opt.active {
+        background: var(--brand);
+        color: var(--brand-contrast);
       }
 
       .controls-bar {
@@ -378,6 +412,7 @@ export class AppComponent implements OnInit {
   private orchestrator = inject<IPlaybackOrchestrator>(PLAYBACK_ORCHESTRATOR);
   private cacheStore = inject<ICacheStore>(CACHE_STORE);
   protected songRepo = inject<ISongRepository>(SONG_REPOSITORY);
+  private colorPalette = inject<IColorPaletteService>(COLOR_PALETTE_SERVICE);
 
   async ngOnInit(): Promise<void> {
     const hasCache = await this.cacheStore.hasCachedSongs();
@@ -387,6 +422,7 @@ export class AppComponent implements OnInit {
         this.songRepo.setSongs(songs);
       }
     }
+    this.player.currentSong$.subscribe((song) => this.onSongChanged(song));
   }
 
   currentSong$ = this.player.currentSong$;
@@ -428,19 +464,43 @@ export class AppComponent implements OnInit {
     return this.player.formatTime(s ?? 0);
   }
 
-  private resolveTheme(): string {
-    const active = document.documentElement.getAttribute('data-theme');
-    return active ? active : 'dark';
-  }
-
   isDarkTheme(): boolean {
     return this.resolveTheme() === 'dark';
   }
 
-  toggleTheme(): void {
-    const current = this.resolveTheme();
-    const next = current === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
+  resolveTheme(): string {
+    const active = document.documentElement.getAttribute('data-theme');
+    return active ? active : 'dark';
+  }
+
+  setTheme(theme: 'dark' | 'light' | 'dynamic'): void {
+    document.documentElement.setAttribute('data-theme', theme);
+    if (theme === 'dynamic') {
+      this.applyDynamicPalette(this.activeSong);
+    } else {
+      this.colorPalette.clear();
+    }
+  }
+
+  private activeSong: Song | null = null;
+
+  private onSongChanged(song: Song | null): void {
+    this.activeSong = song;
+    if (this.resolveTheme() === 'dynamic') {
+      this.applyDynamicPalette(song);
+    }
+  }
+
+  private applyDynamicPalette(song: Song | null): void {
+    const cover = song?.coverUrl;
+    if (!cover) {
+      this.colorPalette.clear();
+      return;
+    }
+    this.colorPalette
+      .loadFromUrl(cover)
+      .then((palette) => this.colorPalette.apply(palette))
+      .catch(() => this.colorPalette.clear());
   }
   progress(): number {
     const dur = this.player.durationValue;
