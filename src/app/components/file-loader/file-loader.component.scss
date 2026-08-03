@@ -97,3 +97,23 @@
 .stats strong {
   color: var(--brand);
 }
+
+@media (max-width: 767px) {
+  .drop-zone {
+    padding: 0.9rem 0.6rem;
+  }
+  .drop-zone p {
+    font-size: var(--font-sm);
+  }
+  .icon {
+    font-size: var(--font-4xl);
+    margin-bottom: 0.1rem;
+  }
+  .cache-info {
+    padding: 0.4rem 0.5rem;
+  }
+  .change-btn {
+    font-size: var(--font-xs);
+    padding: 0.2rem 0.4rem;
+  }
+}

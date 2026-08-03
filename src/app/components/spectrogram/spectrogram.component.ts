@@ -67,6 +67,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   private ctx!: CanvasRenderingContext2D;
   private coverCtx!: CanvasRenderingContext2D;
   private coverResizeObserver: ResizeObserver | null = null;
+  private vizResizeObserver: ResizeObserver | null = null;
 
   get frequencyDataValue() { return this.analyzer.frequencyDataValue; }
   get isPlayingValue() { return this.analyzer.isPlayingValue; }
@@ -125,9 +126,15 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     this.ctx = canvas.getContext('2d')!;
     this.coverCtx = this.coverCanvasRef.nativeElement.getContext('2d')!;
     this.resize();
+    this.resizeCover();
+
+    this.vizResizeObserver = new ResizeObserver(() => this.resize());
+    this.vizResizeObserver.observe(this.canvasRef.nativeElement.parentElement!);
 
     this.coverResizeObserver = new ResizeObserver(() => this.resizeCover());
-    this.coverResizeObserver.observe(this.coverCanvasRef.nativeElement);
+    this.coverResizeObserver.observe(
+      this.coverCanvasRef.nativeElement.parentElement!,
+    );
 
     this.player.currentSong$.subscribe((song) => this.renderCover(song));
     this.loop();
@@ -136,12 +143,11 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   private resize(): void {
     const canvas = this.canvasRef.nativeElement;
     const rect = canvas.parentElement!.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    canvas.style.width = rect.width + 'px';
-    canvas.style.height = rect.height + 'px';
-    this.ctx.scale(dpr, dpr);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.barCount = Math.max(16, Math.floor(rect.width / 8));
   }
 
@@ -152,8 +158,6 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(rect.width * dpr);
     canvas.height = Math.round(rect.height * dpr);
-    canvas.style.width = rect.width + 'px';
-    canvas.style.height = rect.height + 'px';
     this.coverCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.drawCover();
   }
@@ -652,6 +656,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     }
     if (this.modeLabelTimer !== null) window.clearTimeout(this.modeLabelTimer);
     this.coverResizeObserver?.disconnect();
+    this.vizResizeObserver?.disconnect();
     if (this.currentCover) URL.revokeObjectURL(this.currentCover.url);
   }
 }

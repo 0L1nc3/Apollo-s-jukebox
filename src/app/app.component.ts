@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, HostListener } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, HostListener, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FileLoaderComponent } from './components/file-loader/file-loader.component';
@@ -35,13 +35,18 @@ import {
   templateUrl: 'app.component.html',
   styleUrls: ['app.component.scss'],
 })
-export class AppComponent implements OnInit {
+export class AppComponent implements OnInit, OnDestroy {
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private orchestrator = inject<IPlaybackOrchestrator>(PLAYBACK_ORCHESTRATOR);
   private cacheStore = inject<ICacheStore>(CACHE_STORE);
   protected songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private colorPalette = inject<IColorPaletteService>(COLOR_PALETTE_SERVICE);
   private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
+
+  protected isMobile = signal(false);
+  protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
+  private mqMobile: MediaQueryList | null = null;
+  private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
   async ngOnInit(): Promise<void> {
     const savedTheme = this.preferences.loadTheme();
@@ -61,6 +66,16 @@ export class AppComponent implements OnInit {
       }
     }
     this.player.currentSong$.subscribe((song) => this.onSongChanged(song));
+
+    this.mqMobile = window.matchMedia('(max-width: 767px)');
+    this.isMobile.set(this.mqMobile.matches);
+    this.mqMobileHandler = (e: MediaQueryListEvent) =>
+      this.isMobile.set(e.matches);
+    this.mqMobile.addEventListener('change', this.mqMobileHandler);
+  }
+
+  setMobilePanel(panel: 'list' | 'lyrics' | 'viz'): void {
+    this.mobilePanel.set(panel);
   }
 
   currentSong$ = this.player.currentSong$;
@@ -206,6 +221,12 @@ export class AppComponent implements OnInit {
         if (event.code === 'MediaTrackPrevious') this.prev();
         else this.next();
         break;
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.mqMobile && this.mqMobileHandler) {
+      this.mqMobile.removeEventListener('change', this.mqMobileHandler);
     }
   }
 }

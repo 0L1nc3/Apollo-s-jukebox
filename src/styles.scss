@@ -20,6 +20,10 @@ body {
   overflow: hidden;
 }
 
+html {
+  font-size: var(--font-root);
+}
+
 .material-icons {
   font-size: var(--font-5xl);
   vertical-align: middle;

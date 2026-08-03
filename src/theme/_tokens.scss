@@ -154,11 +154,16 @@ $themes: (
   --font-7xl: 1.6rem;
   --font-8xl: 2rem;
   --font-9xl: 2.4rem;
-  --font-body: 14px;
+  --font-body: 1rem;
 
   --font-w-regular: 400;
   --font-w-medium: 500;
   --font-w-semibold: 600;
   --font-w-bold: 700;
   --font-w-extrabold: 800;
+
+  --font-root: clamp(13px, 0.55vw + 0.4vh, 21px);
+  --np-max-width: clamp(160px, 22vw, 480px);
+  --lyric-max-width: 68ch;
+  --panel-list-w: clamp(220px, 30vw, 460px);
 }

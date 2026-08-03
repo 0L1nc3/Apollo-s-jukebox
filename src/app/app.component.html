@@ -102,15 +102,56 @@
   </div>
 
   <main class="main">
-    <section class="panel panel-list">
+    @if (isMobile()) {
+      <div class="mobile-tabs" role="tablist" aria-label="Vista">
+        <button
+          role="tab"
+          class="mob-tab"
+          [class.active]="mobilePanel() === 'list'"
+          (click)="setMobilePanel('list')"
+        >
+          <span class="material-icons">queue_music</span>
+          <span class="mob-tab-label">Lista</span>
+        </button>
+        <button
+          role="tab"
+          class="mob-tab"
+          [class.active]="mobilePanel() === 'lyrics'"
+          (click)="setMobilePanel('lyrics')"
+        >
+          <span class="material-icons">lyrics</span>
+          <span class="mob-tab-label">Letras</span>
+        </button>
+        <button
+          role="tab"
+          class="mob-tab"
+          [class.active]="mobilePanel() === 'viz'"
+          (click)="setMobilePanel('viz')"
+        >
+          <span class="material-icons">graphic_eq</span>
+          <span class="mob-tab-label">Visual</span>
+        </button>
+      </div>
+    }
+
+    <section
+      class="panel panel-list"
+      [class.hidden]="isMobile() && mobilePanel() !== 'list'"
+    >
       <app-song-list />
     </section>
 
-    <section class="panel panel-lyrics">
+    <section
+      class="panel panel-lyrics"
+      [class.hidden]="isMobile() && mobilePanel() !== 'lyrics'"
+    >
       <app-lyrics-display />
     </section>
 
-    <aside class="panel panel-viz">
+    <aside
+      class="panel panel-viz"
+      [class.hidden]="isMobile() && mobilePanel() !== 'viz'"
+    >
       <app-spectrogram />
     </aside>
   </main>
