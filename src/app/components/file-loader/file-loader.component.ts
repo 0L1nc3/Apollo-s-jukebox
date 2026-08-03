@@ -8,6 +8,8 @@ import { parseLRC } from '../../utils/lrc-utils';
 
 const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
 const COVER_RANK = ['cover.', 'folder.', 'front.', 'image.'];
+const CHUNK_SIZE = 10;
+const CONCURRENCY = 4;
 
 @Component({
   selector: 'app-file-loader',
@@ -23,6 +25,7 @@ export class FileLoaderComponent implements OnInit {
   loadingMsg = signal('Cargando...');
   loadedCount = signal(0);
   cachedCount = signal(0);
+  progress = signal<{ done: number; total: number } | null>(null);
 
   async ngOnInit(): Promise<void> {
     const hasCache = await this.cacheStore.hasCachedSongs();
@@ -111,6 +114,8 @@ export class FileLoaderComponent implements OnInit {
 
     this.loading.set(true);
     this.loadingMsg.set('Procesando archivos...');
+    this.progress.set({ done: 0, total: audioFiles.length });
+    this.songRepo.setSongs([]);
 
     const getBaseName = (name: string) =>
       name.replace(/\.\w+$/, '').toLowerCase();
@@ -154,13 +159,40 @@ export class FileLoaderComponent implements OnInit {
       }
     }
 
-    const CONCURRENCY = 4;
-    const songs: Song[] = new Array(audioFiles.length);
+    const allSongs: Song[] = [];
+    let processed = 0;
+    for (let i = 0; i < audioFiles.length; i += CHUNK_SIZE) {
+      const chunk = audioFiles.slice(i, i + CHUNK_SIZE);
+      const chunkSongs = await this.processChunk(chunk, lrcMap, getBaseName, pickCover);
+      allSongs.push(...chunkSongs);
+      processed += chunkSongs.length;
+      this.progress.set({ done: processed, total: audioFiles.length });
+      this.songRepo.addSongs(chunkSongs);
+    }
+
+    this.loadingMsg.set('Guardando en caché...');
+    await this.cacheStore.saveSongs(allSongs, (done, total) =>
+      this.progress.set({ done, total }),
+    );
+
+    this.loadedCount.set(allSongs.length);
+    this.cachedCount.set(allSongs.length);
+    this.loading.set(false);
+    this.progress.set(null);
+  }
+
+  private async processChunk(
+    chunk: File[],
+    lrcMap: Map<string, string>,
+    getBaseName: (name: string) => string,
+    pickCover: (file: File) => string | undefined,
+  ): Promise<Song[]> {
+    const songs: Song[] = new Array(chunk.length);
     let cursor = 0;
     const worker = async (): Promise<void> => {
-      while (cursor < audioFiles.length) {
+      while (cursor < chunk.length) {
         const index = cursor++;
-        const file = audioFiles[index];
+        const file = chunk[index];
 
         let lyricsRaw: string | undefined;
         let lrcTimings: LyricLine[] | undefined;
@@ -191,17 +223,10 @@ export class FileLoaderComponent implements OnInit {
     };
 
     await Promise.all(
-      Array.from({ length: Math.min(CONCURRENCY, audioFiles.length) }, () =>
+      Array.from({ length: Math.min(CONCURRENCY, chunk.length) }, () =>
         worker(),
       ),
     );
-
-    this.loadingMsg.set('Guardando en caché...');
-    await this.cacheStore.saveSongs(songs);
-
-    this.songRepo.setSongs(songs);
-    this.loadedCount.set(songs.length);
-    this.cachedCount.set(songs.length);
-    this.loading.set(false);
+    return songs;
   }
 }

@@ -48,6 +48,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   protected isMobile = signal(false);
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
+  protected cacheLoading = signal(false);
+  protected cacheProgress = signal<{ done: number; total: number } | null>(null);
   protected canInstall$ = this.pwa.canInstall$;
   protected updateAvailable$ = this.pwa.updateAvailable$;
   protected iosInstallHint = this.pwa.iosInstallHint;
@@ -66,10 +68,13 @@ export class AppComponent implements OnInit, OnDestroy {
 
     const hasCache = await this.cacheStore.hasCachedSongs();
     if (hasCache) {
-      const songs = await this.cacheStore.loadSongs();
-      if (songs.length > 0) {
-        this.songRepo.setSongs(songs);
-      }
+      this.cacheLoading.set(true);
+      await this.cacheStore.loadSongs(
+        (done, total) => this.cacheProgress.set({ done, total }),
+        (batch) => this.songRepo.addSongs(batch),
+      );
+      this.cacheLoading.set(false);
+      this.cacheProgress.set(null);
     }
     this.player.currentSong$.subscribe((song) => this.onSongChanged(song));
 
@@ -78,6 +83,11 @@ export class AppComponent implements OnInit, OnDestroy {
     this.mqMobileHandler = (e: MediaQueryListEvent) =>
       this.isMobile.set(e.matches);
     this.mqMobile.addEventListener('change', this.mqMobileHandler);
+  }
+
+  cachePct(): number {
+    const p = this.cacheProgress();
+    return p && p.total > 0 ? (p.done / p.total) * 100 : 0;
   }
 
   setMobilePanel(panel: 'list' | 'lyrics' | 'viz'): void {
