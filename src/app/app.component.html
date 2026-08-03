@@ -8,6 +8,20 @@
     <span class="song-count"
       >{{ (songRepo.songs$ | async)?.length || 0 }} canciones</span
     >
+    @if ((canInstall$ | async) || iosInstallHint) {
+      <button
+        class="install-btn"
+        (click)="installApp()"
+        [title]="
+          iosInstallHint
+            ? 'En Safari: Compartir → Añadir a pantalla de inicio'
+            : 'Instalar aplicación'
+        "
+      >
+        <span class="material-icons">download</span>
+        <span class="install-label">Instalar</span>
+      </button>
+    }
     <div class="theme-bar" role="group" aria-label="Tema">
       <button
         class="theme-opt"
@@ -155,4 +169,12 @@
       <app-spectrogram />
     </aside>
   </main>
+
+  @if (updateAvailable$ | async) {
+    <div class="update-banner" role="status">
+      <span class="material-icons">system_update</span>
+      <span class="update-msg">Nueva versión disponible</span>
+      <button class="update-btn" (click)="applyUpdate()">Recargar</button>
+    </div>
+  }
 </div>

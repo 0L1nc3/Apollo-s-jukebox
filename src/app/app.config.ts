@@ -1,4 +1,4 @@
-import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import { ApplicationConfig, provideZoneChangeDetection, isDevMode } from '@angular/core';
 import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
@@ -11,6 +11,7 @@ import {
   METADATA_SERVICE,
   COLOR_PALETTE_SERVICE,
   PREFERENCES_SERVICE,
+  PWA_SERVICE,
 } from './interfaces/tokens';
 import { AudioService } from './services/audio.service';
 import { SongService } from './services/song.service';
@@ -23,6 +24,8 @@ import { ColorPaletteService } from './services/color-palette.service';
 import { PreferencesService } from './services/preferences.service';
 import { LRCLIBProvider } from './services/lyrics/providers/lrclib-provider';
 import { LyricsOvhProvider } from './services/lyrics/providers/lyrics-ovh-provider';
+import { PwaService } from './services/pwa.service';
+import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -35,10 +38,15 @@ export const appConfig: ApplicationConfig = {
     { provide: LYRICS_SERVICE, useExisting: LyricsService },
     { provide: COLOR_PALETTE_SERVICE, useClass: ColorPaletteService },
     { provide: PREFERENCES_SERVICE, useExisting: PreferencesService },
+    { provide: PWA_SERVICE, useExisting: PwaService },
     { provide: METADATA_EXTRACTOR, useClass: MusicMetadataBrowserExtractor, multi: true },
     { provide: METADATA_EXTRACTOR, useClass: CoverArtExtractor, multi: true },
     { provide: METADATA_SERVICE, useClass: MetadataService },
     { provide: LYRICS_PROVIDER, useClass: LRCLIBProvider, multi: true },
     { provide: LYRICS_PROVIDER, useClass: LyricsOvhProvider, multi: true },
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
   ],
 };

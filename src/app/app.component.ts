@@ -11,6 +11,7 @@ import { ISongRepository } from './interfaces/song-repository.interface';
 import { ICacheStore } from './interfaces/cache-store.interface';
 import { IColorPaletteService } from './interfaces/color-palette.interface';
 import { IPreferencesService } from './interfaces/preferences.interface';
+import { IPwaService } from './interfaces/pwa.interface';
 import { Song, PlayMode, ThemeName } from './models/song.model';
 import {
   AUDIO_PLAYER,
@@ -19,6 +20,7 @@ import {
   CACHE_STORE,
   COLOR_PALETTE_SERVICE,
   PREFERENCES_SERVICE,
+  PWA_SERVICE,
 } from './interfaces/tokens';
 
 @Component({
@@ -42,9 +44,13 @@ export class AppComponent implements OnInit, OnDestroy {
   protected songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private colorPalette = inject<IColorPaletteService>(COLOR_PALETTE_SERVICE);
   private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
+  private pwa = inject<IPwaService>(PWA_SERVICE);
 
   protected isMobile = signal(false);
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
+  protected canInstall$ = this.pwa.canInstall$;
+  protected updateAvailable$ = this.pwa.updateAvailable$;
+  protected iosInstallHint = this.pwa.iosInstallHint;
   private mqMobile: MediaQueryList | null = null;
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
@@ -100,6 +106,12 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   prev(): void {
     this.orchestrator.prev();
+  }
+  installApp(): void {
+    void this.pwa.install();
+  }
+  applyUpdate(): void {
+    void this.pwa.applyUpdate();
   }
   setMode(m: PlayMode): void {
     this.orchestrator.setPlayMode(m);
