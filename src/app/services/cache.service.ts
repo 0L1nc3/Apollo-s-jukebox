@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { openDB, DBSchema, IDBPDatabase } from 'idb';
 import { Song } from '../models/song.model';
 import { ICacheStore } from '../interfaces/cache-store.interface';
 import { ColorPalette } from '../interfaces/color-palette.interface';
@@ -21,21 +22,24 @@ interface StoredSong {
   palette?: ColorPalette;
 }
 
+interface KaraokeDB extends DBSchema {
+  songs: {
+    key: string;
+    value: StoredSong;
+  };
+}
+
 const DB_NAME = 'karaoke-cache';
 const STORE_NAME = 'songs';
 const DB_VERSION = 1;
 
-function openDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
-      const db = req.result;
+async function openDBInstance(): Promise<IDBPDatabase<KaraokeDB>> {
+  return openDB<KaraokeDB>(DB_NAME, DB_VERSION, {
+    upgrade(db) {
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: 'id' });
       }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    },
   });
 }
 
@@ -75,53 +79,50 @@ export class CacheService implements ICacheStore {
       })
     );
 
-    const db = await openDB();
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    store.clear();
-    for (const e of entries) store.put(e);
-
-    return new Promise((resolve, reject) => {
-      tx.oncomplete = () => { db.close(); resolve(); };
-      tx.onerror = () => { db.close(); reject(tx.error); };
-    });
+    const db = await openDBInstance();
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      await store.clear();
+      for (const e of entries) await store.put(e);
+      await tx.done;
+    } finally {
+      db.close();
+    }
   }
 
   async loadSongs(): Promise<Song[]> {
-    const db = await openDB();
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const all: StoredSong[] = await new Promise((resolve, reject) => {
-      const req = store.getAll();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+    const db = await openDBInstance();
+    try {
+      const all = await db.getAll(STORE_NAME);
+      if (!all || all.length === 0) return [];
 
-    if (!all || all.length === 0) return [];
-
-    return all.map(s => {
-      const file = new File([s.fileData], s.fileName, { type: s.fileType });
-      let coverUrl: string | undefined;
-      if (s.coverData && s.coverType) {
-        const blob = new Blob([s.coverData], { type: s.coverType });
-        coverUrl = URL.createObjectURL(blob);
-      }
-      return {
-        id: s.id,
-        title: s.title,
-        artist: s.artist,
-        album: s.album,
-        year: s.year,
-        genre: s.genre,
-        duration: s.duration,
-        file,
-        url: URL.createObjectURL(file),
-        coverUrl,
-        lyricsRaw: s.lyricsRaw,
-        lrcTimings: s.lrcTimings,
-        palette: s.palette,
-      } satisfies Song;
-    });
+      return all.map(s => {
+        const file = new File([s.fileData], s.fileName, { type: s.fileType });
+        let coverUrl: string | undefined;
+        if (s.coverData && s.coverType) {
+          const blob = new Blob([s.coverData], { type: s.coverType });
+          coverUrl = URL.createObjectURL(blob);
+        }
+        return {
+          id: s.id,
+          title: s.title,
+          artist: s.artist,
+          album: s.album,
+          year: s.year,
+          genre: s.genre,
+          duration: s.duration,
+          file,
+          url: URL.createObjectURL(file),
+          coverUrl,
+          lyricsRaw: s.lyricsRaw,
+          lrcTimings: s.lrcTimings,
+          palette: s.palette,
+        } satisfies Song;
+      });
+    } finally {
+      db.close();
+    }
   }
 
   async updateSongLyrics(
@@ -129,81 +130,55 @@ export class CacheService implements ICacheStore {
     lyricsRaw?: string,
     lrcTimings?: { time: number; text: string }[],
   ): Promise<void> {
-    const db = await openDB();
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const existing = await new Promise<StoredSong | undefined>((resolve, reject) => {
-      const req = store.get(id);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    if (!existing) {
+    const db = await openDBInstance();
+    try {
+      const existing = await db.get(STORE_NAME, id);
+      if (!existing) return;
+      if (lyricsRaw !== undefined) existing.lyricsRaw = lyricsRaw;
+      if (lrcTimings !== undefined) existing.lrcTimings = lrcTimings;
+      await db.put(STORE_NAME, existing);
+    } finally {
       db.close();
-      return;
     }
-    if (lyricsRaw !== undefined) existing.lyricsRaw = lyricsRaw;
-    if (lrcTimings !== undefined) existing.lrcTimings = lrcTimings;
-    store.put(existing);
-
-    return new Promise((resolve, reject) => {
-      tx.oncomplete = () => { db.close(); resolve(); };
-      tx.onerror = () => { db.close(); reject(tx.error); };
-    });
   }
 
   async updateSongPalette(id: string, palette: ColorPalette): Promise<void> {
-    const db = await openDB();
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const existing = await new Promise<StoredSong | undefined>((resolve, reject) => {
-      const req = store.get(id);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    if (!existing) {
+    const db = await openDBInstance();
+    try {
+      const existing = await db.get(STORE_NAME, id);
+      if (!existing) return;
+      existing.palette = palette;
+      await db.put(STORE_NAME, existing);
+    } finally {
       db.close();
-      return;
     }
-    existing.palette = palette;
-    store.put(existing);
-
-    return new Promise((resolve, reject) => {
-      tx.oncomplete = () => { db.close(); resolve(); };
-      tx.onerror = () => { db.close(); reject(tx.error); };
-    });
   }
 
   async hasCachedSongs(): Promise<boolean> {
-    const db = await openDB();
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const count = await new Promise<number>((resolve, reject) => {
-      const req = store.count();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    return count > 0;
+    const db = await openDBInstance();
+    try {
+      const count = await db.count(STORE_NAME);
+      return count > 0;
+    } finally {
+      db.close();
+    }
   }
 
   async clearCache(): Promise<void> {
-    const db = await openDB();
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    store.clear();
-    return new Promise((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
+    const db = await openDBInstance();
+    try {
+      await db.clear(STORE_NAME);
+    } finally {
+      db.close();
+    }
   }
 
   async getCachedCount(): Promise<number> {
-    const db = await openDB();
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    return new Promise((resolve, reject) => {
-      const req = store.count();
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+    const db = await openDBInstance();
+    try {
+      return await db.count(STORE_NAME);
+    } finally {
+      db.close();
+    }
   }
 }

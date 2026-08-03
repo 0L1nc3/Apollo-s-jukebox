@@ -15,7 +15,6 @@ export class MetadataService implements IMetadataService {
           const partial = await extractor.extract(file);
           Object.assign(result, partial);
         } catch {
-          // continue with next extractor
         }
       }
     }

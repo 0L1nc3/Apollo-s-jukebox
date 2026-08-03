@@ -5,7 +5,7 @@ import * as mmb from 'music-metadata-browser';
 @Injectable()
 export class MusicMetadataBrowserExtractor implements IMetadataExtractor {
   canHandle(file: File): boolean {
-    return /\.(mp3|ogg|wav|aac|m4a|wma)$/i.test(file.name);
+    return /\.(mp3|flac|ogg|wav|aac|m4a|wma)$/i.test(file.name);
   }
 
   async extract(file: File): Promise<MetadataResult> {

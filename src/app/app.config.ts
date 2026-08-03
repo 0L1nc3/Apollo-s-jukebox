@@ -16,7 +16,6 @@ import { AudioService } from './services/audio.service';
 import { SongService } from './services/song.service';
 import { CacheService } from './services/cache.service';
 import { LyricsService } from './services/lyrics/lyrics.service';
-import { FlacMetadataExtractor } from './services/metadata/flac-metadata-extractor';
 import { MusicMetadataBrowserExtractor } from './services/metadata/music-metadata-browser-extractor';
 import { CoverArtExtractor } from './services/metadata/cover-art-extractor';
 import { MetadataService } from './services/metadata/metadata.service';
@@ -36,7 +35,6 @@ export const appConfig: ApplicationConfig = {
     { provide: LYRICS_SERVICE, useExisting: LyricsService },
     { provide: COLOR_PALETTE_SERVICE, useClass: ColorPaletteService },
     { provide: PREFERENCES_SERVICE, useExisting: PreferencesService },
-    { provide: METADATA_EXTRACTOR, useClass: FlacMetadataExtractor, multi: true },
     { provide: METADATA_EXTRACTOR, useClass: MusicMetadataBrowserExtractor, multi: true },
     { provide: METADATA_EXTRACTOR, useClass: CoverArtExtractor, multi: true },
     { provide: METADATA_SERVICE, useClass: MetadataService },
