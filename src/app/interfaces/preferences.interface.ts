@@ -1,4 +1,4 @@
-import { PlayMode, SortField, SortDirection, ThemeName } from '../models/song.model';
+import { PlayMode, SortField, SortDirection, ThemeName, VizMode } from '../models/song.model';
 
 export interface IPreferencesService {
   loadTheme(): ThemeName | null;
@@ -11,4 +11,6 @@ export interface IPreferencesService {
   saveSort(field: SortField, direction: SortDirection): void;
   loadSearch(): string;
   saveSearch(s: string): void;
+  loadVizMode(): VizMode | null;
+  saveVizMode(m: VizMode): void;
 }

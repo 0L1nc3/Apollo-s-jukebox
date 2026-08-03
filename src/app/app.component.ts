@@ -12,7 +12,14 @@ import { ICacheStore } from './interfaces/cache-store.interface';
 import { IColorPaletteService } from './interfaces/color-palette.interface';
 import { IPreferencesService } from './interfaces/preferences.interface';
 import { Song, PlayMode, ThemeName } from './models/song.model';
-import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE, COLOR_PALETTE_SERVICE, PREFERENCES_SERVICE } from './interfaces/tokens';
+import {
+  AUDIO_PLAYER,
+  PLAYBACK_ORCHESTRATOR,
+  SONG_REPOSITORY,
+  CACHE_STORE,
+  COLOR_PALETTE_SERVICE,
+  PREFERENCES_SERVICE,
+} from './interfaces/tokens';
 
 @Component({
   selector: 'app-root',
@@ -25,388 +32,8 @@ import { AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, CACHE_STORE, COLO
     SpectrogramComponent,
     LyricsDisplayComponent,
   ],
-  template: `
-    <div class="app-shell">
-      <header class="header">
-        <div class="brand">
-          <span class="brand-icon material-icons">mic</span>
-          <h1>Apollo's jukebox</h1>
-        </div>
-        <app-file-loader />
-        <span class="song-count"
-          >{{ (songRepo.songs$ | async)?.length || 0 }} canciones</span
-        >
-        <div class="theme-bar" role="group" aria-label="Tema">
-          <button
-            class="theme-opt"
-            [class.active]="resolveTheme() === 'dark'"
-            (click)="setTheme('dark')"
-            title="Modo oscuro"
-          >
-            <span class="material-icons">brightness_4</span>
-          </button>
-          <button
-            class="theme-opt"
-            [class.active]="resolveTheme() === 'light'"
-            (click)="setTheme('light')"
-            title="Modo claro"
-          >
-            <span class="material-icons">wb_sunny</span>
-          </button>
-          <button
-            class="theme-opt"
-            [class.active]="resolveTheme() === 'dynamic'"
-            (click)="setTheme('dynamic')"
-            title="Dinámico"
-          >
-            <span class="material-icons">auto_awesome</span>
-          </button>
-        </div>
-      </header>
-
-      <div class="controls-bar">
-        <div class="np-wrap">
-          @if (currentSong$ | async; as song) {
-            <span class="np-title">{{ song.title }}</span>
-            <span class="np-sep">—</span>
-            <span class="np-artist">{{ song.artist }}</span>
-          } @else {
-            <span class="np-muted">Sin reproducción</span>
-          }
-        </div>
-
-        <div class="transport">
-          <button class="ctrl-btn" (click)="prev()" title="Anterior">
-            <span class="material-icons">skip_previous</span>
-          </button>
-          <button
-            class="ctrl-btn play-btn"
-            (click)="togglePlay()"
-            title="Play/Pause"
-          >
-            <span class="material-icons">{{
-              (isPlaying$ | async) ? 'pause' : 'play_arrow'
-            }}</span>
-          </button>
-          <button class="ctrl-btn" (click)="next()" title="Siguiente">
-            <span class="material-icons">skip_next</span>
-          </button>
-        </div>
-
-        <div class="mode-row">
-          @for (m of modes; track m.value) {
-            <button
-              class="mode-btn"
-              [class.active]="(playMode$ | async) === m.value"
-              (click)="setMode(m.value)"
-              [title]="m.label"
-            >
-              <span class="material-icons">{{ m.icon }}</span>
-            </button>
-          }
-        </div>
-
-        <div class="progress-row">
-          <span class="time">{{ formatTime(currentTime$ | async) }}</span>
-          <div class="seekbar" (click)="seek($event)">
-            <div class="seek-fill" [style.width.%]="progress()"></div>
-            <div class="seek-thumb" [style.left.%]="progress()"></div>
-          </div>
-          <span class="time">{{ formatTime(duration$ | async) }}</span>
-        </div>
-
-        <div class="vol-wrap">
-          <span class="vol-icon material-icons">volume_up</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            [value]="(volume$ | async) ?? 0.8"
-            (input)="setVolume($event)"
-            class="vol-slider"
-          />
-        </div>
-      </div>
-
-      <main class="main">
-        <section class="panel panel-list">
-          <app-song-list />
-        </section>
-
-        <section class="panel panel-lyrics">
-          <app-lyrics-display />
-        </section>
-
-        <aside class="panel panel-viz">
-          <app-spectrogram />
-        </aside>
-      </main>
-    </div>
-  `,
-  styles: [
-    `
-      .app-shell {
-        display: flex;
-        flex-direction: column;
-        height: 100vh;
-        background: var(--bg-app);
-        color: var(--text-high);
-      }
-
-      .header {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.4rem 1rem;
-        background: var(--bg-header);
-        border-bottom: 1px solid var(--border-default);
-        flex-shrink: 0;
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        flex-shrink: 0;
-      }
-      .brand-icon {
-        font-size: var(--font-2xl);
-      }
-      .brand h1 {
-        margin: 0;
-        font-size: var(--font-xl);
-        color: var(--brand);
-        letter-spacing: 2px;
-        font-weight: var(--font-w-extrabold);
-      }
-      .song-count {
-        color: var(--text-faint);
-        font-size: var(--font-sm);
-        white-space: nowrap;
-      }
-      .theme-bar {
-        margin-left: auto;
-        display: flex;
-        align-items: center;
-        gap: 2px;
-        padding: 2px;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-control);
-        border-radius: 8px;
-        flex-shrink: 0;
-      }
-      .theme-opt {
-        background: none;
-        border: none;
-        color: var(--text-soft);
-        cursor: pointer;
-        padding: 0.3rem 0.55rem;
-        border-radius: 6px;
-        line-height: 1;
-        transition: all 0.2s;
-        display: flex;
-        align-items: center;
-      }
-      .theme-opt:hover {
-        color: var(--brand);
-        background: var(--brand-tint-2);
-      }
-      .theme-opt.active {
-        background: var(--brand);
-        color: var(--brand-contrast);
-      }
-
-      .controls-bar {
-        display: flex;
-        align-items: center;
-        gap: 0.8rem;
-        padding: 0.6rem 1.2rem;
-        background: var(--bg-controls);
-        border-bottom: 1px solid var(--border-default);
-        flex-shrink: 0;
-        min-height: 56px;
-      }
-      .np-wrap {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        min-width: 0;
-        max-width: 280px;
-        flex-shrink: 0;
-      }
-      .np-title {
-        color: var(--text-high);
-        font-size: var(--font-2xl);
-        font-weight: var(--font-w-semibold);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .np-sep {
-        color: var(--text-subtle);
-        font-size: var(--font-lg);
-      }
-      .np-artist {
-        color: var(--text-muted);
-        font-size: var(--font-xl);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .np-muted {
-        color: var(--text-faint);
-        font-size: var(--font-lg);
-      }
-
-      .transport {
-        display: flex;
-        align-items: center;
-        gap: 0.2rem;
-        flex-shrink: 0;
-      }
-      .ctrl-btn {
-        background: none;
-        border: none;
-        color: var(--text-soft);
-        cursor: pointer;
-        padding: 0.4rem 0.5rem;
-        border-radius: 6px;
-        transition: all 0.2s;
-        line-height: 1;
-      }
-      .ctrl-btn .material-icons {
-        font-size: var(--font-7xl);
-      }
-      .ctrl-btn:hover {
-        color: var(--text-highest);
-        background: var(--bg-hover);
-      }
-      .play-btn .material-icons {
-        font-size: var(--font-8xl);
-        color: var(--brand);
-      }
-      .play-btn:hover {
-        background: var(--brand-tint-strong);
-      }
-
-      .mode-row {
-        display: flex;
-        gap: 2px;
-        flex-shrink: 0;
-      }
-      .mode-btn {
-        background: none;
-        border: 1px solid transparent;
-        color: var(--text-subtle);
-        cursor: pointer;
-        padding: 0.35rem 0.5rem;
-        border-radius: 6px;
-        transition: all 0.2s;
-      }
-      .mode-btn .material-icons {
-        font-size: var(--font-4xl);
-      }
-      .mode-btn.active {
-        color: var(--brand);
-        border-color: var(--brand);
-        background: var(--brand-tint-mid);
-      }
-      .mode-btn:hover:not(.active) {
-        color: var(--text-soft);
-      }
-
-      .progress-row {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        min-width: 160px;
-      }
-      .time {
-        color: var(--text-dim);
-        font-size: var(--font-md);
-        font-variant-numeric: tabular-nums;
-        min-width: 36px;
-      }
-      .seekbar {
-        flex: 1;
-        height: 8px;
-        background: var(--control-track);
-        border-radius: 4px;
-        cursor: pointer;
-        position: relative;
-      }
-      .seek-fill {
-        height: 100%;
-        background: var(--gradient-seekbar);
-        border-radius: 4px;
-        transition: width 0.1s linear;
-      }
-      .seek-thumb {
-        position: absolute;
-        top: 50%;
-        transform: translate(-50%, -50%);
-        width: 16px;
-        height: 16px;
-        background: var(--brand);
-        border-radius: 50%;
-        opacity: 0;
-        transition: opacity 0.2s;
-      }
-      .seekbar:hover .seek-thumb {
-        opacity: 1;
-      }
-
-      .vol-wrap {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        flex-shrink: 0;
-      }
-      .vol-icon {
-        font-size: var(--font-5xl);
-        color: var(--text-dim);
-      }
-      .vol-slider {
-        width: 80px;
-        accent-color: var(--brand);
-        background: var(--control-track);
-        height: 6px;
-        border-radius: 3px;
-      }
-      .vol-slider::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        width: 16px;
-        height: 16px;
-        background: var(--brand);
-        border-radius: 50%;
-        cursor: pointer;
-      }
-
-      .main {
-        flex: 1;
-        display: flex;
-        overflow: hidden;
-      }
-      .panel {
-        overflow: hidden;
-      }
-      .panel-list {
-        width: 30%;
-        min-width: 220px;
-        border-right: 1px solid var(--border-subtle);
-      }
-      .panel-lyrics {
-        width: 50%;
-        min-width: 0;
-        border-right: 1px solid var(--border-subtle);
-      }
-      .panel-viz {
-        width: 20%;
-        min-width: 100px;
-      }
-    `,
-  ],
+  templateUrl: 'app.component.html',
+  styleUrls: ['app.component.scss'],
 })
 export class AppComponent implements OnInit {
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
@@ -514,10 +141,20 @@ export class AppComponent implements OnInit {
       this.colorPalette.clear();
       return;
     }
+    if (song?.palette) {
+      this.colorPalette.apply(song.palette);
+      return;
+    }
     this.colorPalette
       .loadFromUrl(cover)
-      .then((palette) => this.colorPalette.apply(palette))
-      .catch(() => this.colorPalette.clear());
+      .then((palette) => {
+        if (this.activeSong?.id !== song?.id) return;
+        this.colorPalette.apply(palette);
+        if (song) void this.cacheStore.updateSongPalette(song.id, palette);
+      })
+      .catch(() => {
+        if (this.activeSong?.id === song?.id) this.colorPalette.clear();
+      });
   }
   progress(): number {
     const dur = this.player.durationValue;

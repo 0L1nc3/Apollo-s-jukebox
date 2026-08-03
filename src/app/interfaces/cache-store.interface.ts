@@ -1,4 +1,5 @@
 import { Song, LyricLine } from '../models/song.model';
+import { ColorPalette } from './color-palette.interface';
 
 export interface ICacheStore {
   saveSongs(songs: Song[]): Promise<void>;
@@ -11,4 +12,5 @@ export interface ICacheStore {
     lyricsRaw?: string,
     lrcTimings?: LyricLine[],
   ): Promise<void>;
+  updateSongPalette(id: string, palette: ColorPalette): Promise<void>;
 }

@@ -10,90 +10,82 @@ interface Rgb {
   b: number;
 }
 
-interface Bucket {
+interface Sample {
   r: number;
   g: number;
   b: number;
-  n: number;
 }
+
+interface Box {
+  samples: Sample[];
+  rMin: number;
+  rMax: number;
+  gMin: number;
+  gMax: number;
+  bMin: number;
+  bMax: number;
+}
+
+interface Cluster extends Rgb {
+  n: number;
+  sat: number;
+  lum: number;
+}
+
+const SAMPLE_SIZE = 100;
+const QUANT_BUCKETS = 24;
+const CENTRAL_FRACTION = 0.3;
 
 @Injectable()
 export class ColorPaletteService implements IColorPaletteService {
   private _activePalette: ColorPalette | null = null;
+  private readonly cache = new Map<string, ColorPalette>();
 
   get activePalette(): ColorPalette | null {
     return this._activePalette;
   }
 
   extractFromImage(image: CanvasImageSource): ColorPalette {
-    const size = 56;
     const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
+    canvas.width = SAMPLE_SIZE;
+    canvas.height = SAMPLE_SIZE;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw new Error('2D context not available');
-    ctx.drawImage(image, 0, 0, size, size);
-    const { data } = ctx.getImageData(0, 0, size, size);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+    const { data } = ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
 
-    const all = new Map<number, Bucket>();
-    const dark = new Map<number, Bucket>();
-    const vibrant = new Map<number, Bucket>();
-    let sumR = 0, sumG = 0, sumB = 0, count = 0;
-
-    for (let i = 0; i < data.length; i += 4) {
-      const r = data[i], g = data[i + 1], b = data[i + 2];
-      const sat = this.saturation(r, g, b);
-      const lum = this.luminance(r, g, b);
-      sumR += r; sumG += g; sumB += b; count++;
-
-      const add = (map: Map<number, Bucket>, key: number) => {
-        const cur = map.get(key);
-        if (cur) { cur.r += r; cur.g += g; cur.b += b; cur.n++; }
-        else map.set(key, { r, g, b, n: 1 });
-      };
-      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-      add(all, key);
-      if (lum < 70) add(dark, key);
-      if (sat > 0.28 && lum > 40 && lum < 240) add(vibrant, key);
+    const samples = this.collectSamples(data);
+    const clusters = samples.length > 0 ? this.quantize(samples) : null;
+    if (!clusters) {
+      const palette = this.buildPalette(
+        { r: 10, g: 10, b: 12 },
+        { r: 10, g: 10, b: 12 },
+        { r: 220, g: 20, b: 60 },
+        { r: 240, g: 48, b: 88 },
+        { r: 255, g: 255, b: 255 },
+      );
+      this._activePalette = palette;
+      return palette;
     }
 
-    const average = (map: Map<number, Bucket>, fallback: Rgb): Rgb => {
-      if (map.size === 0) return fallback;
-      let tr = 0, tg = 0, tb = 0, tn = 0;
-      for (const bl of map.values()) { tr += bl.r; tg += bl.g; tb += bl.b; tn += bl.n; }
-      return { r: tr / tn, g: tg / tn, b: tb / tn };
-    };
-
-    const overallAvg: Rgb = { r: sumR / count, g: sumG / count, b: sumB / count };
-    const bg = average(dark, this.darkenTo(overallAvg, 0.35));
-    const primary = this.pickPrimary(vibrant, all, overallAvg);
-    const brand = this.saturate(this.brighten(primary, 0.12));
-    const accent = this.saturate(this.brighten(brand, 0.28));
-    const surface = this.brighten(bg, 0.06);
-    const text = this.textColorFor(bg);
-
-    const palette: ColorPalette = {
-      primary: this.toHex(brand),
-      accent: this.toHex(accent),
-      background: this.toHex(bg),
-      surface: this.toHex(surface),
-      text: this.toHex(text),
-      brandRgb: this.toRgbString(brand),
-      accentRgb: this.toRgbString(accent),
-      bgRgb: this.toRgbString(bg),
-      textRgb: this.toRgbString(text),
-    };
+    const palette = this.selectRoles(clusters);
     this._activePalette = palette;
     return palette;
   }
 
   loadFromUrl(url: string): Promise<ColorPalette> {
+    const cached = this.cache.get(url);
+    if (cached) return Promise.resolve(cached);
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
         try {
-          resolve(this.extractFromImage(img));
+          const palette = this.extractFromImage(img);
+          this.cache.set(url, palette);
+          resolve(palette);
         } catch (e) {
           reject(e);
         }
@@ -158,8 +150,8 @@ export class ColorPaletteService implements IColorPaletteService {
     root.setProperty('--glow-brand-soft', this.rgba(p.brandRgb, 0.2));
 
     root.setProperty('--rgb-brand', p.brandRgb);
-    root.setProperty('--rgb-brand-dark', this.rgbStringOf(this.mixRgb(p.brandRgb, p.bgRgb, 0.5)));
-    root.setProperty('--rgb-brand-dimmer', this.rgbStringOf(this.mixRgb(p.brandRgb, p.bgRgb, 0.75)));
+    root.setProperty('--rgb-brand-dark', this.rgbStringOf(this.darkenTo(this.parseRgb(p.brandRgb), 0.6)));
+    root.setProperty('--rgb-brand-dimmer', this.rgbStringOf(this.darkenTo(this.parseRgb(p.brandRgb), 0.35)));
     root.setProperty('--rgb-brand-accent', p.accentRgb);
     root.setProperty('--rgb-text-highest', p.textRgb);
   }
@@ -184,31 +176,172 @@ export class ColorPaletteService implements IColorPaletteService {
     this._activePalette = null;
   }
 
-  private pickPrimary(vibrant: Map<number, Bucket>, all: Map<number, Bucket>, fallback: Rgb): Rgb {
-    const vib = this.mostSaturated(vibrant);
-    if (vib) return vib;
-    const freq = this.mostFrequent(all);
-    if (freq) return freq;
-    return fallback;
-  }
-
-  private mostSaturated(map: Map<number, Bucket>): Rgb | null {
-    let best: Bucket | null = null;
-    let bestScore = -1;
-    for (const b of map.values()) {
-      const avg = { r: b.r / b.n, g: b.g / b.n, b: b.b / b.n };
-      const score = this.saturation(avg.r, avg.g, avg.b) * Math.log(b.n + 1);
-      if (score > bestScore) { bestScore = score; best = b; }
+  private collectSamples(data: Uint8ClampedArray): Sample[] {
+    const samples: Sample[] = [];
+    const size = SAMPLE_SIZE;
+    const center = size / 2;
+    const half = size * CENTRAL_FRACTION;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        if (data[i + 3] < 128) continue;
+        const sample: Sample = { r: data[i], g: data[i + 1], b: data[i + 2] };
+        samples.push(sample);
+        if (Math.abs(x - center) <= half && Math.abs(y - center) <= half) {
+          samples.push(sample, sample);
+        }
+      }
     }
-    if (!best) return null;
-    return { r: best.r / best.n, g: best.g / best.n, b: best.b / best.n };
+    return samples;
   }
 
-  private mostFrequent(map: Map<number, Bucket>): Rgb | null {
-    let best: Bucket | null = null;
-    for (const b of map.values()) if (!best || b.n > best.n) best = b;
-    if (!best) return null;
-    return { r: best.r / best.n, g: best.g / best.n, b: best.b / best.n };
+  private quantize(samples: Sample[]): Cluster[] {
+    const boxes: Box[] = [this.makeBox(samples)];
+    while (boxes.length < QUANT_BUCKETS) {
+      const box = boxes.reduce((a, b) =>
+        this.boxRange(a) > this.boxRange(b) ? a : b,
+      );
+      const rRange = box.rMax - box.rMin;
+      const gRange = box.gMax - box.gMin;
+      const bRange = box.bMax - box.bMin;
+      if (rRange === 0 && gRange === 0 && bRange === 0) break;
+
+      let channel: 'r' | 'g' | 'b' = 'r';
+      if (gRange >= rRange && gRange >= bRange) channel = 'g';
+      else if (bRange >= rRange && bRange >= gRange) channel = 'b';
+
+      box.samples.sort((a, b) => a[channel] - b[channel]);
+      const mid = Math.floor(box.samples.length / 2);
+      if (mid === 0 || mid === box.samples.length) break;
+      const first = box.samples.slice(0, mid);
+      const second = box.samples.slice(mid);
+      const idx = boxes.indexOf(box);
+      boxes.splice(idx, 1, this.makeBox(first), this.makeBox(second));
+    }
+
+    return boxes.map((box) => {
+      let tr = 0, tg = 0, tb = 0;
+      for (const s of box.samples) {
+        tr += s.r;
+        tg += s.g;
+        tb += s.b;
+      }
+      const n = box.samples.length;
+      const rgb: Rgb = { r: tr / n, g: tg / n, b: tb / n };
+      return {
+        ...rgb,
+        n,
+        sat: this.saturation(rgb.r, rgb.g, rgb.b),
+        lum: this.luminance(rgb.r, rgb.g, rgb.b),
+      };
+    });
+  }
+
+  private makeBox(samples: Sample[]): Box {
+    let rMin = 255, rMax = 0, gMin = 255, gMax = 0, bMin = 255, bMax = 0;
+    for (const s of samples) {
+      if (s.r < rMin) rMin = s.r;
+      if (s.r > rMax) rMax = s.r;
+      if (s.g < gMin) gMin = s.g;
+      if (s.g > gMax) gMax = s.g;
+      if (s.b < bMin) bMin = s.b;
+      if (s.b > bMax) bMax = s.b;
+    }
+    return { samples, rMin, rMax, gMin, gMax, bMin, bMax };
+  }
+
+  private boxRange(b: Box): number {
+    return b.rMax - b.rMin + (b.gMax - b.gMin) + (b.bMax - b.bMin);
+  }
+
+  private selectRoles(clusters: Cluster[]): ColorPalette {
+    const ordered = [...clusters].sort((a, b) => b.n - a.n);
+    const dominant = ordered[0];
+
+    const muted =
+      ordered.find((c) => c.sat >= 0.06 && c.lum >= 8 && c.lum <= 235) ??
+      dominant;
+    const background = this.clampLum(muted, 10, 210);
+
+    const vibrantCands = clusters
+      .filter((c) => c.sat >= 0.25 && c.lum > 30 && c.lum < 243)
+      .sort((a, b) => this.vibrantScore(b) - this.vibrantScore(a));
+    const vibrant = vibrantCands[0] ?? muted;
+
+    const brand = this.liftSaturation(vibrant, 0.45);
+    const accent =
+      vibrantCands[1] ??
+      this.brighten(
+        vibrantCands[0] ?? vibrant,
+        0.2,
+      );
+    const surface = this.mixColors(background, brand, 0.06);
+
+    const text = this.chooseTextColor(background, surface);
+
+    return this.buildPalette(
+      brand,
+      accent,
+      background,
+      surface,
+      text,
+    );
+  }
+
+  private buildPalette(
+    brand: Rgb,
+    accent: Rgb,
+    background: Rgb,
+    surface: Rgb,
+    text: Rgb,
+  ): ColorPalette {
+    const palette: ColorPalette = {
+      primary: this.toHex(brand),
+      accent: this.toHex(accent),
+      background: this.toHex(background),
+      surface: this.toHex(surface),
+      text: this.toHex(text),
+      brandRgb: this.toRgbString(brand),
+      accentRgb: this.toRgbString(accent),
+      bgRgb: this.toRgbString(background),
+      textRgb: this.toRgbString(text),
+    };
+    this._activePalette = palette;
+    return palette;
+  }
+
+  private chooseTextColor(background: Rgb, surface: Rgb): Rgb {
+    const white = { r: 255, g: 255, b: 255 };
+    const dark = { r: 20, g: 20, b: 24 };
+    const bgLum = this.wcagLuminance(background);
+    const surfLum = this.wcagLuminance(surface);
+    const whiteBg = this.contrastRatio(bgLum, this.wcagLuminance(white));
+    const whiteSurf = this.contrastRatio(surfLum, this.wcagLuminance(white));
+    const darkBg = this.contrastRatio(this.wcagLuminance(dark), bgLum);
+    const darkSurf = this.contrastRatio(this.wcagLuminance(dark), surfLum);
+    const minWhite = Math.min(whiteBg, whiteSurf);
+    const minDark = Math.min(darkBg, darkSurf);
+    return minWhite >= minDark ? white : dark;
+  }
+
+  private vibrantScore(c: Cluster): number {
+    return c.sat * c.sat * Math.log(c.n + 1);
+  }
+
+  private wcagLuminance(c: Rgb): number {
+    const lin = (v: number): number => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return (
+      0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
+    );
+  }
+
+  private contrastRatio(a: number, b: number): number {
+    const hi = Math.max(a, b);
+    const lo = Math.min(a, b);
+    return (hi + 0.05) / (lo + 0.05);
   }
 
   private luminance(r: number, g: number, b: number): number {
@@ -222,8 +355,71 @@ export class ColorPaletteService implements IColorPaletteService {
     return (max - min) / max;
   }
 
-  private textColorFor(bg: Rgb): Rgb {
-    return this.luminance(bg.r, bg.g, bg.b) < 128 ? { r: 255, g: 255, b: 255 } : { r: 16, g: 16, b: 20 };
+  private clampLum(c: Rgb, min: number, max: number): Rgb {
+    const lum = this.luminance(c.r, c.g, c.b);
+    if (lum >= min && lum <= max) return c;
+    const target = Math.max(min, Math.min(max, lum));
+    const scale = lum > 0 ? target / lum : 1;
+    return { r: c.r * scale, g: c.g * scale, b: c.b * scale };
+  }
+
+  private liftSaturation(c: Rgb, target: number): Rgb {
+    const [h, s, l] = this.toHsl(c);
+    if (s >= target) return c;
+    return this.fromHsl(h, target, l);
+  }
+
+  private toHsl(c: Rgb): [number, number, number] {
+    const r = c.r / 255;
+    const g = c.g / 255;
+    const b = c.b / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    if (max === min) return [0, 0, l];
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h: number;
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    return [h * 60, s, l];
+  }
+
+  private fromHsl(h: number, s: number, l: number): Rgb {
+    const hue = ((h % 360) + 360) % 360 / 360;
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const to = (t: number): number => {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    const round = (v: number) => Math.round(v * 255);
+    return {
+      r: round(to(hue + 1 / 3)),
+      g: round(to(hue)),
+      b: round(to(hue - 1 / 3)),
+    };
+  }
+
+  private brighten(c: Rgb, amt: number): Rgb {
+    return { r: c.r + (255 - c.r) * amt, g: c.g + (255 - c.g) * amt, b: c.b + (255 - c.b) * amt };
+  }
+
+  private darkenTo(c: Rgb, scale: number): Rgb {
+    return { r: c.r * scale, g: c.g * scale, b: c.b * scale };
+  }
+
+  private mixColors(a: Rgb, b: Rgb, amt: number): Rgb {
+    return {
+      r: a.r + (b.r - a.r) * amt,
+      g: a.g + (b.g - a.g) * amt,
+      b: a.b + (b.b - a.b) * amt,
+    };
   }
 
   private toRgbString(c: Rgb): string {
@@ -236,33 +432,6 @@ export class ColorPaletteService implements IColorPaletteService {
     return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
   }
 
-  private brighten(c: Rgb, amt: number): Rgb {
-    return { r: c.r + (255 - c.r) * amt, g: c.g + (255 - c.g) * amt, b: c.b + (255 - c.b) * amt };
-  }
-
-  private darkenTo(c: Rgb, factor: number): Rgb {
-    const lum = this.luminance(c.r, c.g, c.b);
-    const target = Math.min(lum, 32 * factor);
-    const scale = lum > 0 ? target / lum : 1;
-    return { r: c.r * scale, g: c.g * scale, b: c.b * scale };
-  }
-
-  private saturate(c: Rgb): Rgb {
-    const max = Math.max(c.r, c.g, c.b);
-    const min = Math.min(c.r, c.g, c.b);
-    if (max === min) return c;
-    const l = (max + min) / 2;
-    const d = (max - min);
-    const s = l > 0 ? d / (2 - (max + min)) : 0;
-    const target = 0.75;
-    const factor = s > 0 ? target / s : 1;
-    const to = (v: number) => {
-      const m = (v - l) * factor + l;
-      return Math.max(0, Math.min(255, m));
-    };
-    return { r: to(c.r), g: to(c.g), b: to(c.b) };
-  }
-
   private mix(from: string, into: string, amt: number): string {
     const a = this.parseRgb(from);
     const b = this.parseRgb(into);
@@ -271,16 +440,6 @@ export class ColorPaletteService implements IColorPaletteService {
       g: a.g + (b.g - a.g) * amt,
       b: a.b + (b.b - a.b) * amt,
     });
-  }
-
-  private mixRgb(from: string, into: string, amt: number): Rgb {
-    const a = this.parseRgb(from);
-    const b = this.parseRgb(into);
-    return {
-      r: a.r + (b.r - a.r) * amt,
-      g: a.g + (b.g - a.g) * amt,
-      b: a.b + (b.b - a.b) * amt,
-    };
   }
 
   private rgbStringOf(c: Rgb): string {

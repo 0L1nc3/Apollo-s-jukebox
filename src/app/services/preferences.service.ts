@@ -4,6 +4,7 @@ import {
   SortDirection,
   SortField,
   ThemeName,
+  VizMode,
 } from '../models/song.model';
 import { IPreferencesService } from '../interfaces/preferences.interface';
 
@@ -11,6 +12,7 @@ const THEMES: ThemeName[] = ['dark', 'light', 'dynamic'];
 const PLAY_MODES: PlayMode[] = ['sequential', 'random', 'loop', 'loop-one'];
 const SORT_FIELDS: SortField[] = ['title', 'artist', 'album', 'year', 'genre', 'duration'];
 const SORT_DIRECTIONS: SortDirection[] = ['asc', 'desc'];
+const VIZ_MODES: VizMode[] = ['bars', 'line', 'radial', 'blocks'];
 
 const KEYS = {
   theme: 'apollo.theme',
@@ -19,6 +21,7 @@ const KEYS = {
   sortField: 'apollo.sort.field',
   sortDirection: 'apollo.sort.direction',
   search: 'apollo.search',
+  vizMode: 'apollo.vizMode',
 } as const;
 
 @Injectable({ providedIn: 'root' })
@@ -71,6 +74,15 @@ export class PreferencesService implements IPreferencesService {
 
   saveSearch(s: string): void {
     this.safeSet(KEYS.search, s);
+  }
+
+  loadVizMode(): VizMode | null {
+    const raw = this.safeGet(KEYS.vizMode) as VizMode | null;
+    return raw && VIZ_MODES.includes(raw) ? raw : null;
+  }
+
+  saveVizMode(m: VizMode): void {
+    this.safeSet(KEYS.vizMode, m);
   }
 
   private safeGet(key: string): string | null {

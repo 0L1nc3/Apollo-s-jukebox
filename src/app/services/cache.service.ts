@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Song } from '../models/song.model';
 import { ICacheStore } from '../interfaces/cache-store.interface';
+import { ColorPalette } from '../interfaces/color-palette.interface';
 
 interface StoredSong {
   id: string;
@@ -17,6 +18,7 @@ interface StoredSong {
   coverType?: string;
   lyricsRaw?: string;
   lrcTimings?: { time: number; text: string }[];
+  palette?: ColorPalette;
 }
 
 const DB_NAME = 'karaoke-cache';
@@ -68,6 +70,7 @@ export class CacheService implements ICacheStore {
           coverType,
           lyricsRaw: song.lyricsRaw,
           lrcTimings: song.lrcTimings,
+          palette: song.palette,
         };
       })
     );
@@ -116,6 +119,7 @@ export class CacheService implements ICacheStore {
         coverUrl,
         lyricsRaw: s.lyricsRaw,
         lrcTimings: s.lrcTimings,
+        palette: s.palette,
       } satisfies Song;
     });
   }
@@ -139,6 +143,28 @@ export class CacheService implements ICacheStore {
     }
     if (lyricsRaw !== undefined) existing.lyricsRaw = lyricsRaw;
     if (lrcTimings !== undefined) existing.lrcTimings = lrcTimings;
+    store.put(existing);
+
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+
+  async updateSongPalette(id: string, palette: ColorPalette): Promise<void> {
+    const db = await openDB();
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const existing = await new Promise<StoredSong | undefined>((resolve, reject) => {
+      const req = store.get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    if (!existing) {
+      db.close();
+      return;
+    }
+    existing.palette = palette;
     store.put(existing);
 
     return new Promise((resolve, reject) => {

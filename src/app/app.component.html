@@ -1,0 +1,117 @@
+<div class="app-shell">
+  <header class="header">
+    <div class="brand">
+      <span class="brand-icon material-icons">mic</span>
+      <h1>Apollo's jukebox</h1>
+    </div>
+    <app-file-loader />
+    <span class="song-count"
+      >{{ (songRepo.songs$ | async)?.length || 0 }} canciones</span
+    >
+    <div class="theme-bar" role="group" aria-label="Tema">
+      <button
+        class="theme-opt"
+        [class.active]="resolveTheme() === 'dark'"
+        (click)="setTheme('dark')"
+        title="Modo oscuro"
+      >
+        <span class="material-icons">brightness_4</span>
+      </button>
+      <button
+        class="theme-opt"
+        [class.active]="resolveTheme() === 'light'"
+        (click)="setTheme('light')"
+        title="Modo claro"
+      >
+        <span class="material-icons">wb_sunny</span>
+      </button>
+      <button
+        class="theme-opt"
+        [class.active]="resolveTheme() === 'dynamic'"
+        (click)="setTheme('dynamic')"
+        title="Dinámico"
+      >
+        <span class="material-icons">auto_awesome</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="controls-bar">
+    <div class="np-wrap">
+      @if (currentSong$ | async; as song) {
+        <span class="np-title">{{ song.title }}</span>
+        <span class="np-sep">—</span>
+        <span class="np-artist">{{ song.artist }}</span>
+      } @else {
+        <span class="np-muted">Sin reproducción</span>
+      }
+    </div>
+
+    <div class="transport">
+      <button class="ctrl-btn" (click)="prev()" title="Anterior">
+        <span class="material-icons">skip_previous</span>
+      </button>
+      <button
+        class="ctrl-btn play-btn"
+        (click)="togglePlay()"
+        title="Play/Pause"
+      >
+        <span class="material-icons">{{
+          (isPlaying$ | async) ? "pause" : "play_arrow"
+        }}</span>
+      </button>
+      <button class="ctrl-btn" (click)="next()" title="Siguiente">
+        <span class="material-icons">skip_next</span>
+      </button>
+    </div>
+
+    <div class="mode-row">
+      @for (m of modes; track m.value) {
+        <button
+          class="mode-btn"
+          [class.active]="(playMode$ | async) === m.value"
+          (click)="setMode(m.value)"
+          [title]="m.label"
+        >
+          <span class="material-icons">{{ m.icon }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="progress-row">
+      <span class="time">{{ formatTime(currentTime$ | async) }}</span>
+      <div class="seekbar" (click)="seek($event)">
+        <div class="seek-fill" [style.width.%]="progress()"></div>
+        <div class="seek-thumb" [style.left.%]="progress()"></div>
+      </div>
+      <span class="time">{{ formatTime(duration$ | async) }}</span>
+    </div>
+
+    <div class="vol-wrap">
+      <span class="vol-icon material-icons">volume_up</span>
+      <input
+        type="range"
+        min="0"
+        max="1"
+        step="0.01"
+        [value]="(volume$ | async) ?? 0.8"
+        (input)="setVolume($event)"
+        class="vol-slider"
+      />
+    </div>
+  </div>
+
+  <main class="main">
+    <section class="panel panel-list">
+      <app-song-list />
+    </section>
+
+    <section class="panel panel-lyrics">
+      <app-lyrics-display />
+    </section>
+
+    <aside class="panel panel-viz">
+      <app-spectrogram />
+    </aside>
+  </main>
+</div>

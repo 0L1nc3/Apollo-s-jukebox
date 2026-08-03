@@ -1,3 +1,5 @@
+import { ColorPalette } from '../interfaces/color-palette.interface';
+
 export interface LyricLine {
   time: number;
   text: string;
@@ -16,9 +18,11 @@ export interface Song {
   coverUrl?: string;
   lyricsRaw?: string;
   lrcTimings?: LyricLine[];
+  palette?: ColorPalette;
 }
 
 export type SortField = 'title' | 'artist' | 'album' | 'year' | 'genre' | 'duration';
 export type SortDirection = 'asc' | 'desc';
 export type PlayMode = 'sequential' | 'random' | 'loop' | 'loop-one';
 export type ThemeName = 'dark' | 'light' | 'dynamic';
+export type VizMode = 'bars' | 'line' | 'radial' | 'blocks';
