@@ -12,7 +12,7 @@
 }
 .lyrics-header h3 {
   margin: 0;
-  color: var(--brand);
+  color: var(--brand-text);
   font-size: var(--font-3xl);
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -164,7 +164,7 @@
 }
 .action-btn.secondary:hover {
   border-color: var(--brand);
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 .error-msg {
@@ -173,7 +173,7 @@
   background: var(--brand-tint-mid);
   border: 1px solid var(--brand-tint-border);
   border-radius: 4px;
-  color: var(--brand);
+  color: var(--brand-text);
   font-size: var(--font-md);
 }
 .source-info {

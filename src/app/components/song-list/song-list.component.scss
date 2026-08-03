@@ -14,7 +14,7 @@
 }
 .list-header h3 {
   margin: 0;
-  color: var(--brand);
+  color: var(--brand-text);
   font-size: var(--font-3xl);
   text-transform: uppercase;
   letter-spacing: 1px;
@@ -103,13 +103,13 @@ th.sortable {
   transition: color 0.2s;
 }
 th.sortable:hover {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .sort-icon {
   display: inline-block;
   width: 12px;
   margin-left: 2px;
-  color: var(--brand);
+  color: var(--brand-text);
 }
 td {
   padding: 0.45rem 0.5rem;
@@ -139,7 +139,7 @@ tr.active td {
   background: var(--brand-tint-strong);
 }
 tr.active td.num {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .empty {
   text-align: center !important;

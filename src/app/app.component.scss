@@ -28,7 +28,7 @@
 .brand h1 {
   margin: 0;
   font-size: var(--font-xl);
-  color: var(--brand);
+  color: var(--brand-text);
   letter-spacing: 2px;
   font-weight: var(--font-w-extrabold);
 }
@@ -61,7 +61,7 @@
   align-items: center;
 }
 .theme-opt:hover {
-  color: var(--brand);
+  color: var(--brand-text);
   background: var(--brand-tint-2);
 }
 .theme-opt.active {
@@ -136,7 +136,7 @@
 }
 .play-btn .material-icons {
   font-size: var(--font-8xl);
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .play-btn:hover {
   background: var(--brand-tint-strong);
@@ -160,7 +160,7 @@
   font-size: var(--font-4xl);
 }
 .mode-btn.active {
-  color: var(--brand);
+  color: var(--brand-text);
   border-color: var(--brand);
   background: var(--brand-tint-mid);
 }
@@ -289,7 +289,7 @@
   font-weight: var(--font-w-semibold);
 }
 .mob-tab.active {
-  color: var(--brand);
+  color: var(--brand-text);
   background: var(--brand-tint-mid);
 }
 .mob-tab:active {

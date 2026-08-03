@@ -45,7 +45,7 @@
   text-overflow: ellipsis;
 }
 .cache-text strong {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .change-btn {
   background: none;
@@ -60,7 +60,7 @@
 }
 .change-btn:hover {
   border-color: var(--brand);
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 .loading {
@@ -68,7 +68,7 @@
   align-items: center;
   gap: 0.5rem;
   margin-top: 0.75rem;
-  color: var(--brand);
+  color: var(--brand-text);
   font-size: var(--font-md);
 }
 .spinner {
@@ -95,7 +95,7 @@
   text-align: center;
 }
 .stats strong {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 @media (max-width: 767px) {

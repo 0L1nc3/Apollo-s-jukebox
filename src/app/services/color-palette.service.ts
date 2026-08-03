@@ -98,32 +98,38 @@ export class ColorPaletteService implements IColorPaletteService {
   apply(palette: ColorPalette): void {
     const root = document.documentElement.style;
     const p = palette;
-    root.setProperty('--bg-app', p.background);
-    root.setProperty('--bg-header', p.background);
-    root.setProperty('--bg-controls', p.background);
-    root.setProperty('--bg-panel', p.background);
-    root.setProperty('--bg-canvas', p.background);
-    root.setProperty('--bg-surface', p.surface);
-    root.setProperty('--bg-raised', this.mix(p.background, p.primary, 0.1));
+    const gradient = `linear-gradient(135deg, ${p.primary}, ${p.accent})`;
+    const brandRgb = this.parseRgb(p.brandRgb);
+    const accentRgb = this.parseRgb(p.accentRgb);
+    const brandText = this.pickBrandText(brandRgb, [brandRgb, accentRgb]);
+    const brandContrast = this.chooseTextColor(brandRgb, brandRgb);
+    root.setProperty('--brand-text', this.toHex(brandText));
+    root.setProperty('--brand-contrast', this.toHex(brandContrast));
+    root.setProperty('--bg-app', gradient);
+    root.setProperty('--bg-header', gradient);
+    root.setProperty('--bg-controls', gradient);
+    root.setProperty('--bg-panel', gradient);
+    root.setProperty('--bg-canvas', gradient);
+    root.setProperty('--bg-surface', this.rgba(p.bgRgb, 0.4));
+    root.setProperty('--bg-raised', this.rgba(p.bgRgb, 0.55));
     root.setProperty('--bg-hover', this.rgba(p.textRgb, 0.08));
     root.setProperty('--bg-active', this.rgba(p.textRgb, 0.12));
 
     root.setProperty('--text-highest', p.text);
     root.setProperty('--text-high', this.mix(p.text, p.primary, 0.05));
-    root.setProperty('--text-base', this.rgba(p.textRgb, 0.9));
-    root.setProperty('--text-soft', this.rgba(p.textRgb, 0.78));
-    root.setProperty('--text-muted', this.rgba(p.textRgb, 0.68));
-    root.setProperty('--text-dim', this.rgba(p.textRgb, 0.6));
-    root.setProperty('--text-fainter', this.rgba(p.textRgb, 0.52));
-    root.setProperty('--text-faint', this.rgba(p.textRgb, 0.4));
-    root.setProperty('--text-subtle', this.rgba(p.textRgb, 0.32));
+    root.setProperty('--text-base', this.rgba(p.textRgb, 0.92));
+    root.setProperty('--text-soft', this.rgba(p.textRgb, 0.82));
+    root.setProperty('--text-muted', this.rgba(p.textRgb, 0.74));
+    root.setProperty('--text-dim', this.rgba(p.textRgb, 0.66));
+    root.setProperty('--text-fainter', this.rgba(p.textRgb, 0.6));
+    root.setProperty('--text-faint', this.rgba(p.textRgb, 0.52));
+    root.setProperty('--text-subtle', this.rgba(p.textRgb, 0.45));
 
     root.setProperty('--brand', p.primary);
     root.setProperty('--brand-hover', this.rgba(p.brandRgb, 0.8));
     root.setProperty('--brand-dark', this.mix(p.primary, p.background, 0.4));
     root.setProperty('--brand-dimmer', this.mix(p.primary, p.background, 0.7));
     root.setProperty('--brand-accent', p.accent);
-    root.setProperty('--brand-contrast', this.rgba(p.bgRgb, 1));
 
     root.setProperty('--brand-tint-soft', this.rgba(p.brandRgb, 0.06));
     root.setProperty('--brand-tint-2', this.rgba(p.brandRgb, 0.09));
@@ -163,7 +169,7 @@ export class ColorPaletteService implements IColorPaletteService {
       '--bg-surface', '--bg-raised', '--bg-hover', '--bg-active',
       '--text-highest', '--text-high', '--text-base', '--text-soft',
       '--text-muted', '--text-dim', '--text-fainter', '--text-faint', '--text-subtle',
-      '--brand', '--brand-hover', '--brand-dark', '--brand-dimmer', '--brand-accent', '--brand-contrast',
+      '--brand', '--brand-text', '--brand-hover', '--brand-dark', '--brand-dimmer', '--brand-accent', '--brand-contrast',
       '--brand-tint-soft', '--brand-tint-2', '--brand-tint-mid', '--brand-tint-strong', '--brand-tint-border',
       '--border-subtle', '--border-default', '--border-soft', '--border-strong',
       '--border-control', '--border-control-2',
@@ -308,6 +314,34 @@ export class ColorPaletteService implements IColorPaletteService {
     };
     this._activePalette = palette;
     return palette;
+  }
+
+  private pickBrandText(brand: Rgb, backgrounds: Rgb[]): Rgb {
+    const [h, s, l] = this.toHsl(brand);
+    const avgLum =
+      backgrounds.reduce((sum, c) => sum + this.wcagLuminance(c), 0) /
+      backgrounds.length;
+    const darken = avgLum >= 0.5;
+    const target = 4.5;
+    let best = brand;
+    let bestMin = 0;
+    for (let i = 1; i <= 24; i++) {
+      const lum = darken
+        ? l * (1 - i * 0.04)
+        : l + (1 - l) * (i * 0.04);
+      const c = this.fromHsl(h, s, Math.max(0.02, Math.min(0.98, lum)));
+      const minC = Math.min(
+        ...backgrounds.map((bg) =>
+          this.contrastRatio(this.wcagLuminance(bg), this.wcagLuminance(c)),
+        ),
+      );
+      if (minC > bestMin) {
+        bestMin = minC;
+        best = c;
+      }
+      if (minC >= target) break;
+    }
+    return best;
   }
 
   private chooseTextColor(background: Rgb, surface: Rgb): Rgb {

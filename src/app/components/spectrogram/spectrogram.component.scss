@@ -85,7 +85,7 @@ canvas {
 }
 .pulse {
   font-size: var(--font-8xl);
-  color: var(--brand);
+  color: var(--brand-text);
   animation: pulse 2s ease-in-out infinite;
   opacity: 0.3;
 }
