@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
@@ -13,6 +13,7 @@ import { Observable } from 'rxjs';
   selector: 'app-song-list',
   standalone: true,
   imports: [CommonModule, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: 'song-list.component.html',
   styleUrls: ['song-list.component.scss'],
 })

@@ -24,7 +24,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   private songs: Song[] = [];
   private currentIndex = -1;
   private rafId: number | null = null;
-  private smoothData: Float32Array | null = null;
+  private freqOut = new Uint8Array(0);
   private mediaSessionSetup = false;
 
   readonly currentSong$: Observable<Song | null> = this._currentSong.asObservable();
@@ -60,7 +60,6 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
       this.audioCtx = new AudioContext();
       this.analyser = this.audioCtx.createAnalyser();
       this.analyser.fftSize = 256;
-      this.smoothData = new Float32Array(this.analyser.frequencyBinCount);
     }
 
     if (this.audioCtx.state === 'suspended') {
@@ -200,16 +199,13 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   private startAnalysis(): void {
     this.stopAnalysis();
     const update = () => {
-      if (!this.analyser || !this.smoothData) return;
-      const raw = new Uint8Array(this.analyser.frequencyBinCount);
-      this.analyser.getByteFrequencyData(raw);
-      const out = new Uint8Array(this.smoothData.length);
-      for (let i = 0; i < raw.length; i++) {
-        const target = raw[i] / 255;
-        this.smoothData[i] += (target - this.smoothData[i]) * 0.35;
-        out[i] = Math.round(this.smoothData[i] * 255);
+      if (!this.analyser) return;
+      const binCount = this.analyser.frequencyBinCount;
+      if (this.freqOut.length !== binCount) {
+        this.freqOut = new Uint8Array(binCount);
       }
-      this._frequencyData.next(out);
+      this.analyser.getByteFrequencyData(this.freqOut);
+      this._frequencyData.next(this.freqOut);
       this.rafId = requestAnimationFrame(update);
     };
     update();

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { IMetadataExtractor, MetadataResult } from '../../interfaces/metadata-extractor.interface';
-import * as mmb from 'music-metadata-browser';
+import type { IAudioMetadata } from 'music-metadata-browser';
 
 @Injectable()
 export class CoverArtExtractor implements IMetadataExtractor {
@@ -16,7 +16,7 @@ export class CoverArtExtractor implements IMetadataExtractor {
   }
 
   private async readPicture(file: File): Promise<Uint8Array | undefined> {
-    const attempts: Array<() => Promise<mmb.IAudioMetadata>> = [
+    const attempts: Array<() => Promise<IAudioMetadata>> = [
       () => this.parseSlice(file),
       () => this.parseWhole(file),
       () => this.parseBlob(file),
@@ -35,21 +35,27 @@ export class CoverArtExtractor implements IMetadataExtractor {
     return undefined;
   }
 
-  private parseSlice(file: File): Promise<mmb.IAudioMetadata> {
+  private parseSlice(file: File): Promise<IAudioMetadata> {
     const chunk = file.slice(0, Math.min(file.size, 5 * 1024 * 1024));
     return chunk
       .arrayBuffer()
-      .then((buf) => mmb.parseBuffer(new Uint8Array(buf), { path: file.name }));
+      .then((buf) =>
+        import('music-metadata-browser').then((mmb) =>
+          mmb.parseBuffer(new Uint8Array(buf), { path: file.name }),
+        ),
+      );
   }
 
-  private parseWhole(file: File): Promise<mmb.IAudioMetadata> {
-    return file.arrayBuffer().then(
-      (buf) => mmb.parseBuffer(new Uint8Array(buf), { path: file.name }),
+  private parseWhole(file: File): Promise<IAudioMetadata> {
+    return file.arrayBuffer().then((buf) =>
+      import('music-metadata-browser').then((mmb) =>
+        mmb.parseBuffer(new Uint8Array(buf), { path: file.name }),
+      ),
     );
   }
 
-  private parseBlob(file: File): Promise<mmb.IAudioMetadata> {
-    return mmb.parseBlob(file);
+  private parseBlob(file: File): Promise<IAudioMetadata> {
+    return import('music-metadata-browser').then((mmb) => mmb.parseBlob(file));
   }
 
   private ensureBytes(data: Uint8Array | ArrayBuffer): Uint8Array {

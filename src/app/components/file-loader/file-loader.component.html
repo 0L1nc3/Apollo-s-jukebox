@@ -33,6 +33,17 @@
     <div class="loading">
       <div class="spinner"></div>
       <span>{{ loadingMsg() }}</span>
+      @if (progress()) {
+        <span class="progress-label"
+          >{{ progress()!.done }}/{{ progress()!.total }}</span
+        >
+        <div class="progress">
+          <div
+            class="progress-bar"
+            [style.width.%]="progress()!.total > 0 ? (progress()!.done / progress()!.total) * 100 : 0"
+          ></div>
+        </div>
+      }
     </div>
   }
   @if (loadedCount() > 0 && !loading()) {

@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { IMetadataExtractor, MetadataResult } from '../../interfaces/metadata-extractor.interface';
-import * as mmb from 'music-metadata-browser';
+import type { IAudioMetadata } from 'music-metadata-browser';
 
 @Injectable()
 export class MusicMetadataBrowserExtractor implements IMetadataExtractor {
@@ -10,6 +10,7 @@ export class MusicMetadataBrowserExtractor implements IMetadataExtractor {
 
   async extract(file: File): Promise<MetadataResult> {
     try {
+      const mmb = await import('music-metadata-browser');
       const chunk = file.slice(0, 5 * 1024 * 1024);
       const buf = await chunk.arrayBuffer();
       const mm = await mmb.parseBuffer(
@@ -20,6 +21,7 @@ export class MusicMetadataBrowserExtractor implements IMetadataExtractor {
       return this.mapCommon(mm);
     } catch {
       try {
+        const mmb = await import('music-metadata-browser');
         const mm = await mmb.parseBlob(file, { duration: true, skipCovers: true });
         return this.mapCommon(mm);
       } catch {
@@ -28,7 +30,7 @@ export class MusicMetadataBrowserExtractor implements IMetadataExtractor {
     }
   }
 
-  private mapCommon(mm: mmb.IAudioMetadata): MetadataResult {
+  private mapCommon(mm: IAudioMetadata): MetadataResult {
     const c = mm.common;
     return {
       title: c.title,
