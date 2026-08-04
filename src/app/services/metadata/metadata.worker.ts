@@ -52,7 +52,7 @@ async function handleRequest(req: WorkerRequest): Promise<WorkerResponse> {
       },
     };
     if (bytes && bytes.length > 0) {
-      response.cover = bytes.buffer;
+      response.cover = bytes.slice().buffer;
       response.coverFormat = pic?.format;
     }
     return response;

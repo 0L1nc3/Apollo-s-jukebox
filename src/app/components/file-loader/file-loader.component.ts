@@ -20,13 +20,6 @@ interface LoadContext {
   pickCover: (file: File) => string | undefined;
 }
 
-function folderNameOf(file: File): string | undefined {
-  const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
-  if (!rel) return undefined;
-  const parts = rel.split('/');
-  return parts.length > 1 ? parts[parts.length - 2] : undefined;
-}
-
 @Component({
   selector: 'app-file-loader',
   standalone: true,
@@ -306,13 +299,12 @@ export class FileLoaderComponent implements OnInit {
 
         const meta = await this.metadataService.extractMetadata(file);
         const parsed = extractFromFileName(file.name);
-        const albumFolder = folderNameOf(file);
 
         songs[index] = {
           id: crypto.randomUUID(),
           title: (meta.title || parsed?.title || file.name.replace(/\.(mp3|flac)$/i, '')).replace(/\0/g, ''),
           artist: (meta.artist || parsed?.artist || 'Desconocido').replace(/\0/g, ''),
-          album: (meta.album || albumFolder || 'Desconocido').replace(/\0/g, ''),
+          album: (meta.album || 'Desconocido').replace(/\0/g, ''),
           year: meta.year || 0,
           genre: (meta.genre || 'Desconocido').replace(/\0/g, ''),
           duration: meta.duration || 0,

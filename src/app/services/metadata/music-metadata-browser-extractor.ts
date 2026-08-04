@@ -18,16 +18,28 @@ export class MusicMetadataBrowserExtractor implements IMetadataExtractor {
         { path: file.name },
         { duration: true, skipCovers: true },
       );
+      const result = this.mapCommon(mm);
+      if (this.hasData(result)) return result;
+    } catch {
+    }
+    try {
+      const mmb = await import('music-metadata-browser');
+      const mm = await mmb.parseBlob(file, { duration: true, skipCovers: true });
       return this.mapCommon(mm);
     } catch {
-      try {
-        const mmb = await import('music-metadata-browser');
-        const mm = await mmb.parseBlob(file, { duration: true, skipCovers: true });
-        return this.mapCommon(mm);
-      } catch {
-        return {};
-      }
+      return {};
     }
+  }
+
+  private hasData(result: MetadataResult): boolean {
+    return !!(
+      result.title ||
+      result.artist ||
+      result.album ||
+      result.year ||
+      result.genre ||
+      result.duration
+    );
   }
 
   private mapCommon(mm: IAudioMetadata): MetadataResult {

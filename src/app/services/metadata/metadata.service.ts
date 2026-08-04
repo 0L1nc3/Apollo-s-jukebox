@@ -35,12 +35,17 @@ export class MetadataService implements IMetadataService {
   async extractMetadata(file: File): Promise<MetadataResult> {
     if (AUDIO_RE.test(file.name) && this.getWorker()) {
       try {
-        return await this.extractViaWorker(file);
+        const result = await this.extractViaWorker(file);
+        if (!isEmptyResult(result)) return result;
       } catch {
         /* fallback al chain */
       }
     }
 
+    return this.extractViaChain(file);
+  }
+
+  private async extractViaChain(file: File): Promise<MetadataResult> {
     const result: MetadataResult = {};
     for (const extractor of this.extractors) {
       if (extractor.canHandle(file)) {
@@ -96,11 +101,13 @@ export class MetadataService implements IMetadataService {
     const slice = file.slice(0, Math.min(file.size, SLICE_SIZE));
     const buffer = await slice.arrayBuffer();
     try {
-      return await this.requestWorker(buffer, file.name);
+      const result = await this.requestWorker(buffer, file.name);
+      if (!isEmptyResult(result)) return result;
     } catch {
-      const full = await file.arrayBuffer();
-      return this.requestWorker(full, file.name);
+      /* reintento con archivo completo */
     }
+    const full = await file.arrayBuffer();
+    return this.requestWorker(full, file.name);
   }
 
   private requestWorker(
@@ -142,4 +149,14 @@ export class MetadataService implements IMetadataService {
     }
     this.pending.clear();
   }
+}
+
+function isEmptyResult(result: MetadataResult): boolean {
+  return (
+    !result.title &&
+    !result.artist &&
+    !result.album &&
+    !result.duration &&
+    !result.coverUrl
+  );
 }
