@@ -8,5 +8,6 @@ export interface ISongRepository {
 
   setSongs(songs: Song[]): void;
   addSongs(newSongs: Song[]): void;
+  removeSongs(ids: string[]): void;
   toggleSort(field: SortField): void;
 }

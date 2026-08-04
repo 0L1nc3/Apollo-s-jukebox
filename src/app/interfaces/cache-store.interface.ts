@@ -6,6 +6,12 @@ export interface ICacheStore {
     songs: Song[],
     onProgress?: (done: number, total: number) => void,
   ): Promise<void>;
+  appendSongs(
+    songs: Song[],
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<void>;
+  removeSongs(ids: string[]): Promise<void>;
+  getCachedKeys(): Promise<Map<string, string>>;
   loadSongs(
     onProgress?: (done: number, total: number) => void,
     onBatch?: (songs: Song[]) => void,

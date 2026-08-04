@@ -10,6 +10,7 @@ export interface StoredSong {
   genre: string;
   duration: number;
   fileName: string;
+  relativePath?: string;
   fileType: string;
   fileData: ArrayBuffer;
   coverData?: ArrayBuffer;
@@ -28,6 +29,7 @@ export interface SaveEntry {
   genre: string;
   duration: number;
   fileName: string;
+  relativePath?: string;
   fileType: string;
   file: File;
   coverData?: ArrayBuffer;

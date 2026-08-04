@@ -36,22 +36,38 @@ export class CacheService implements ICacheStore {
     songs: Song[],
     onProgress?: (done: number, total: number) => void,
   ): Promise<void> {
+    await this.saveWithMode(songs, true, onProgress);
+  }
+
+  async appendSongs(
+    songs: Song[],
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<void> {
+    await this.saveWithMode(songs, false, onProgress);
+  }
+
+  private async saveWithMode(
+    songs: Song[],
+    replace: boolean,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<void> {
     const worker = this.getWorker();
     if (worker) {
       try {
-        await this.saveSongsViaWorker(worker, songs, onProgress);
+        await this.saveSongsViaWorker(worker, songs, replace, onProgress);
         this.invalidateCount();
         return;
       } catch {
         /* fallback al main thread */
       }
     }
-    await this.saveSongsMainThread(songs, onProgress);
+    await this.saveSongsMainThread(songs, replace, onProgress);
     this.invalidateCount();
   }
 
   private async saveSongsMainThread(
     songs: Song[],
+    replace: boolean,
     onProgress?: (done: number, total: number) => void,
   ): Promise<void> {
     const db = await openCacheDB();
@@ -64,7 +80,7 @@ export class CacheService implements ICacheStore {
         );
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const store = tx.objectStore(STORE_NAME);
-        if (!cleared) {
+        if (replace && !cleared) {
           await store.clear();
           cleared = true;
         }
@@ -75,6 +91,77 @@ export class CacheService implements ICacheStore {
           songs.length,
         );
       }
+    } finally {
+      db.close();
+    }
+  }
+
+  async removeSongs(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const worker = this.getWorker();
+    if (worker) {
+      try {
+        await this.removeViaWorker(worker, ids);
+        this.invalidateCount();
+        return;
+      } catch {
+        /* fallback al main thread */
+      }
+    }
+    const db = await openCacheDB();
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      for (const id of ids) await tx.store.delete(id);
+      await tx.done;
+      this.invalidateCount();
+    } finally {
+      db.close();
+    }
+  }
+
+  private async removeViaWorker(worker: Worker, ids: string[]): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      let finished = false;
+      const timeout = window.setTimeout(() => {
+        if (finished) return;
+        finished = true;
+        worker.onmessage = null;
+        reject(new Error('cache worker timeout'));
+      }, WORKER_TIMEOUT);
+
+      worker.onmessage = (e: MessageEvent<CacheWorkerMessage>) => {
+        const msg = e.data;
+        if (msg.type === 'done') {
+          finished = true;
+          window.clearTimeout(timeout);
+          worker.onmessage = null;
+          resolve();
+        } else if (msg.type === 'error') {
+          finished = true;
+          window.clearTimeout(timeout);
+          worker.onmessage = null;
+          reject(new Error(msg.error));
+        }
+      };
+
+      worker.postMessage({ type: 'remove', ids });
+    });
+  }
+
+  async getCachedKeys(): Promise<Map<string, string>> {
+    const db = await openCacheDB();
+    try {
+      const keys = new Map<string, string>();
+      const tx = db.transaction(STORE_NAME);
+      let cursor = await tx.store.openCursor();
+      while (cursor) {
+        const v = cursor.value;
+        const key = (v.relativePath || v.fileName).toLowerCase();
+        if (!keys.has(key)) keys.set(key, v.id);
+        cursor = await cursor.continue();
+      }
+      await tx.done;
+      return keys;
     } finally {
       db.close();
     }
@@ -100,6 +187,7 @@ export class CacheService implements ICacheStore {
   private async saveSongsViaWorker(
     worker: Worker,
     songs: Song[],
+    replace: boolean,
     onProgress?: (done: number, total: number) => void,
   ): Promise<void> {
     const entries = await this.buildSaveEntries(songs);
@@ -133,7 +221,10 @@ export class CacheService implements ICacheStore {
         }
       };
 
-      worker.postMessage({ type: 'save', entries }, covers as Transferable[]);
+      worker.postMessage(
+        { type: 'save', entries, replace },
+        covers as Transferable[],
+      );
     });
   }
 
@@ -159,6 +250,9 @@ export class CacheService implements ICacheStore {
           genre: song.genre,
           duration: song.duration,
           fileName: song.file.name,
+          relativePath:
+            (song.file as File & { webkitRelativePath?: string })
+              .webkitRelativePath || song.file.name,
           fileType: song.file.type,
           file: song.file,
           coverData,
@@ -196,6 +290,9 @@ export class CacheService implements ICacheStore {
       genre: song.genre,
       duration: song.duration,
       fileName: song.file.name,
+      relativePath:
+        (song.file as File & { webkitRelativePath?: string })
+          .webkitRelativePath || song.file.name,
       fileType: song.file.type,
       fileData: await song.file.arrayBuffer(),
       coverData,
