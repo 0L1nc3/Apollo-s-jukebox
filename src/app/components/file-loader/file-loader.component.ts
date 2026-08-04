@@ -5,6 +5,7 @@ import { IMetadataService } from '../../interfaces/metadata-service.interface';
 import { ICacheStore } from '../../interfaces/cache-store.interface';
 import { METADATA_SERVICE, SONG_REPOSITORY, CACHE_STORE } from '../../interfaces/tokens';
 import { parseLRC } from '../../utils/lrc-utils';
+import { extractFromFileName } from '../../utils/filename-parse';
 
 const IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
 const COVER_RANK = ['cover.', 'folder.', 'front.', 'image.'];
@@ -17,6 +18,13 @@ interface LoadContext {
   getBaseName: (name: string) => string;
   lrcMap: Map<string, string>;
   pickCover: (file: File) => string | undefined;
+}
+
+function folderNameOf(file: File): string | undefined {
+  const rel = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
+  if (!rel) return undefined;
+  const parts = rel.split('/');
+  return parts.length > 1 ? parts[parts.length - 2] : undefined;
 }
 
 @Component({
@@ -297,12 +305,14 @@ export class FileLoaderComponent implements OnInit {
         }
 
         const meta = await this.metadataService.extractMetadata(file);
+        const parsed = extractFromFileName(file.name);
+        const albumFolder = folderNameOf(file);
 
         songs[index] = {
           id: crypto.randomUUID(),
-          title: (meta.title || file.name.replace(/\.(mp3|flac)$/i, '')).replace(/\0/g, ''),
-          artist: (meta.artist || 'Desconocido').replace(/\0/g, ''),
-          album: (meta.album || 'Desconocido').replace(/\0/g, ''),
+          title: (meta.title || parsed?.title || file.name.replace(/\.(mp3|flac)$/i, '')).replace(/\0/g, ''),
+          artist: (meta.artist || parsed?.artist || 'Desconocido').replace(/\0/g, ''),
+          album: (meta.album || albumFolder || 'Desconocido').replace(/\0/g, ''),
           year: meta.year || 0,
           genre: (meta.genre || 'Desconocido').replace(/\0/g, ''),
           duration: meta.duration || 0,
