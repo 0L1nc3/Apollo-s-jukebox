@@ -11,6 +11,8 @@ import { ILyricsProvider } from './lyrics-provider.interface';
 import { IColorPaletteService } from './color-palette.interface';
 import { IPreferencesService } from './preferences.interface';
 import { IPwaService } from './pwa.interface';
+import { ITranslationService } from './translation-service.interface';
+import { ITranslationProvider } from './translation-provider.interface';
 
 export const AUDIO_PLAYER = new InjectionToken<IAudioPlayer>('AUDIO_PLAYER');
 export const PLAYBACK_ORCHESTRATOR = new InjectionToken<IPlaybackOrchestrator>('PLAYBACK_ORCHESTRATOR');
@@ -24,3 +26,5 @@ export const LYRICS_PROVIDER = new InjectionToken<ILyricsProvider[]>('LYRICS_PRO
 export const COLOR_PALETTE_SERVICE = new InjectionToken<IColorPaletteService>('COLOR_PALETTE_SERVICE');
 export const PREFERENCES_SERVICE = new InjectionToken<IPreferencesService>('PREFERENCES_SERVICE');
 export const PWA_SERVICE = new InjectionToken<IPwaService>('PWA_SERVICE');
+export const TRANSLATION_SERVICE = new InjectionToken<ITranslationService>('TRANSLATION_SERVICE');
+export const TRANSLATION_PROVIDER = new InjectionToken<ITranslationProvider[]>('TRANSLATION_PROVIDER');

@@ -1,6 +1,8 @@
-import { PlayMode, SortField, SortDirection, ThemeName, VizMode } from '../models/song.model';
+import { LanguageCode, PlayMode, SortField, SortDirection, ThemeName, VizMode } from '../models/song.model';
 
 export interface IPreferencesService {
+  loadLanguage(): LanguageCode;
+  saveLanguage(lang: LanguageCode): void;
   loadTheme(): ThemeName | null;
   saveTheme(t: ThemeName): void;
   loadVolume(): number | null;

@@ -22,6 +22,19 @@
         <span class="install-label">Instalar</span>
       </button>
     }
+    <div class="lang-select" role="group" aria-label="Idioma">
+      <span class="material-icons">translate</span>
+      <select
+        class="lang-opt"
+        [value]="currentLanguage()"
+        (change)="setLanguage($event)"
+        title="Idioma de letras"
+      >
+        @for (l of languages; track l.code) {
+          <option [value]="l.code">{{ l.label }}</option>
+        }
+      </select>
+    </div>
     <div class="theme-bar" role="group" aria-label="Tema">
       <button
         class="theme-opt"

@@ -12,6 +12,8 @@ import {
   COLOR_PALETTE_SERVICE,
   PREFERENCES_SERVICE,
   PWA_SERVICE,
+  TRANSLATION_SERVICE,
+  TRANSLATION_PROVIDER,
 } from './interfaces/tokens';
 import { AudioService } from './services/audio.service';
 import { SongService } from './services/song.service';
@@ -24,6 +26,9 @@ import { ColorPaletteService } from './services/color-palette.service';
 import { PreferencesService } from './services/preferences.service';
 import { LRCLIBProvider } from './services/lyrics/providers/lrclib-provider';
 import { LyricsOvhProvider } from './services/lyrics/providers/lyrics-ovh-provider';
+import { GoogleGtxProvider } from './services/translation/google-gtx-provider';
+import { EdgeTranslateProvider } from './services/translation/edge-translate-provider';
+import { TranslationService } from './services/translation/translation.service';
 import { PwaService } from './services/pwa.service';
 import { provideServiceWorker } from '@angular/service-worker';
 
@@ -44,6 +49,9 @@ export const appConfig: ApplicationConfig = {
     { provide: METADATA_SERVICE, useClass: MetadataService },
     { provide: LYRICS_PROVIDER, useClass: LRCLIBProvider, multi: true },
     { provide: LYRICS_PROVIDER, useClass: LyricsOvhProvider, multi: true },
+    { provide: TRANSLATION_SERVICE, useClass: TranslationService },
+    { provide: TRANSLATION_PROVIDER, useClass: GoogleGtxProvider, multi: true },
+    { provide: TRANSLATION_PROVIDER, useClass: EdgeTranslateProvider, multi: true },
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',

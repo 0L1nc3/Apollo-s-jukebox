@@ -63,7 +63,6 @@
   border-color: var(--brand);
 }
 .theme-bar {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -72,6 +71,42 @@
   border: 1px solid var(--border-control);
   border-radius: 8px;
   flex-shrink: 0;
+}
+.lang-select {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.55rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-radius: 8px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+.lang-select:hover {
+  border-color: var(--brand);
+}
+.lang-select .material-icons {
+  font-size: var(--font-3xl);
+  color: var(--text-soft);
+}
+.lang-opt {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: none;
+  color: var(--text-soft);
+  font-size: var(--font-sm);
+  font-weight: var(--font-w-semibold);
+  cursor: pointer;
+  padding: 0.1rem 0.1rem 0.1rem 0.15rem;
+  outline: none;
+  max-width: 96px;
+}
+.lang-opt:hover {
+  color: var(--brand-text);
 }
 .theme-opt {
   background: none;
@@ -409,6 +444,12 @@
   }
   .install-label {
     display: none;
+  }
+  .lang-select {
+    padding: 0.25rem 0.4rem;
+  }
+  .lang-opt {
+    max-width: 72px;
   }
   .controls-bar {
     flex-wrap: wrap;

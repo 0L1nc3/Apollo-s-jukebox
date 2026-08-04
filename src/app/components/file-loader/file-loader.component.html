@@ -8,6 +8,9 @@
       <button class="change-btn" (click)="pickFolder()">
         <span class="material-icons">folder_open</span> Cambiar carpeta
       </button>
+      <button class="change-btn refresh-btn" (click)="refresh()" [disabled]="loading()">
+        <span class="material-icons">sync</span> Refresh
+      </button>
     </div>
   } @else {
     <div
@@ -49,6 +52,12 @@
   @if (loadedCount() > 0 && !loading()) {
     <div class="stats">
       Canciones cargadas: <strong>{{ loadedCount() }}</strong>
+    </div>
+  }
+  @if (notice() && !loading()) {
+    <div class="notice">
+      <span class="material-icons">info</span>
+      <span>{{ notice() }}</span>
     </div>
   }
 </div>

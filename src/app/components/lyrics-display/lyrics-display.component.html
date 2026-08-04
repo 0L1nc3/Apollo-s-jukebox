@@ -8,14 +8,80 @@
     }
   </div>
 
-  @if (searching()) {
+  <div class="lyrics-mode-bar" role="group" aria-label="Modo de letra">
+    <button
+      class="mode-opt"
+      [class.active]="lyricsMode() === 'original'"
+      (click)="setMode('original')"
+      title="Letra original"
+    >
+      <span class="material-icons">lyrics</span> Original
+    </button>
+    <button
+      class="mode-opt"
+      [class.active]="lyricsMode() === 'translated'"
+      (click)="setMode('translated')"
+      title="Letra original con traducción"
+    >
+      <span class="material-icons">translate</span> Traducido
+    </button>
+  </div>
+
+  @if (lyricsMode() === 'translated' && (activeIsSynced || activeHasPlain)) {
+    <div class="lyrics-body" #lyricsBody>
+      @if (translationLoading()) {
+        <div class="translation-hint">
+          <span class="material-icons">hourglass_top</span>
+          Traduciendo...
+        </div>
+      } @else if (translationError()) {
+        <div class="translation-hint error">{{ translationError() }}</div>
+      }
+
+      @if (activeIsSynced) {
+        @if (activeLines.length === 0) {
+          <div class="no-lyrics">
+            <span class="icon material-icons">notes</span>
+            <p>Sin letra sincronizada</p>
+            <small>Los timings del .lrc no se pudieron parsear</small>
+          </div>
+        } @else {
+          <div class="lyric-scroll">
+            @for (item of activeLines; track item.time; let i = $index) {
+              <div class="lyric-block">
+                <div
+                  class="lyric-line"
+                  [class.active]="i === currentLineIndex"
+                  [class.past]="i < currentLineIndex"
+                  [class.future]="i > currentLineIndex"
+                  [class.near]="
+                    i === currentLineIndex + 1 || i === currentLineIndex - 1
+                  "
+                >
+                  {{ item.text }}
+                </div>
+                @if (translatedTexts[i]) {
+                  <div class="lyric-translation">{{ translatedTexts[i] }}</div>
+                }
+              </div>
+            }
+          </div>
+        }
+      } @else {
+        <div class="plain-text">{{ activeRaw }}</div>
+        @if (translatedTexts.length > 0) {
+          <div class="plain-text translation">{{ translatedPlain() }}</div>
+        }
+      }
+    </div>
+  } @else if (searching() && !activeIsSynced && !activeHasPlain) {
     <div class="searching-state">
       <div class="spinner"></div>
       <span>Buscando letra online...</span>
     </div>
-  } @else if (isSynced) {
+  } @else if (activeIsSynced) {
     <div class="lyrics-body synced" #lyricsBody>
-      @if (lyricLines.length === 0) {
+      @if (activeLines.length === 0) {
         <div class="no-lyrics">
           <span class="icon material-icons">notes</span>
           <p>Sin letra sincronizada</p>
@@ -23,7 +89,7 @@
         </div>
       } @else {
         <div class="lyric-scroll">
-          @for (item of lyricLines; track item.time; let i = $index) {
+          @for (item of activeLines; track item.time; let i = $index) {
             <div
               class="lyric-line"
               [class.active]="i === currentLineIndex"
@@ -39,9 +105,9 @@
         </div>
       }
     </div>
-  } @else if (hasPlainText) {
+  } @else if (activeHasPlain) {
     <div class="lyrics-body plain">
-      <div class="plain-text">{{ currentSong?.lyricsRaw }}</div>
+      <div class="plain-text">{{ activeRaw }}</div>
     </div>
   } @else if (currentSong) {
     <div class="no-lyrics">
@@ -72,8 +138,8 @@
         <div class="error-msg">{{ searchError() }}</div>
       }
 
-      @if (apiSource()) {
-        <div class="source-info">Fuente: {{ apiSource() }}</div>
+      @if (activeSource) {
+        <div class="source-info">Fuente: {{ activeSource }}</div>
       }
     </div>
   } @else {
