@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { IMetadataExtractor, MetadataResult } from '../../interfaces/metadata-extractor.interface';
-import type { IAudioMetadata } from 'music-metadata-browser';
+import { importMusicMetadata } from './metadata-import';
 
 @Injectable()
 export class CoverArtExtractor implements IMetadataExtractor {
@@ -16,7 +16,7 @@ export class CoverArtExtractor implements IMetadataExtractor {
   }
 
   private async readPicture(file: File): Promise<Uint8Array | undefined> {
-    const attempts: Array<() => Promise<IAudioMetadata>> = [
+    const attempts: Array<() => Promise<import('music-metadata-browser').IAudioMetadata>> = [
       () => this.parseSlice(file),
       () => this.parseWhole(file),
       () => this.parseBlob(file),
@@ -35,27 +35,23 @@ export class CoverArtExtractor implements IMetadataExtractor {
     return undefined;
   }
 
-  private parseSlice(file: File): Promise<IAudioMetadata> {
+  private parseSlice(file: File): Promise<import('music-metadata-browser').IAudioMetadata> {
     const chunk = file.slice(0, Math.min(file.size, 5 * 1024 * 1024));
     return chunk
       .arrayBuffer()
-      .then((buf) =>
-        import('music-metadata-browser').then((mmb) =>
-          mmb.parseBuffer(new Uint8Array(buf), { path: file.name }),
-        ),
+      .then(async (buf) =>
+        (await importMusicMetadata()).parseBuffer(new Uint8Array(buf), { path: file.name }),
       );
   }
 
-  private parseWhole(file: File): Promise<IAudioMetadata> {
-    return file.arrayBuffer().then((buf) =>
-      import('music-metadata-browser').then((mmb) =>
-        mmb.parseBuffer(new Uint8Array(buf), { path: file.name }),
-      ),
+  private parseWhole(file: File): Promise<import('music-metadata-browser').IAudioMetadata> {
+    return file.arrayBuffer().then(async (buf) =>
+      (await importMusicMetadata()).parseBuffer(new Uint8Array(buf), { path: file.name }),
     );
   }
 
-  private parseBlob(file: File): Promise<IAudioMetadata> {
-    return import('music-metadata-browser').then((mmb) => mmb.parseBlob(file));
+  private parseBlob(file: File): Promise<import('music-metadata-browser').IAudioMetadata> {
+    return importMusicMetadata().then((mmb) => mmb.parseBlob(file));
   }
 
   private ensureBytes(data: Uint8Array | ArrayBuffer): Uint8Array {

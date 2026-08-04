@@ -1,4 +1,9 @@
+import { Buffer } from 'buffer';
 import { parseBuffer } from 'music-metadata-browser';
+
+if (typeof (globalThis as { Buffer?: typeof Buffer }).Buffer === 'undefined') {
+  (globalThis as { Buffer: typeof Buffer }).Buffer = Buffer;
+}
 
 interface WorkerRequest {
   id: number;
@@ -24,11 +29,18 @@ const ctx = self as unknown as WorkerScope;
 
 async function handleRequest(req: WorkerRequest): Promise<WorkerResponse> {
   try {
-    const mm = await parseBuffer(
-      new Uint8Array(req.buffer),
-      { path: req.fileName },
-      { duration: true, skipCovers: false },
-    );
+    const parse = (fileInfo: { path?: string }) =>
+      parseBuffer(
+        new Uint8Array(req.buffer),
+        fileInfo,
+        { duration: true, skipCovers: false },
+      );
+    let mm;
+    try {
+      mm = await parse({ path: req.fileName });
+    } catch {
+      mm = await parse({});
+    }
     const c = mm.common;
     const pic = c.picture?.[0];
     const data = pic?.data;
