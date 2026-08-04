@@ -10,9 +10,12 @@ import {
 import { CommonModule } from '@angular/common';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
 import { ILyricsService } from '../../interfaces/lyrics-service.interface';
+import { ITranslationService } from '../../interfaces/translation-service.interface';
 import { ICacheStore } from '../../interfaces/cache-store.interface';
-import { AUDIO_PLAYER, LYRICS_SERVICE, CACHE_STORE } from '../../interfaces/tokens';
-import { Song, LyricLine } from '../../models/song.model';
+import { IPreferencesService } from '../../interfaces/preferences.interface';
+import { AUDIO_PLAYER, LYRICS_SERVICE, TRANSLATION_SERVICE, CACHE_STORE, PREFERENCES_SERVICE } from '../../interfaces/tokens';
+import { Song, LyricLine, LyricsMode } from '../../models/song.model';
+import { LyricsResult, LyricsQuery } from '../../interfaces/lyrics-provider.interface';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -25,51 +28,62 @@ import { Subscription } from 'rxjs';
 export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private lyricsService = inject<ILyricsService>(LYRICS_SERVICE);
+  private translation = inject<ITranslationService>(TRANSLATION_SERVICE);
   private cacheStore = inject<ICacheStore>(CACHE_STORE);
+  private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
   @ViewChild('lyricsBody', { static: false })
   lyricsBodyRef?: ElementRef<HTMLElement>;
 
   currentSong: Song | null = null;
-  lyricLines: LyricLine[] = [];
+  lyricsMode = signal<LyricsMode>('original');
+
+  activeLines: LyricLine[] = [];
+  activeRaw = '';
+  activeIsSynced = false;
+  activeHasPlain = false;
+  activeSource = '';
   currentLineIndex = -1;
-  isSynced = false;
-  hasPlainText = false;
+  translatedTexts: (string | null)[] = [];
   searching = signal(false);
   searchError = signal('');
-  apiSource = signal('');
+  translationLoading = signal(false);
+  translationError = signal('');
 
   private subs: Subscription[] = [];
   private autoSearchTimer: ReturnType<typeof setTimeout> | null = null;
-  private searchingSongId: string | null = null;
+  private searchSeq = 0;
+  private currentSongId: string | null = null;
+  private translatedCache = new Map<string, (string | null)[]>();
 
   ngAfterViewInit(): void {
     this.subs.push(
       this.player.currentSong$.subscribe((song) => {
         this.currentSong = song;
-        this.lyricLines = song?.lrcTimings || [];
-        this.isSynced = this.lyricLines.length > 0;
-        this.hasPlainText = !!song?.lyricsRaw && this.lyricLines.length === 0;
-        this.currentLineIndex = -1;
+        const id = song?.id ?? null;
+        this.currentSongId = id;
+        this.searchSeq++;
         this.searching.set(false);
         this.searchError.set('');
-        this.apiSource.set('');
-        this.searchingSongId = null;
-
+        this.translationLoading.set(false);
+        this.translationError.set('');
+        this.translatedTexts = [];
+        this.currentLineIndex = -1;
         if (this.autoSearchTimer) clearTimeout(this.autoSearchTimer);
-        if (song && !this.isSynced && !this.hasPlainText) {
-          this.autoSearchTimer = setTimeout(
-            () => this.searchLyricsOnline(),
-            300,
-          );
+
+        if (!song) {
+          this.renderSongLyrics(null);
+          return;
         }
+        this.renderSongLyrics(song);
+        this.refreshMode();
       }),
     );
     this.subs.push(
       this.player.currentTime$.subscribe((time) => {
-        if (!this.isSynced || this.lyricLines.length === 0) return;
+        if (!this.activeIsSynced || this.activeLines.length === 0) return;
         let idx = -1;
-        for (let i = this.lyricLines.length - 1; i >= 0; i--) {
-          if (time >= this.lyricLines[i].time) {
+        for (let i = this.activeLines.length - 1; i >= 0; i--) {
+          if (time >= this.activeLines[i].time) {
             idx = i;
             break;
           }
@@ -82,54 +96,141 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     );
   }
 
-  async searchLyricsOnline(): Promise<void> {
+  setMode(mode: LyricsMode): void {
+    if (mode === this.lyricsMode()) return;
+    this.lyricsMode.set(mode);
+    this.translationLoading.set(false);
+    this.translationError.set('');
+    this.refreshMode();
+  }
+
+  private refreshMode(): void {
     const song = this.currentSong;
     if (!song) return;
-    this.searchingSongId = song.id;
+    const mode = this.lyricsMode();
+    if (mode === 'translated') {
+      if (this.activeIsSynced || this.activeHasPlain) {
+        this.renderSongLyrics(song);
+        void this.translateActive(song.id);
+      } else {
+        this.scheduleSearch('original');
+      }
+      return;
+    }
+
+    if (!this.activeIsSynced && !this.activeHasPlain) {
+      this.scheduleSearch('original');
+    }
+  }
+
+  searchLyricsOnline(): void {
+    void this.searchLyrics(this.lyricsMode());
+  }
+
+  private scheduleSearch(mode: LyricsMode): void {
+    if (this.autoSearchTimer) clearTimeout(this.autoSearchTimer);
+    this.autoSearchTimer = setTimeout(() => {
+      void this.searchLyrics(mode);
+    }, 300);
+  }
+
+  private async searchLyrics(mode: LyricsMode): Promise<void> {
+    const song = this.currentSong;
+    if (!song) return;
+    const seq = this.searchSeq;
     this.searching.set(true);
     this.searchError.set('');
 
-    const result = await this.lyricsService.searchLyricsOnline(song.artist, song.title, song.album);
-    if (this.searchingSongId !== song.id || this.currentSong?.id !== song.id) {
+    const result = await this.lyricsService.searchLyricsOnline(this.songQuery(song));
+    if (this.searchSeq !== seq || this.currentSongId !== song.id) {
       this.searching.set(false);
       this.searchError.set('');
       return;
     }
+    this.searching.set(false);
+
     if (result) {
-      this.applyApiLyrics(result.raw, result.timings, result.source);
-      this.searching.set(false);
+      this.applyOriginal(result, song);
+      if (this.lyricsMode() === 'translated') {
+        void this.translateActive(song.id);
+      }
       return;
     }
 
     this.searchError.set('No se encontró letra para esta canción');
-    this.searching.set(false);
   }
 
-  private applyApiLyrics(
-    raw: string,
-    timings: LyricLine[],
-    source: string,
-  ): void {
-    const song = this.currentSong!;
-    song.lyricsRaw = raw;
-    song.lrcTimings = timings;
-    this.lyricLines = timings;
-    this.isSynced = timings.length > 0;
-    this.hasPlainText = !this.isSynced;
-    this.apiSource.set(source);
-    this.persistLyrics(song.id, raw, timings);
+  private songQuery(song: Song): LyricsQuery {
+    return {
+      artist: song.artist,
+      title: song.title,
+      album: song.album,
+      duration: song.duration,
+      fileName: song.file.name,
+      mode: 'original',
+    };
   }
 
-  private persistLyrics(
-    id: string,
-    raw: string,
-    timings: LyricLine[],
-  ): void {
-    void this.cacheStore
-      .updateSongLyrics(id, raw, timings)
-      .catch(() => {
-        /* la persistencia es best-effort */
-      });
+  private renderSongLyrics(song: Song | null): void {
+    const lines = song?.lrcTimings ?? [];
+    const raw = song?.lyricsRaw ?? '';
+    this.activeLines = lines;
+    this.activeRaw = raw;
+    this.activeIsSynced = lines.length > 0;
+    this.activeHasPlain = !!raw && lines.length === 0;
+    this.activeSource = '';
+    this.currentLineIndex = -1;
+  }
+
+  private applyOriginal(result: LyricsResult, song: Song): void {
+    song.lyricsRaw = result.raw;
+    song.lrcTimings = result.timings;
+    this.renderSongLyrics(song);
+    this.activeSource = result.source;
+    this.persistLyrics(song.id, result.raw, result.timings);
+  }
+
+  private async translateActive(id: string): Promise<void> {
+    const song = this.currentSong;
+    if (!song || song.id !== id) return;
+    const seq = this.searchSeq;
+    const target = this.preferences.loadLanguage();
+    const cacheKey = `${id}|${target}`;
+    const cached = this.translatedCache.get(cacheKey);
+    if (cached) {
+      this.translatedTexts = cached;
+      return;
+    }
+
+    const lines = this.activeLines.length
+      ? this.activeLines.map((l) => l.text)
+      : this.activeRaw.split('\n');
+    if (lines.length === 0) return;
+
+    this.translationLoading.set(true);
+    this.translationError.set('');
+    const translated = await this.translation.translateLines(lines, target);
+    if (this.searchSeq !== seq || this.currentSongId !== id) {
+      this.translationLoading.set(false);
+      return;
+    }
+    this.translationLoading.set(false);
+    if (translated.some((t) => t !== null)) {
+      this.translatedTexts = translated;
+      this.translatedCache.set(cacheKey, translated);
+    } else {
+      this.translationError.set('No se pudo traducir la letra');
+    }
+  }
+
+  translatedPlain(): string {
+    return this.translatedTexts.map((t) => t ?? '').join('\n');
+  }
+
+  private persistLyrics(id: string, raw: string, timings: LyricLine[]): void {
+    void this.cacheStore.updateSongLyrics(id, raw, timings).catch(() => {
+      /* la persistencia es best-effort */
+    });
   }
 
   uploadLyrics(event: Event): void {
@@ -139,20 +240,18 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     const reader = new FileReader();
     reader.onload = () => {
       const content = reader.result as string;
+      const song = this.currentSong!;
       const parsed = this.lyricsService.parseLRC(content);
+      song.lyricsRaw = content;
       if (parsed.length > 0) {
-        const song = this.currentSong!;
-        song.lyricsRaw = content;
         song.lrcTimings = parsed;
-        this.lyricLines = parsed;
-        this.isSynced = true;
-        this.hasPlainText = false;
-        this.persistLyrics(song.id, content, parsed);
       } else {
-        this.currentSong!.lyricsRaw = content;
-        this.hasPlainText = true;
-        this.isSynced = false;
-        this.persistLyrics(this.currentSong!.id, content, []);
+        song.lrcTimings = [];
+      }
+      this.renderSongLyrics(song);
+      this.persistLyrics(song.id, content, parsed);
+      if (this.lyricsMode() === 'translated') {
+        void this.translateActive(song.id);
       }
     };
     reader.readAsText(file);
@@ -162,17 +261,12 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     requestAnimationFrame(() => {
       const body = this.lyricsBodyRef?.nativeElement;
       if (!body) return;
-      const active = body.querySelector(
-        '.lyric-line.active',
-      ) as HTMLElement | null;
+      const active = body.querySelector('.lyric-line.active') as HTMLElement | null;
       if (!active) return;
       const bodyRect = body.getBoundingClientRect();
       const activeRect = active.getBoundingClientRect();
       const offset =
-        activeRect.top -
-        bodyRect.top -
-        bodyRect.height / 2 +
-        activeRect.height / 2;
+        activeRect.top - bodyRect.top - bodyRect.height / 2 + activeRect.height / 2;
       body.scrollBy({ top: offset, behavior: 'smooth' });
     });
   }

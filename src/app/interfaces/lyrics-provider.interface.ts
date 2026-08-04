@@ -1,4 +1,4 @@
-import { LyricLine } from '../models/song.model';
+import { LyricLine, LanguageCode, LyricsMode } from '../models/song.model';
 
 export interface LyricsResult {
   raw: string;
@@ -6,6 +6,16 @@ export interface LyricsResult {
   source: string;
 }
 
+export interface LyricsQuery {
+  artist: string;
+  title: string;
+  album?: string;
+  lang?: LanguageCode;
+  duration?: number;
+  fileName?: string;
+  mode: LyricsMode;
+}
+
 export interface ILyricsProvider {
-  fetchLyrics(artist: string, title: string, album?: string): Promise<LyricsResult | null>;
+  fetchLyrics(query: LyricsQuery): Promise<LyricsResult | null>;
 }

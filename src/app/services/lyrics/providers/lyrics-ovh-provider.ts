@@ -1,12 +1,12 @@
 import { Injectable } from '@angular/core';
-import { ILyricsProvider, LyricsResult } from '../../../interfaces/lyrics-provider.interface';
+import { ILyricsProvider, LyricsResult, LyricsQuery } from '../../../interfaces/lyrics-provider.interface';
 
 @Injectable()
 export class LyricsOvhProvider implements ILyricsProvider {
-  async fetchLyrics(artist: string, title: string): Promise<LyricsResult | null> {
+  async fetchLyrics(query: LyricsQuery): Promise<LyricsResult | null> {
     try {
       const res = await fetch(
-        `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`,
+        `https://api.lyrics.ovh/v1/${encodeURIComponent(query.artist)}/${encodeURIComponent(query.title)}`,
       );
       if (!res.ok) return null;
       const data = await res.json();

@@ -12,7 +12,8 @@ import { ICacheStore } from './interfaces/cache-store.interface';
 import { IColorPaletteService } from './interfaces/color-palette.interface';
 import { IPreferencesService } from './interfaces/preferences.interface';
 import { IPwaService } from './interfaces/pwa.interface';
-import { Song, PlayMode, ThemeName } from './models/song.model';
+import { Song, PlayMode, ThemeName, LanguageCode } from './models/song.model';
+import { LANGUAGES, DEFAULT_LANGUAGE } from './models/language.model';
 import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
@@ -50,6 +51,8 @@ export class AppComponent implements OnInit, OnDestroy {
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
   protected cacheLoading = signal(false);
   protected cacheProgress = signal<{ done: number; total: number } | null>(null);
+  protected languages = LANGUAGES;
+  protected currentLanguage = signal<LanguageCode>(DEFAULT_LANGUAGE);
   protected canInstall$ = this.pwa.canInstall$;
   protected updateAvailable$ = this.pwa.updateAvailable$;
   protected iosInstallHint = this.pwa.iosInstallHint;
@@ -57,6 +60,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
   async ngOnInit(): Promise<void> {
+    this.currentLanguage.set(this.preferences.loadLanguage());
+
     const savedTheme = this.preferences.loadTheme();
     if (savedTheme) this.setTheme(savedTheme);
 
@@ -92,6 +97,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
   setMobilePanel(panel: 'list' | 'lyrics' | 'viz'): void {
     this.mobilePanel.set(panel);
+  }
+
+  setLanguage(e: Event): void {
+    const code = (e.target as HTMLSelectElement).value as LanguageCode;
+    this.currentLanguage.set(code);
+    this.preferences.saveLanguage(code);
   }
 
   currentSong$ = this.player.currentSong$;

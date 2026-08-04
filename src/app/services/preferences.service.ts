@@ -1,11 +1,13 @@
 import { Injectable } from '@angular/core';
 import {
+  LanguageCode,
   PlayMode,
   SortDirection,
   SortField,
   ThemeName,
   VizMode,
 } from '../models/song.model';
+import { DEFAULT_LANGUAGE, isLanguageCode } from '../models/language.model';
 import { IPreferencesService } from '../interfaces/preferences.interface';
 
 const THEMES: ThemeName[] = ['dark', 'light', 'dynamic'];
@@ -15,6 +17,7 @@ const SORT_DIRECTIONS: SortDirection[] = ['asc', 'desc'];
 const VIZ_MODES: VizMode[] = ['bars', 'line', 'radial', 'blocks'];
 
 const KEYS = {
+  language: 'apollo.language',
   theme: 'apollo.theme',
   volume: 'apollo.volume',
   mode: 'apollo.playMode',
@@ -26,6 +29,15 @@ const KEYS = {
 
 @Injectable({ providedIn: 'root' })
 export class PreferencesService implements IPreferencesService {
+  loadLanguage(): LanguageCode {
+    const raw = this.safeGet(KEYS.language) as LanguageCode | null;
+    return isLanguageCode(raw) ? raw : DEFAULT_LANGUAGE;
+  }
+
+  saveLanguage(lang: LanguageCode): void {
+    if (isLanguageCode(lang)) this.safeSet(KEYS.language, lang);
+  }
+
   loadTheme(): ThemeName | null {
     const value = this.safeGet(KEYS.theme) as ThemeName | null;
     return value && THEMES.includes(value) ? value : null;
