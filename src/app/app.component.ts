@@ -165,6 +165,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   setTheme(theme: ThemeName): void {
+    this.paletteRequest++;
     document.documentElement.setAttribute('data-theme', theme);
     this.preferences.saveTheme(theme);
     if (theme === 'dynamic') {
@@ -176,6 +177,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private activeSong: Song | null = null;
 
+  private paletteRequest = 0;
+
   private onSongChanged(song: Song | null): void {
     this.activeSong = song;
     if (this.resolveTheme() === 'dynamic') {
@@ -184,6 +187,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private applyDynamicPalette(song: Song | null): void {
+    const request = ++this.paletteRequest;
     const cover = song?.coverUrl;
     if (!cover) {
       this.colorPalette.clear();
@@ -196,11 +200,15 @@ export class AppComponent implements OnInit, OnDestroy {
     this.colorPalette
       .loadFromUrl(cover)
       .then((palette) => {
+        if (request !== this.paletteRequest) return;
+        if (this.resolveTheme() !== 'dynamic') return;
         if (this.activeSong?.id !== song?.id) return;
         this.colorPalette.apply(palette);
         if (song) void this.cacheStore.updateSongPalette(song.id, palette);
       })
       .catch(() => {
+        if (request !== this.paletteRequest) return;
+        if (this.resolveTheme() !== 'dynamic') return;
         if (this.activeSong?.id === song?.id) this.colorPalette.clear();
       });
   }
