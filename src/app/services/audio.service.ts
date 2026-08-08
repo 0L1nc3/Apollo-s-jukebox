@@ -1,9 +1,13 @@
-import { Injectable, OnDestroy } from '@angular/core';
+import { Injectable, OnDestroy, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { Song, PlayMode } from '../models/song.model';
 import { IAudioPlayer } from '../interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from '../interfaces/playback-orchestrator.interface';
 import { IAudioAnalyzer } from '../interfaces/audio-analyzer.interface';
+import { IMetadataService } from '../interfaces/metadata-service.interface';
+import { ISongRepository } from '../interfaces/song-repository.interface';
+import { IPersistenceStore } from '../interfaces/persistence-store.interface';
+import { METADATA_SERVICE, SONG_REPOSITORY, PERSISTENCE_STORE } from '../interfaces/tokens';
 import { formatTime } from '../utils/lrc-utils';
 
 @Injectable({ providedIn: 'root' })
@@ -26,6 +30,11 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   private rafId: number | null = null;
   private freqOut = new Uint8Array(0);
   private mediaSessionSetup = false;
+  private previousSong: Song | null = null;
+
+  private metadata = inject<IMetadataService>(METADATA_SERVICE);
+  private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
+  private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
 
   readonly currentSong$: Observable<Song | null> = this._currentSong.asObservable();
   readonly isPlaying$: Observable<boolean> = this._isPlaying.asObservable();
@@ -44,13 +53,27 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   get volumeValue(): number { return this._volume.value; }
 
   play(song: Song, allSongs: Song[]): void {
-    this.songs = allSongs;
-    this.currentIndex = allSongs.findIndex(s => s.id === song.id);
-    this.load(song);
+    this.songs = allSongs.slice();
+    this.currentIndex = this.songs.findIndex((s) => s.id === song.id);
+    if (this.currentIndex === -1) {
+      this.songs.unshift({ ...song });
+      this.currentIndex = 0;
+    }
+    void this.load(this.songs[this.currentIndex]);
   }
 
-  private load(song: Song): void {
+  private async load(song: Song): Promise<void> {
     this.cleanupAudio();
+
+    const file = await this.resolveFile(song);
+    if (!file) {
+      this._isPlaying.next(false);
+      return;
+    }
+
+    if (!song.url) {
+      song.url = URL.createObjectURL(file);
+    }
 
     this.audioEl = new Audio(song.url);
     this.audioEl.volume = this._volume.value;
@@ -63,7 +86,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     }
 
     if (this.audioCtx.state === 'suspended') {
-      this.audioCtx.resume();
+      void this.audioCtx.resume();
     }
 
     this.sourceNode = this.audioCtx.createMediaElementSource(this.audioEl);
@@ -72,6 +95,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
 
     this.audioEl.addEventListener('loadedmetadata', () => {
       this._duration.next(this.audioEl!.duration);
+      if (!song.duration) song.duration = this.audioEl!.duration;
     });
 
     this.audioEl.addEventListener('timeupdate', () => {
@@ -85,14 +109,61 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
       this.stopAnalysis();
     });
 
+    this.previousSong = song;
     this.audioEl.play().then(() => {
       this._isPlaying.next(true);
       this._currentSong.next(song);
       this.startAnalysis();
       this.setupMediaSession(song);
+      void this.enrich(song, file);
     }).catch(() => {
       this._isPlaying.next(false);
     });
+  }
+
+  private async resolveFile(song: Song): Promise<File | null> {
+    if (song.file) return song.file;
+    if (song.fileHandle) {
+      try {
+        return await song.fileHandle.getFile();
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  private async enrich(song: Song, file: File): Promise<void> {
+    if (song.processed) return;
+    try {
+      const meta = await this.metadata.extractMetadata(file);
+      if (meta.title) song.title = meta.title;
+      if (meta.artist) song.artist = meta.artist;
+      if (meta.album) song.album = meta.album;
+      if (meta.genre) song.genre = meta.genre;
+      if (meta.year) song.year = meta.year;
+      if (meta.duration) song.duration = meta.duration;
+      if (meta.coverUrl && !song.coverUrl) song.coverUrl = meta.coverUrl;
+      song.processed = true;
+      this.songRepo.updateSong(song);
+      this._currentSong.next(song);
+      try {
+        await this.persistence.saveSongMeta(song.id, {
+          title: song.title,
+          artist: song.artist,
+          album: song.album,
+          genre: song.genre,
+          year: song.year ?? undefined,
+          duration: song.duration,
+          coverData: meta.coverData,
+          coverType: meta.coverFormat,
+        });
+      } catch {
+        /* best-effort */
+      }
+    } catch {
+      song.processed = true;
+    }
   }
 
   private onEnded(): void {
@@ -100,7 +171,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     if (mode === 'loop-one') {
       if (this.audioEl) {
         this.audioEl.currentTime = 0;
-        this.audioEl.play();
+        void this.audioEl.play();
       }
       return;
     }
@@ -117,14 +188,14 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
         return;
       }
     }
-    this.load(this.songs[this.currentIndex]);
+    void this.load(this.songs[this.currentIndex]);
   }
 
   togglePlay(): void {
     if (!this.audioEl) return;
     if (this.audioEl.paused) {
-      this.audioCtx?.resume();
-      this.audioEl.play();
+      void this.audioCtx?.resume();
+      void this.audioEl.play();
       this._isPlaying.next(true);
       this.startAnalysis();
     } else {
@@ -143,7 +214,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     } else {
       this.currentIndex = (this.currentIndex + 1) % this.songs.length;
     }
-    this.load(this.songs[this.currentIndex]);
+    void this.load(this.songs[this.currentIndex]);
   }
 
   prev(): void {
@@ -153,7 +224,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     } else {
       this.currentIndex = (this.currentIndex - 1 + this.songs.length) % this.songs.length;
     }
-    this.load(this.songs[this.currentIndex]);
+    void this.load(this.songs[this.currentIndex]);
   }
 
   setPlayMode(mode: PlayMode): void {
@@ -176,9 +247,9 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   private setupMediaSession(song: Song): void {
     if (!('mediaSession' in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: song.title,
-      artist: song.artist,
-      album: song.album,
+      title: song.title ?? song.fileName,
+      artist: song.artist ?? '',
+      album: song.album ?? '',
     });
     if (this.mediaSessionSetup) return;
     this.mediaSessionSetup = true;
@@ -224,6 +295,11 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
       this.sourceNode.disconnect();
       this.sourceNode = null;
     }
+    if (this.previousSong?.url) {
+      URL.revokeObjectURL(this.previousSong.url);
+      this.previousSong.url = undefined;
+    }
+    this.previousSong = null;
     if (this.audioEl) {
       this.audioEl.pause();
       this.audioEl.src = '';
@@ -234,7 +310,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   destroy(): void {
     this.cleanupAudio();
     if (this.analyser) this.analyser.disconnect();
-    if (this.audioCtx) this.audioCtx.close();
+    if (this.audioCtx) void this.audioCtx.close();
     this.audioCtx = null;
     this.analyser = null;
   }

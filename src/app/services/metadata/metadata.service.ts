@@ -91,6 +91,8 @@ export class MetadataService implements IMetadataService {
           type: msg.coverFormat || 'image/jpeg',
         });
         result.coverUrl = URL.createObjectURL(blob);
+        result.coverData = msg.cover;
+        result.coverFormat = msg.coverFormat;
       } catch {
       }
     }

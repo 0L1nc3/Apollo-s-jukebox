@@ -6,7 +6,7 @@ import { AUDIO_PLAYER, SONG_REPOSITORY, PREFERENCES_SERVICE } from '../../interf
 import { ISongRepository } from '../../interfaces/song-repository.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { Song, SortField } from '../../models/song.model';
-import { map } from 'rxjs/operators';
+import { map, tap } from 'rxjs/operators';
 import { Observable } from 'rxjs';
 
 @Component({
@@ -26,6 +26,7 @@ export class SongListComponent implements OnInit {
 
   private allSongs$ = this.songRepo.songs$;
   filteredSongs$: Observable<Song[]> = this.allSongs$;
+  private visibleSongs: Song[] = [];
 
   ngOnInit(): void {
     this.searchTerm = this.prefs.loadSearch();
@@ -40,12 +41,13 @@ export class SongListComponent implements OnInit {
         if (!term) return songs;
         return songs.filter(
           (s) =>
-            s.title.toLowerCase().includes(term) ||
-            s.artist.toLowerCase().includes(term) ||
-            s.album.toLowerCase().includes(term) ||
-            s.genre.toLowerCase().includes(term),
+            s.title?.toLowerCase().includes(term) ||
+            s.artist?.toLowerCase().includes(term) ||
+            s.album?.toLowerCase().includes(term) ||
+            s.genre?.toLowerCase().includes(term),
         );
       }),
+      tap((songs) => (this.visibleSongs = songs)),
     );
   }
 
@@ -60,7 +62,10 @@ export class SongListComponent implements OnInit {
   }
 
   play(song: Song): void {
-    this.player.play(song, this.songRepo.songsValue);
+    this.player.play(
+      song,
+      this.visibleSongs.length > 0 ? this.visibleSongs : this.songRepo.songsValue,
+    );
   }
 
   formatDur(sec: number): string {

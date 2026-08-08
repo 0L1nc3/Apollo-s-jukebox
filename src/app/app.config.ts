@@ -4,7 +4,7 @@ import {
   PLAYBACK_ORCHESTRATOR,
   AUDIO_ANALYZER,
   SONG_REPOSITORY,
-  CACHE_STORE,
+  PERSISTENCE_STORE,
   LYRICS_SERVICE,
   LYRICS_PROVIDER,
   METADATA_EXTRACTOR,
@@ -17,7 +17,7 @@ import {
 } from './interfaces/tokens';
 import { AudioService } from './services/audio.service';
 import { SongService } from './services/song.service';
-import { CacheService } from './services/cache.service';
+import { PersistenceService } from './services/persistence.service';
 import { LyricsService } from './services/lyrics/lyrics.service';
 import { MusicMetadataBrowserExtractor } from './services/metadata/music-metadata-browser-extractor';
 import { CoverArtExtractor } from './services/metadata/cover-art-extractor';
@@ -39,7 +39,7 @@ export const appConfig: ApplicationConfig = {
     { provide: PLAYBACK_ORCHESTRATOR, useExisting: AudioService },
     { provide: AUDIO_ANALYZER, useExisting: AudioService },
     { provide: SONG_REPOSITORY, useExisting: SongService },
-    { provide: CACHE_STORE, useExisting: CacheService },
+    { provide: PERSISTENCE_STORE, useExisting: PersistenceService },
     { provide: LYRICS_SERVICE, useExisting: LyricsService },
     { provide: COLOR_PALETTE_SERVICE, useClass: ColorPaletteService },
     { provide: PREFERENCES_SERVICE, useExisting: PreferencesService },

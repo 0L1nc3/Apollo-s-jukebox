@@ -11,9 +11,9 @@ import { CommonModule } from '@angular/common';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
 import { ILyricsService } from '../../interfaces/lyrics-service.interface';
 import { ITranslationService } from '../../interfaces/translation-service.interface';
-import { ICacheStore } from '../../interfaces/cache-store.interface';
+import { IPersistenceStore } from '../../interfaces/persistence-store.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
-import { AUDIO_PLAYER, LYRICS_SERVICE, TRANSLATION_SERVICE, CACHE_STORE, PREFERENCES_SERVICE } from '../../interfaces/tokens';
+import { AUDIO_PLAYER, LYRICS_SERVICE, TRANSLATION_SERVICE, PERSISTENCE_STORE, PREFERENCES_SERVICE } from '../../interfaces/tokens';
 import { Song, LyricLine, LyricsMode } from '../../models/song.model';
 import { LyricsResult, LyricsQuery } from '../../interfaces/lyrics-provider.interface';
 import { Subscription } from 'rxjs';
@@ -29,7 +29,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private lyricsService = inject<ILyricsService>(LYRICS_SERVICE);
   private translation = inject<ITranslationService>(TRANSLATION_SERVICE);
-  private cacheStore = inject<ICacheStore>(CACHE_STORE);
+  private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
   private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
   @ViewChild('lyricsBody', { static: false })
   lyricsBodyRef?: ElementRef<HTMLElement>;
@@ -162,11 +162,11 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
 
   private songQuery(song: Song): LyricsQuery {
     return {
-      artist: song.artist,
-      title: song.title,
+      artist: song.artist ?? '',
+      title: song.title ?? song.fileName,
       album: song.album,
       duration: song.duration,
-      fileName: song.file.name,
+      fileName: song.fileName,
       mode: 'original',
     };
   }
@@ -228,7 +228,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   }
 
   private persistLyrics(id: string, raw: string, timings: LyricLine[]): void {
-    void this.cacheStore.updateSongLyrics(id, raw, timings).catch(() => {
+    void this.persistence.updateSongMeta(id, { lyricsRaw: raw, lrcTimings: timings }).catch(() => {
       /* la persistencia es best-effort */
     });
   }

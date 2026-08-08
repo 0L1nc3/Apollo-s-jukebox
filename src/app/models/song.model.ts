@@ -7,18 +7,22 @@ export interface LyricLine {
 
 export interface Song {
   id: string;
-  title: string;
-  artist: string;
-  album: string;
-  year: number;
-  genre: string;
-  duration: number;
-  file: File;
-  url: string;
+  fileName: string;
+  relativePath?: string;
+  file?: File;
+  fileHandle?: FileSystemFileHandle;
+  processed: boolean;
+  title?: string;
+  artist?: string;
+  album?: string;
+  year?: number;
+  genre?: string;
+  duration?: number;
+  url?: string;
   coverUrl?: string;
+  palette?: ColorPalette;
   lyricsRaw?: string;
   lrcTimings?: LyricLine[];
-  palette?: ColorPalette;
 }
 
 export type SortField = 'title' | 'artist' | 'album' | 'year' | 'genre' | 'duration';

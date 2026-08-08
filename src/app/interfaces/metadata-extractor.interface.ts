@@ -6,6 +6,8 @@ export interface MetadataResult {
   genre?: string;
   duration?: number;
   coverUrl?: string;
+  coverData?: ArrayBuffer;
+  coverFormat?: string;
 }
 
 export interface IMetadataExtractor {
