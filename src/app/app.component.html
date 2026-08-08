@@ -63,29 +63,12 @@
     </div>
   </header>
 
-  @if (cacheLoading()) {
-    <div class="cache-loading" role="status">
-      <span class="cache-loading-icon material-icons">save</span>
-      <span class="cache-loading-text"
-        >Cargando caché... {{ cacheProgress()?.done ?? 0 }}/{{
-          cacheProgress()?.total ?? 0
-        }}</span
-      >
-      <div class="cache-loading-progress">
-        <div
-          class="cache-loading-bar"
-          [style.width.%]="cachePct()"
-        ></div>
-      </div>
-    </div>
-  }
-
   <div class="controls-bar">
     <div class="np-wrap">
       @if (currentSong$ | async; as song) {
-        <span class="np-title">{{ song.title }}</span>
+        <span class="np-title">{{ song.title || song.fileName }}</span>
         <span class="np-sep">—</span>
-        <span class="np-artist">{{ song.artist }}</span>
+        <span class="np-artist">{{ song.artist || '—' }}</span>
       } @else {
         <span class="np-muted">Sin reproducción</span>
       }

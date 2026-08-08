@@ -8,17 +8,19 @@ import { LyricsDisplayComponent } from './components/lyrics-display/lyrics-displ
 import { IAudioPlayer } from './interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from './interfaces/playback-orchestrator.interface';
 import { ISongRepository } from './interfaces/song-repository.interface';
-import { ICacheStore } from './interfaces/cache-store.interface';
+import { IPersistenceStore } from './interfaces/persistence-store.interface';
 import { IColorPaletteService } from './interfaces/color-palette.interface';
 import { IPreferencesService } from './interfaces/preferences.interface';
 import { IPwaService } from './interfaces/pwa.interface';
 import { Song, PlayMode, ThemeName, LanguageCode } from './models/song.model';
 import { LANGUAGES, DEFAULT_LANGUAGE } from './models/language.model';
+import { CatalogService } from './services/catalog.service';
+import { MetadataCacheService } from './services/metadata-cache.service';
 import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
   SONG_REPOSITORY,
-  CACHE_STORE,
+  PERSISTENCE_STORE,
   COLOR_PALETTE_SERVICE,
   PREFERENCES_SERVICE,
   PWA_SERVICE,
@@ -41,16 +43,16 @@ import {
 export class AppComponent implements OnInit, OnDestroy {
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private orchestrator = inject<IPlaybackOrchestrator>(PLAYBACK_ORCHESTRATOR);
-  private cacheStore = inject<ICacheStore>(CACHE_STORE);
+  private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
   protected songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private colorPalette = inject<IColorPaletteService>(COLOR_PALETTE_SERVICE);
   private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
   private pwa = inject<IPwaService>(PWA_SERVICE);
+  private catalogService = inject(CatalogService);
+  private metaCache = inject(MetadataCacheService);
 
   protected isMobile = signal(false);
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
-  protected cacheLoading = signal(false);
-  protected cacheProgress = signal<{ done: number; total: number } | null>(null);
   protected languages = LANGUAGES;
   protected currentLanguage = signal<LanguageCode>(DEFAULT_LANGUAGE);
   protected canInstall$ = this.pwa.canInstall$;
@@ -71,16 +73,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const savedMode = this.preferences.loadPlayMode();
     if (savedMode) this.orchestrator.setPlayMode(savedMode);
 
-    const hasCache = await this.cacheStore.hasCachedSongs();
-    if (hasCache) {
-      this.cacheLoading.set(true);
-      await this.cacheStore.loadSongs(
-        (done, total) => this.cacheProgress.set({ done, total }),
-        (batch) => this.songRepo.addSongs(batch),
-      );
-      this.cacheLoading.set(false);
-      this.cacheProgress.set(null);
-    }
+    await this.restoreFolder();
     this.player.currentSong$.subscribe((song) => this.onSongChanged(song));
 
     this.mqMobile = window.matchMedia('(max-width: 767px)');
@@ -90,9 +83,12 @@ export class AppComponent implements OnInit, OnDestroy {
     this.mqMobile.addEventListener('change', this.mqMobileHandler);
   }
 
-  cachePct(): number {
-    const p = this.cacheProgress();
-    return p && p.total > 0 ? (p.done / p.total) * 100 : 0;
+  private async restoreFolder(): Promise<void> {
+    const folder = await this.persistence.loadFolder();
+    if (!folder) return;
+    const songs = await this.catalogService.restoreSongs(folder);
+    const hydrated = await this.metaCache.hydrateSongs(songs);
+    this.songRepo.setSongs(hydrated);
   }
 
   setMobilePanel(panel: 'list' | 'lyrics' | 'viz'): void {
@@ -204,7 +200,7 @@ export class AppComponent implements OnInit, OnDestroy {
         if (this.resolveTheme() !== 'dynamic') return;
         if (this.activeSong?.id !== song?.id) return;
         this.colorPalette.apply(palette);
-        if (song) void this.cacheStore.updateSongPalette(song.id, palette);
+        if (song) void this.persistence.updateSongMeta(song.id, { palette });
       })
       .catch(() => {
         if (request !== this.paletteRequest) return;

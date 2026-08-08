@@ -1,0 +1,177 @@
+import { Injectable, OnDestroy, inject } from '@angular/core';
+import { Subscription, debounceTime } from 'rxjs';
+import { ISongRepository } from '../interfaces/song-repository.interface';
+import { IMetadataService } from '../interfaces/metadata-service.interface';
+import { IPersistenceStore } from '../interfaces/persistence-store.interface';
+import { MetadataResult } from '../interfaces/metadata-extractor.interface';
+import { SONG_REPOSITORY, METADATA_SERVICE, PERSISTENCE_STORE } from '../interfaces/tokens';
+import { Song, LyricLine } from '../models/song.model';
+import { SongMeta } from './persistence-db';
+
+const IDLE_DELAY = 120;
+const MIN_DEBOUNCE_MS = 800;
+
+@Injectable({ providedIn: 'root' })
+export class MetadataCacheService implements OnDestroy {
+  private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
+  private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
+  private metadata = inject<IMetadataService>(METADATA_SERVICE);
+
+  private songs$ = this.songRepo.songs$;
+  private subscription: Subscription | null = null;
+  private running = false;
+
+  constructor() {
+    this.subscription = this.songs$
+      .pipe(debounceTime(MIN_DEBOUNCE_MS))
+      .subscribe(() => this.ensureLazyProcessor());
+  }
+
+  async hydrateSongs(songs: Song[]): Promise<Song[]> {
+    if (songs.length === 0) return songs;
+    const ids = songs.map((s) => s.id);
+    const metas = await this.persistence.getSongMetaBulk(ids);
+    if (metas.size === 0) return songs;
+    return songs.map((song) => {
+      const meta = metas.get(song.id);
+      return meta ? this.applyMetaToSong(song, meta) : song;
+    });
+  }
+
+  private applyMetaToSong(song: Song, meta: SongMeta): Song {
+    const copy: Song = { ...song };
+    if (meta.title) copy.title = meta.title;
+    if (meta.artist) copy.artist = meta.artist;
+    if (meta.album) copy.album = meta.album;
+    if (meta.genre) copy.genre = meta.genre;
+    if (meta.year) copy.year = meta.year;
+    if (meta.duration) copy.duration = meta.duration;
+    if (meta.coverData && !copy.coverUrl) {
+      try {
+        copy.coverUrl = URL.createObjectURL(
+          new Blob([meta.coverData], { type: meta.coverType || 'image/jpeg' }),
+        );
+      } catch {
+      }
+    }
+    if (meta.lyricsRaw) copy.lyricsRaw = meta.lyricsRaw;
+    if (meta.lrcTimings) copy.lrcTimings = meta.lrcTimings;
+    if (meta.palette) copy.palette = meta.palette;
+    copy.processed = true;
+    return copy;
+  }
+
+  private ensureLazyProcessor(): void {
+    const songs = this.songRepo.songsValue;
+    if (songs.length > 0 && !this.running) {
+      this.running = true;
+      void this.processAllPending();
+    }
+  }
+
+  private async processAllPending(): Promise<void> {
+    try {
+      const snapshot = this.songRepo.songsValue.filter((s) => !s.processed);
+      for (const song of snapshot) {
+        if (this.songRepo.songsValue.find((p) => p.id === song.id)?.processed) {
+          continue;
+        }
+        await this.yieldIdle();
+        await this.processSong(song);
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async processSong(song: Song): Promise<void> {
+    try {
+      const file = await this.resolveFile(song);
+      if (!file) return;
+      const meta = await this.metadata.extractMetadata(file);
+      this.applyMetadataToSong(song, meta);
+      song.processed = true;
+      this.songRepo.updateSong(song);
+      if (hasData(meta)) {
+        await this.persistSong(song, meta);
+      }
+    } catch {
+      /* best-effort */
+    } finally {
+      if (!song.processed) {
+        song.processed = true;
+        this.songRepo.updateSong(song);
+      }
+    }
+  }
+
+  private applyMetadataToSong(song: Song, meta: MetadataResult): void {
+    if (meta.title) song.title = meta.title;
+    if (meta.artist) song.artist = meta.artist;
+    if (meta.album) song.album = meta.album;
+    if (meta.genre) song.genre = meta.genre;
+    if (meta.year) song.year = meta.year;
+    if (meta.duration) song.duration = meta.duration;
+    if (meta.coverUrl && !song.coverUrl) {
+      song.coverUrl = meta.coverUrl;
+    }
+  }
+
+  private async persistSong(song: Song, meta: MetadataResult): Promise<void> {
+    try {
+      await this.persistence.saveSongMeta(song.id, {
+        title: song.title,
+        artist: song.artist,
+        album: song.album,
+        genre: song.genre,
+        year: song.year,
+        duration: song.duration,
+        coverData: meta.coverData,
+        coverType: meta.coverFormat,
+        lyricsRaw: song.lyricsRaw,
+        lrcTimings: song.lrcTimings as LyricLine[] | undefined,
+        palette: song.palette,
+      });
+    } catch {
+      /* best-effort */
+    }
+  }
+
+  private async resolveFile(song: Song): Promise<File | null> {
+    if (song.file) return song.file;
+    if (song.fileHandle) {
+      try {
+        return await song.fileHandle.getFile();
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  private yieldIdle(): Promise<void> {
+    return new Promise((resolve) => {
+      if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(() => resolve(), { timeout: IDLE_DELAY * 2 });
+      } else {
+        setTimeout(resolve, IDLE_DELAY);
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.subscription?.unsubscribe();
+  }
+}
+
+function hasData(meta: MetadataResult): boolean {
+  return !!(
+    meta.title ||
+    meta.artist ||
+    meta.album ||
+    meta.year ||
+    meta.genre ||
+    meta.duration ||
+    meta.coverUrl
+  );
+}

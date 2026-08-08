@@ -50,6 +50,16 @@ export class SongService implements ISongRepository {
     this.applySort();
   }
 
+  updateSong(song: Song): void {
+    const current = this.songs.value;
+    const index = current.findIndex((s) => s.id === song.id);
+    if (index === -1) return;
+    const updated = current.slice();
+    updated[index] = song;
+    this.songs.next(updated);
+    this.applySort();
+  }
+
   private revokeCurrentUrls(): void {
     for (const s of this.songs.value) {
       if (s?.url) URL.revokeObjectURL(s.url);

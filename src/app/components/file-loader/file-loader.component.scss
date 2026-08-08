@@ -24,7 +24,7 @@
   font-size: var(--font-md);
 }
 
-.cache-info {
+.folder-info {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -33,10 +33,10 @@
   border-radius: 6px;
   border: 1px solid var(--border-strong);
 }
-.cache-icon {
+.folder-icon {
   font-size: var(--font-lg);
 }
-.cache-text {
+.folder-text {
   color: var(--text-muted);
   font-size: var(--font-md);
   flex: 1;
@@ -44,7 +44,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cache-text strong {
+.folder-text strong {
   color: var(--brand-text);
 }
 .change-btn {
@@ -159,7 +159,7 @@
     font-size: var(--font-4xl);
     margin-bottom: 0.1rem;
   }
-  .cache-info {
+  .folder-info {
     padding: 0.4rem 0.5rem;
   }
   .change-btn {

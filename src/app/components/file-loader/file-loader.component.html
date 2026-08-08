@@ -1,14 +1,17 @@
 <div class="file-loader">
-  @if (cachedCount() > 0 && !loading()) {
-    <div class="cache-info">
-      <span class="cache-icon material-icons">save</span>
-      <span class="cache-text"
-        ><strong>{{ cachedCount() }}</strong> canciones en caché</span
-      >
+  @if (savedFolderName() || loadedCount() > 0) {
+    <div class="folder-info">
+      <span class="folder-icon material-icons">folder</span>
+      <span class="folder-text">
+        <strong>{{ loadedCount() }}</strong> canciones
+        @if (savedFolderName(); as name) {
+          — {{ name }}
+        }
+      </span>
       <button class="change-btn" (click)="pickFolder()">
         <span class="material-icons">folder_open</span> Cambiar carpeta
       </button>
-      <button class="change-btn refresh-btn" (click)="refresh()" [disabled]="loading()">
+      <button class="change-btn refresh-btn" (click)="refresh()">
         <span class="material-icons">sync</span> Refresh
       </button>
     </div>
@@ -24,7 +27,7 @@
         type="file"
         webkitdirectory
         multiple
-        accept=".mp3,.flac,.lrc"
+        accept=".mp3,.flac"
         (change)="onFilesSelected($event)"
         hidden
       />
@@ -35,23 +38,7 @@
   @if (loading()) {
     <div class="loading">
       <div class="spinner"></div>
-      <span>{{ loadingMsg() }}</span>
-      @if (progress()) {
-        <span class="progress-label"
-          >{{ progress()!.done }}/{{ progress()!.total }}</span
-        >
-        <div class="progress">
-          <div
-            class="progress-bar"
-            [style.width.%]="progress()!.total > 0 ? (progress()!.done / progress()!.total) * 100 : 0"
-          ></div>
-        </div>
-      }
-    </div>
-  }
-  @if (loadedCount() > 0 && !loading()) {
-    <div class="stats">
-      Canciones cargadas: <strong>{{ loadedCount() }}</strong>
+      <span>Leyendo carpeta...</span>
     </div>
   }
   @if (notice() && !loading()) {
