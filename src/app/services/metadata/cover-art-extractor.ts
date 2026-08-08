@@ -1,9 +1,11 @@
 import { Injectable } from '@angular/core';
 import { IMetadataExtractor, MetadataResult } from '../../interfaces/metadata-extractor.interface';
-import { importMusicMetadata } from './metadata-import';
+import { importMusicMetadata, MusicMetadataLib } from './metadata-import';
 
 @Injectable()
 export class CoverArtExtractor implements IMetadataExtractor {
+  loadLib: () => Promise<MusicMetadataLib> = importMusicMetadata;
+
   canHandle(file: File): boolean {
     return /\.(mp3|flac|ogg|wav|aac|m4a|wma)$/i.test(file.name);
   }
@@ -40,18 +42,18 @@ export class CoverArtExtractor implements IMetadataExtractor {
     return chunk
       .arrayBuffer()
       .then(async (buf) =>
-        (await importMusicMetadata()).parseBuffer(new Uint8Array(buf), { path: file.name }),
+        (await this.loadLib()).parseBuffer(new Uint8Array(buf), { path: file.name }),
       );
   }
 
   private parseWhole(file: File): Promise<import('music-metadata-browser').IAudioMetadata> {
     return file.arrayBuffer().then(async (buf) =>
-      (await importMusicMetadata()).parseBuffer(new Uint8Array(buf), { path: file.name }),
+      (await this.loadLib()).parseBuffer(new Uint8Array(buf), { path: file.name }),
     );
   }
 
   private parseBlob(file: File): Promise<import('music-metadata-browser').IAudioMetadata> {
-    return importMusicMetadata().then((mmb) => mmb.parseBlob(file));
+    return this.loadLib().then((mmb) => mmb.parseBlob(file));
   }
 
   private ensureBytes(data: Uint8Array | ArrayBuffer): Uint8Array {

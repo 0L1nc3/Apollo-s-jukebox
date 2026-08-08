@@ -9,6 +9,8 @@ type MusicMetadataLib = {
   parseBlob: (blob: Blob, options?: object) => Promise<IAudioMetadata>;
 };
 
+export type { MusicMetadataLib };
+
 let bufferReady: Promise<void> | null = null;
 
 function ensureBuffer(): Promise<void> {

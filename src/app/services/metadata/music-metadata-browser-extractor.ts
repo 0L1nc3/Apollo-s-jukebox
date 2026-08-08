@@ -1,17 +1,19 @@
 import { Injectable } from '@angular/core';
 import { IMetadataExtractor, MetadataResult } from '../../interfaces/metadata-extractor.interface';
 import type { IAudioMetadata } from 'music-metadata-browser';
-import { importMusicMetadata } from './metadata-import';
+import { importMusicMetadata, MusicMetadataLib } from './metadata-import';
 
 @Injectable()
 export class MusicMetadataBrowserExtractor implements IMetadataExtractor {
+  loadLib: () => Promise<MusicMetadataLib> = importMusicMetadata;
+
   canHandle(file: File): boolean {
     return /\.(mp3|flac|ogg|wav|aac|m4a|wma)$/i.test(file.name);
   }
 
   async extract(file: File): Promise<MetadataResult> {
     try {
-      const mmb = await importMusicMetadata();
+      const mmb = await this.loadLib();
       const chunk = file.slice(0, 5 * 1024 * 1024);
       const buf = await chunk.arrayBuffer();
       const mm = await mmb.parseBuffer(
@@ -24,7 +26,7 @@ export class MusicMetadataBrowserExtractor implements IMetadataExtractor {
     } catch {
     }
     try {
-      const mmb = await importMusicMetadata();
+      const mmb = await this.loadLib();
       const mm = await mmb.parseBlob(file, { duration: true, skipCovers: true });
       return this.mapCommon(mm);
     } catch {
