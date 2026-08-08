@@ -72,6 +72,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   private coverCtx!: CanvasRenderingContext2D;
   private coverResizeObserver: ResizeObserver | null = null;
   private vizResizeObserver: ResizeObserver | null = null;
+  private visibilityObserver: IntersectionObserver | null = null;
 
   get frequencyDataValue() { return this.analyzer.frequencyDataValue; }
   get isPlayingValue() { return this.analyzer.isPlayingValue; }
@@ -81,6 +82,10 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   }
 
   private rafId: number | null = null;
+  private visible = false;
+  private reducedMotion =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private palette: VizPalette = {
     accent: '',
     primary: '',
@@ -159,6 +164,14 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
       this.coverCanvasRef.nativeElement.parentElement!,
     );
 
+    this.visibilityObserver = new IntersectionObserver((entries) => {
+      const visible = entries.some((e) => e.isIntersecting) && !this.reducedMotion;
+      this.visible = visible;
+      this.analyzer.setAnalyzerActive(visible);
+      if (visible) this.requestRender();
+    });
+    this.visibilityObserver.observe(this.canvasRef.nativeElement.parentElement!);
+
     this.player.currentSong$.subscribe((song) => this.renderCover(song));
     this.requestRender();
   }
@@ -177,6 +190,9 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
         };
         worker.postMessage({ type: 'init', canvas: offscreen }, [offscreen]);
         worker.postMessage({ type: 'mode', mode: this.vizMode });
+        if (this.reducedMotion) {
+          worker.postMessage({ type: 'motion', reduced: true });
+        }
         this.worker = worker;
         this.useWorker = true;
         return;
@@ -186,6 +202,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     }
     this.viz = new VizRenderer();
     this.viz.setMode(this.vizMode);
+    this.viz.reducedMotion = this.reducedMotion;
     this.ctx = canvas.getContext('2d')!;
   }
 
@@ -336,7 +353,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
       this.renderFallback();
     }
     const isPlaying = this.isPlayingValue;
-    if (isPlaying && !document.hidden) {
+    if (isPlaying && !document.hidden && this.visible && !this.reducedMotion) {
       this.rafId = requestAnimationFrame(() => {
         this.rafId = null;
         this.render();
@@ -373,6 +390,8 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     if (this.modeLabelTimer !== null) window.clearTimeout(this.modeLabelTimer);
     this.coverResizeObserver?.disconnect();
     this.vizResizeObserver?.disconnect();
+    this.visibilityObserver?.disconnect();
+    this.analyzer.setAnalyzerActive(false);
     this.paletteObserver?.disconnect();
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     if (this.currentCover) URL.revokeObjectURL(this.currentCover.url);

@@ -10,6 +10,8 @@ export interface VizPalette {
 
 export { VizMode };
 
+const GLOW_SIZE = 128;
+
 export class VizRenderer {
   private mode: VizMode = 'bars';
   private palette: VizPalette = {
@@ -22,6 +24,10 @@ export class VizRenderer {
   private smoothBars: number[] = [];
   private peakValues: number[] = [];
   private peakFrames: number[] = [];
+  private glowSprite: CanvasImageSource | null = null;
+  private glowKey = '';
+  private drawnOnce = false;
+  reducedMotion = false;
 
   setMode(mode: VizMode): void {
     this.mode = mode;
@@ -29,6 +35,8 @@ export class VizRenderer {
 
   setPalette(palette: VizPalette): void {
     this.palette = palette;
+    this.glowSprite = null;
+    this.glowKey = '';
   }
 
   render(
@@ -38,6 +46,8 @@ export class VizRenderer {
     data: Uint8Array,
     isPlaying: boolean,
   ): void {
+    if (this.reducedMotion && this.drawnOnce) return;
+    this.drawnOnce = true;
     ctx.clearRect(0, 0, w, h);
     const binCount = data.length;
     const barCount = Math.max(16, Math.floor(w / 8));
@@ -122,10 +132,7 @@ export class VizRenderer {
       ctx.fill();
 
       if (isPlaying) {
-        ctx.shadowColor = `rgb(${p.primary})`;
-        ctx.shadowBlur = 8 + val * 12;
-        ctx.fill();
-        ctx.shadowBlur = 0;
+        this.drawGlow(ctx, x + bw / 2, barY, bw * 0.9, p.primary);
       }
 
       this.peakDot(ctx, x + bw / 2, centerY - this.peakValues[i] * maxH, p);
@@ -175,16 +182,20 @@ export class VizRenderer {
     const lineGrad = ctx.createLinearGradient(0, centerY - maxH, 0, centerY);
     lineGrad.addColorStop(0, `rgb(${p.accent})`);
     lineGrad.addColorStop(1, `rgb(${p.primary})`);
-    ctx.strokeStyle = lineGrad;
-    ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.shadowColor = `rgb(${p.primary})`;
-    ctx.shadowBlur = isPlaying ? 8 : 0;
     ctx.beginPath();
     this.smoothPath(ctx, xs, ys);
+    if (isPlaying) {
+      ctx.lineWidth = 6;
+      ctx.globalAlpha = 0.3;
+      ctx.strokeStyle = `rgb(${p.primary})`;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = lineGrad;
+    ctx.lineWidth = 2;
     ctx.stroke();
-    ctx.shadowBlur = 0;
 
     ctx.globalAlpha = 0.45;
     ctx.beginPath();
@@ -237,13 +248,14 @@ export class VizRenderer {
       grad.addColorStop(1, `rgb(${p.primary})`);
       ctx.strokeStyle = grad;
       ctx.lineWidth = Math.max(1.5, (r1 - r0) * 0.03);
-      ctx.shadowColor = `rgb(${p.primary})`;
-      ctx.shadowBlur = isPlaying ? 6 + val * 8 : 0;
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
       ctx.stroke();
-      ctx.shadowBlur = 0;
+
+      if (isPlaying) {
+        this.drawGlow(ctx, x1, y1, (r1 - r0) * 0.12, p.primary);
+      }
 
       const peakLen = r0 + this.peakValues[i] * (r1 - r0);
       this.peakDot(
@@ -309,6 +321,59 @@ export class VizRenderer {
     }
 
     this.centerLine(ctx, w, centerY, p);
+  }
+
+  private drawGlow(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    rgb: string,
+  ): void {
+    const sprite = this.ensureGlowSprite(rgb);
+    if (!sprite) return;
+    const size = Math.max(radius * 2, 1);
+    ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+  }
+
+  private ensureGlowSprite(rgb: string): CanvasImageSource | null {
+    if (this.glowSprite && this.glowKey === rgb) return this.glowSprite;
+    const grad = (
+      g: { createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): CanvasGradient },
+    ): CanvasGradient => {
+      const half = GLOW_SIZE / 2;
+      const gr = g.createRadialGradient(half, half, 0, half, half, half);
+      gr.addColorStop(0, `rgba(${rgb}, 0.85)`);
+      gr.addColorStop(0.35, `rgba(${rgb}, 0.35)`);
+      gr.addColorStop(1, `rgba(${rgb}, 0)`);
+      return gr;
+    };
+    const paint = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D): void => {
+      ctx.fillStyle = grad(ctx);
+      ctx.fillRect(0, 0, GLOW_SIZE, GLOW_SIZE);
+    };
+    try {
+      if (typeof OffscreenCanvas !== 'undefined') {
+        const oc = new OffscreenCanvas(GLOW_SIZE, GLOW_SIZE);
+        const g = oc.getContext('2d');
+        if (!g) return null;
+        paint(g);
+        this.glowSprite = oc;
+        this.glowKey = rgb;
+        return oc;
+      }
+    } catch {
+      /* caer a HTMLCanvasElement */
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = GLOW_SIZE;
+    canvas.height = GLOW_SIZE;
+    const g = canvas.getContext('2d');
+    if (!g) return null;
+    paint(g);
+    this.glowSprite = canvas;
+    this.glowKey = rgb;
+    return canvas;
   }
 
   private barGradient(
@@ -390,13 +455,11 @@ export class VizRenderer {
     y: number,
     p: VizPalette,
   ): void {
+    this.drawGlow(ctx, x, y, 7, p.primary);
     ctx.fillStyle = `rgb(${p.dot})`;
-    ctx.shadowColor = `rgb(${p.primary})`;
-    ctx.shadowBlur = 6;
     ctx.beginPath();
-    ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+    ctx.arc(x, y, 2.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowBlur = 0;
   }
 
   private centerLine(

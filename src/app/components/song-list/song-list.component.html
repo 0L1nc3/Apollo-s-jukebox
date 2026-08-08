@@ -29,10 +29,11 @@
         </tr>
       </thead>
       <tbody>
+        @let activeId = (currentSong$ | async)?.id;
         @for (song of filteredSongs$ | async; track song.id; let i = $index) {
           <tr
             (dblclick)="play(song)"
-            [class.active]="(currentSong$ | async)?.id === song.id"
+            [class.active]="activeId === song.id"
           >
             <td class="num">{{ i + 1 }}</td>
             <td class="title">{{ song.title || song.fileName }}</td>

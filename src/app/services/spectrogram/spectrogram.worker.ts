@@ -19,12 +19,22 @@ interface PaletteMsg {
   type: 'palette';
   palette: VizPalette;
 }
+interface MotionMsg {
+  type: 'motion';
+  reduced: boolean;
+}
 interface DataMsg {
   type: 'data';
   freq: Uint8Array;
   isPlaying: boolean;
 }
-type WorkerMessage = InitMsg | ResizeMsg | ModeMsg | PaletteMsg | DataMsg;
+type WorkerMessage =
+  | InitMsg
+  | ResizeMsg
+  | ModeMsg
+  | PaletteMsg
+  | MotionMsg
+  | DataMsg;
 
 type WorkerScope = {
   onmessage: ((e: MessageEvent<WorkerMessage>) => void) | null;
@@ -68,6 +78,9 @@ ctx.onmessage = (e: MessageEvent<WorkerMessage>) => {
       break;
     case 'palette':
       renderer.setPalette(msg.palette);
+      break;
+    case 'motion':
+      renderer.reducedMotion = msg.reduced;
       break;
     case 'data':
       draw(msg.freq, msg.isPlaying);

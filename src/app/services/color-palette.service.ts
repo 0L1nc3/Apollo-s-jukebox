@@ -160,6 +160,10 @@ export class ColorPaletteService implements IColorPaletteService {
     root.setProperty('--rgb-brand-dimmer', this.rgbStringOf(this.darkenTo(this.parseRgb(p.brandRgb), 0.35)));
     root.setProperty('--rgb-brand-accent', p.accentRgb);
     root.setProperty('--rgb-text-highest', p.textRgb);
+    root.setProperty(
+      '--color-scheme',
+      this.wcagLuminance(this.parseRgb(p.bgRgb)) < 0.5 ? 'dark' : 'light',
+    );
   }
 
   clear(): void {
@@ -177,6 +181,7 @@ export class ColorPaletteService implements IColorPaletteService {
       '--scroll-track', '--scroll-thumb', '--scroll-thumb-hover',
       '--gradient-seekbar', '--glow-brand-strong', '--glow-brand-soft',
       '--rgb-brand', '--rgb-brand-dark', '--rgb-brand-dimmer', '--rgb-brand-accent', '--rgb-text-highest',
+      '--color-scheme',
     ];
     for (const k of keys) root.removeProperty(k);
     this._activePalette = null;

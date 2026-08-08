@@ -267,10 +267,22 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     }
   }
 
+  private analyzerActive = false;
+
+  setAnalyzerActive(active: boolean): void {
+    this.analyzerActive = active;
+    if (active && this._isPlaying.value) {
+      this.startAnalysis();
+    } else {
+      this.stopAnalysis();
+    }
+  }
+
   private startAnalysis(): void {
     this.stopAnalysis();
+    if (!this.analyzerActive) return;
     const update = () => {
-      if (!this.analyser) return;
+      if (!this.analyser || !this.analyzerActive) return;
       const binCount = this.analyser.frequencyBinCount;
       if (this.freqOut.length !== binCount) {
         this.freqOut = new Uint8Array(binCount);

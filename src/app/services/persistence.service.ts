@@ -67,10 +67,11 @@ export class PersistenceService implements IPersistenceStore {
     if (ids.length === 0) return new Map();
     const db = await openPersistenceDB();
     try {
+      const all = await db.getAll(META_STORE);
+      const wanted = new Set(ids);
       const result = new Map<string, SongMeta>();
-      for (const id of ids) {
-        const meta = (await db.get(META_STORE, id)) ?? null;
-        if (meta) result.set(id, meta);
+      for (const meta of all) {
+        if (wanted.has(meta.id)) result.set(meta.id, meta);
       }
       return result;
     } finally {
