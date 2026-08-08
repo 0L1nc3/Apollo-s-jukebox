@@ -113,28 +113,28 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
         this.renderSongLyrics(song);
         void this.translateActive(song.id);
       } else {
-        this.scheduleSearch('original');
+        this.scheduleSearch();
       }
       return;
     }
 
     if (!this.activeIsSynced && !this.activeHasPlain) {
-      this.scheduleSearch('original');
+      this.scheduleSearch();
     }
   }
 
   searchLyricsOnline(): void {
-    void this.searchLyrics(this.lyricsMode());
+    void this.searchLyrics();
   }
 
-  private scheduleSearch(mode: LyricsMode): void {
+  private scheduleSearch(): void {
     if (this.autoSearchTimer) clearTimeout(this.autoSearchTimer);
     this.autoSearchTimer = setTimeout(() => {
-      void this.searchLyrics(mode);
+      void this.searchLyrics();
     }, 300);
   }
 
-  private async searchLyrics(mode: LyricsMode): Promise<void> {
+  private async searchLyrics(): Promise<void> {
     const song = this.currentSong;
     if (!song) return;
     const seq = this.searchSeq;

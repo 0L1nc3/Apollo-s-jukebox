@@ -37,19 +37,6 @@ export class SongService implements ISongRepository {
     this.applySort();
   }
 
-  removeSongs(ids: string[]): void {
-    if (ids.length === 0) return;
-    const removeSet = new Set(ids);
-    const removed = this.songs.value.filter((s) => removeSet.has(s.id));
-    for (const s of removed) {
-      if (s?.url) URL.revokeObjectURL(s.url);
-      if (s?.coverUrl) URL.revokeObjectURL(s.coverUrl);
-    }
-    const updated = this.songs.value.filter((s) => !removeSet.has(s.id));
-    this.songs.next(updated);
-    this.applySort();
-  }
-
   updateSong(song: Song): void {
     const current = this.songs.value;
     const index = current.findIndex((s) => s.id === song.id);

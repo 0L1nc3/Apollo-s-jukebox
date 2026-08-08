@@ -15,5 +15,4 @@ export interface IColorPaletteService {
   loadFromUrl(url: string): Promise<ColorPalette>;
   apply(palette: ColorPalette): void;
   clear(): void;
-  readonly activePalette: ColorPalette | null;
 }

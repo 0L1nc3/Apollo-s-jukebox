@@ -16,7 +16,6 @@
     "@angular/forms": "^19.2.0",
     "@angular/platform-browser": "^19.2.0",
     "@angular/platform-browser-dynamic": "^19.2.0",
-    "@angular/router": "^19.2.0",
     "@angular/service-worker": "^19.2.0",
     "buffer": "^5.7.1",
     "idb": "^8.0.3",

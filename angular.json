@@ -33,7 +33,7 @@
             ],
             "styles": [
               "src/styles.scss",
-              "node_modules/material-icons/iconfont/material-icons.css"
+              "node_modules/material-icons/iconfont/filled.css"
             ],
             "scripts": []
           },
@@ -94,7 +94,7 @@
             ],
             "styles": [
               "src/styles.scss",
-              "node_modules/material-icons/iconfont/material-icons.css"
+              "node_modules/material-icons/iconfont/filled.css"
             ],
             "scripts": []
           }

@@ -28,20 +28,6 @@ export class PersistenceService implements IPersistenceStore {
     }
   }
 
-  async clearFolder(): Promise<void> {
-    const db = await openPersistenceDB();
-    try {
-      await db.delete(FOLDER_STORE, 'default');
-    } finally {
-      db.close();
-    }
-  }
-
-  async hasFolder(): Promise<boolean> {
-    const folder = await this.loadFolder();
-    return folder !== null;
-  }
-
   async saveSongMeta(
     id: string,
     meta: Omit<SongMeta, 'id'>,
@@ -49,15 +35,6 @@ export class PersistenceService implements IPersistenceStore {
     const db = await openPersistenceDB();
     try {
       await db.put(META_STORE, { ...meta, id } satisfies SongMeta);
-    } finally {
-      db.close();
-    }
-  }
-
-  async getSongMeta(id: string): Promise<SongMeta | null> {
-    const db = await openPersistenceDB();
-    try {
-      return (await db.get(META_STORE, id)) ?? null;
     } finally {
       db.close();
     }

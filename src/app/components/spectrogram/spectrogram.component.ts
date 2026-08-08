@@ -147,7 +147,6 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    const canvas = this.canvasRef.nativeElement;
     this.coverCtx = this.coverCanvasRef.nativeElement.getContext('2d')!;
 
     this.initVizContext();

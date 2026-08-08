@@ -38,12 +38,7 @@ const CENTRAL_FRACTION = 0.3;
 
 @Injectable()
 export class ColorPaletteService implements IColorPaletteService {
-  private _activePalette: ColorPalette | null = null;
   private readonly cache = new Map<string, ColorPalette>();
-
-  get activePalette(): ColorPalette | null {
-    return this._activePalette;
-  }
 
   extractFromImage(image: CanvasImageSource): ColorPalette {
     const canvas = document.createElement('canvas');
@@ -66,12 +61,10 @@ export class ColorPaletteService implements IColorPaletteService {
         { r: 240, g: 48, b: 88 },
         { r: 255, g: 255, b: 255 },
       );
-      this._activePalette = palette;
       return palette;
     }
 
     const palette = this.selectRoles(clusters);
-    this._activePalette = palette;
     return palette;
   }
 
@@ -184,7 +177,6 @@ export class ColorPaletteService implements IColorPaletteService {
       '--color-scheme',
     ];
     for (const k of keys) root.removeProperty(k);
-    this._activePalette = null;
   }
 
   private collectSamples(data: Uint8ClampedArray): Sample[] {
@@ -317,7 +309,6 @@ export class ColorPaletteService implements IColorPaletteService {
       bgRgb: this.toRgbString(background),
       textRgb: this.toRgbString(text),
     };
-    this._activePalette = palette;
     return palette;
   }
 
