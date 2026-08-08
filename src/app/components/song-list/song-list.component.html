@@ -1,11 +1,11 @@
 <div class="song-list">
   <div class="list-header">
-    <h3>Lista de Canciones</h3>
+    <h3>{{ i18n.t('songlist.title') }}</h3>
     <div class="search-box">
       <span class="search-icon material-icons">search</span>
       <input
         type="text"
-        placeholder="Buscar canciones..."
+        [placeholder]="i18n.t('songlist.searchPlaceholder')"
         [(ngModel)]="searchTerm"
         (ngModelChange)="onSearch()"
         class="search-input"
@@ -18,13 +18,13 @@
         <tr>
           <th class="num">#</th>
           <th (click)="sort('title')" class="sortable">
-            Título <span class="sort-icon">{{ sortIcon("title") }}</span>
+            {{ i18n.t('songlist.colTitle') }} <span class="sort-icon">{{ sortIcon("title") }}</span>
           </th>
           <th (click)="sort('artist')" class="sortable">
-            Artista <span class="sort-icon">{{ sortIcon("artist") }}</span>
+            {{ i18n.t('songlist.colArtist') }} <span class="sort-icon">{{ sortIcon("artist") }}</span>
           </th>
           <th (click)="sort('album')" class="sortable">
-            Álbum <span class="sort-icon">{{ sortIcon("album") }}</span>
+            {{ i18n.t('songlist.colAlbum') }} <span class="sort-icon">{{ sortIcon("album") }}</span>
           </th>
         </tr>
       </thead>
@@ -43,11 +43,11 @@
         } @empty {
           <tr>
             <td colspan="5" class="empty">
-              {{
-                searchTerm
-                  ? 'Sin resultados para "' + searchTerm + '"'
-                  : "No hay canciones. Selecciona una carpeta."
-              }}
+              @if (searchTerm) {
+                {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
+              } @else {
+                {{ i18n.t('songlist.emptyNoSongs') }}
+              }
             </td>
           </tr>
         }

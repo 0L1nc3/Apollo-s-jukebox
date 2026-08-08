@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { LyricLine } from '../../models/song.model';
 import { ILyricsService } from '../../interfaces/lyrics-service.interface';
-import { ILyricsProvider, LyricsResult, LyricsQuery } from '../../interfaces/lyrics-provider.interface';
+import {
+  ILyricsProvider,
+  LyricsOption,
+  LyricsResult,
+  LyricsQuery,
+} from '../../interfaces/lyrics-provider.interface';
 import { LYRICS_PROVIDER, PREFERENCES_SERVICE } from '../../interfaces/tokens';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { parseLRC } from '../../utils/lrc-utils';
@@ -16,8 +21,7 @@ export class LyricsService implements ILyricsService {
   }
 
   async searchLyricsOnline(query: LyricsQuery): Promise<LyricsResult | null> {
-    const lang = query.lang ?? this.preferences.loadLanguage();
-    const resolved: LyricsQuery = { ...query, lang };
+    const resolved = this.resolveQuery(query);
     for (const provider of this.providers) {
       try {
         const result = await provider.fetchLyrics(resolved);
@@ -27,5 +31,23 @@ export class LyricsService implements ILyricsService {
       }
     }
     return null;
+  }
+
+  async searchLyricsCandidates(query: LyricsQuery): Promise<LyricsOption[]> {
+    const resolved = this.resolveQuery(query);
+    for (const provider of this.providers) {
+      try {
+        const options = await provider.fetchCandidates(resolved);
+        if (options.length > 0) return options;
+      } catch {
+        continue;
+      }
+    }
+    return [];
+  }
+
+  private resolveQuery(query: LyricsQuery): LyricsQuery {
+    const lang = query.lang ?? this.preferences.loadLanguage();
+    return { ...query, lang };
   }
 }

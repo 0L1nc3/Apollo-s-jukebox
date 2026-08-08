@@ -2,7 +2,8 @@ import { Component, ChangeDetectionStrategy, inject, OnInit } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
-import { AUDIO_PLAYER, SONG_REPOSITORY, PREFERENCES_SERVICE } from '../../interfaces/tokens';
+import { IUiI18nService } from '../../i18n/i18n.interface';
+import { AUDIO_PLAYER, SONG_REPOSITORY, PREFERENCES_SERVICE, UI_I18N } from '../../interfaces/tokens';
 import { ISongRepository } from '../../interfaces/song-repository.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { Song, SortField } from '../../models/song.model';
@@ -21,6 +22,7 @@ export class SongListComponent implements OnInit {
   private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private prefs = inject<IPreferencesService>(PREFERENCES_SERVICE);
+  protected i18n = inject<IUiI18nService>(UI_I18N);
   currentSong$ = this.player.currentSong$;
   searchTerm = '';
 

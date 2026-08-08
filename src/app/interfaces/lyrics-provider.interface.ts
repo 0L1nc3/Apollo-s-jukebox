@@ -18,4 +18,15 @@ export interface LyricsQuery {
 
 export interface ILyricsProvider {
   fetchLyrics(query: LyricsQuery): Promise<LyricsResult | null>;
+  fetchCandidates(query: LyricsQuery): Promise<LyricsOption[]>;
+}
+
+export interface LyricsOption {
+  result: LyricsResult;
+  artist?: string;
+  title?: string;
+  album?: string;
+  duration?: number;
+  synced: boolean;
+  preview: string;
 }

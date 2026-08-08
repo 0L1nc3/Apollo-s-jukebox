@@ -10,17 +10,18 @@ import { CommonModule } from '@angular/common';
 import { IAudioAnalyzer } from '../../interfaces/audio-analyzer.interface';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
-import { AUDIO_ANALYZER, AUDIO_PLAYER, PREFERENCES_SERVICE } from '../../interfaces/tokens';
+import { IUiI18nService } from '../../i18n/i18n.interface';
+import { AUDIO_ANALYZER, AUDIO_PLAYER, PREFERENCES_SERVICE, UI_I18N } from '../../interfaces/tokens';
 import { Song, VizMode } from '../../models/song.model';
 import { VizRenderer } from '../../services/spectrogram/viz-renderer';
 import type { VizPalette } from '../../services/spectrogram/viz-renderer';
 
 const VIZ_ORDER: VizMode[] = ['bars', 'line', 'radial', 'blocks'];
-const VIZ_LABELS: Record<VizMode, string> = {
-  bars: 'Barras',
-  line: 'Línea',
-  radial: 'Radial',
-  blocks: 'Bloques',
+const VIZ_KEYS: Record<VizMode, string> = {
+  bars: 'viz.bars',
+  line: 'viz.line',
+  radial: 'viz.radial',
+  blocks: 'viz.blocks',
 };
 
 function hasWorkerSupport(): boolean {
@@ -45,13 +46,22 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   private analyzer = inject<IAudioAnalyzer>(AUDIO_ANALYZER);
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private prefs = inject<IPreferencesService>(PREFERENCES_SERVICE);
+  private i18n = inject<IUiI18nService>(UI_I18N);
 
   vizMode: VizMode = this.prefs.loadVizMode() ?? 'bars';
   modeLabelVisible = false;
   private modeLabelTimer: number | null = null;
 
   get modeName(): string {
-    return VIZ_LABELS[this.vizMode];
+    return this.i18n.t(VIZ_KEYS[this.vizMode]);
+  }
+
+  get vizTitle(): string {
+    return this.i18n.t('viz.title');
+  }
+
+  get vizCycleLabel(): string {
+    return this.i18n.t('viz.cycle');
   }
 
   get currentSong$() {

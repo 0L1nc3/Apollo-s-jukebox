@@ -13,9 +13,17 @@ import { ILyricsService } from '../../interfaces/lyrics-service.interface';
 import { ITranslationService } from '../../interfaces/translation-service.interface';
 import { IPersistenceStore } from '../../interfaces/persistence-store.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
-import { AUDIO_PLAYER, LYRICS_SERVICE, TRANSLATION_SERVICE, PERSISTENCE_STORE, PREFERENCES_SERVICE } from '../../interfaces/tokens';
+import { IUiI18nService } from '../../i18n/i18n.interface';
+import {
+  AUDIO_PLAYER,
+  LYRICS_SERVICE,
+  TRANSLATION_SERVICE,
+  PERSISTENCE_STORE,
+  PREFERENCES_SERVICE,
+  UI_I18N,
+} from '../../interfaces/tokens';
 import { Song, LyricLine, LyricsMode } from '../../models/song.model';
-import { LyricsResult, LyricsQuery } from '../../interfaces/lyrics-provider.interface';
+import { LyricsOption, LyricsResult, LyricsQuery } from '../../interfaces/lyrics-provider.interface';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -31,6 +39,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   private translation = inject<ITranslationService>(TRANSLATION_SERVICE);
   private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
   private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
+  protected i18n = inject<IUiI18nService>(UI_I18N);
   @ViewChild('lyricsBody', { static: false })
   lyricsBodyRef?: ElementRef<HTMLElement>;
 
@@ -48,6 +57,12 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   searchError = signal('');
   translationLoading = signal(false);
   translationError = signal('');
+
+  showPicker = signal(false);
+  pickerLoading = signal(false);
+  pickerError = signal('');
+  candidates = signal<LyricsOption[]>([]);
+  selecting = signal(false);
 
   private subs: Subscription[] = [];
   private autoSearchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -68,6 +83,10 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
         this.translationError.set('');
         this.translatedTexts = [];
         this.currentLineIndex = -1;
+        this.showPicker.set(false);
+        this.pickerLoading.set(false);
+        this.pickerError.set('');
+        this.candidates.set([]);
         if (this.autoSearchTimer) clearTimeout(this.autoSearchTimer);
 
         if (!song) {
@@ -157,7 +176,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    this.searchError.set('No se encontró letra para esta canción');
+    this.searchError.set(this.i18n.t('lyrics.errorTitle'));
   }
 
   private songQuery(song: Song): LyricsQuery {
@@ -219,7 +238,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
       this.translatedTexts = translated;
       this.translatedCache.set(cacheKey, translated);
     } else {
-      this.translationError.set('No se pudo traducir la letra');
+      this.translationError.set(this.i18n.t('lyrics.errorTitle'));
     }
   }
 
@@ -255,6 +274,62 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
       }
     };
     reader.readAsText(file);
+  }
+
+  openPicker(): void {
+    const song = this.currentSong;
+    if (!song || this.showPicker()) return;
+    this.showPicker.set(true);
+    this.pickerLoading.set(true);
+    this.pickerError.set('');
+    this.candidates.set([]);
+    void this.lyricsService.searchLyricsCandidates(this.songQuery(song)).then(
+      (options) => {
+        if (!this.showPicker()) return;
+        this.candidates.set(options);
+        this.pickerLoading.set(false);
+      },
+      () => {
+        if (!this.showPicker()) return;
+        this.pickerLoading.set(false);
+        this.pickerError.set(this.t('lyrics.changeError'));
+      },
+    );
+  }
+
+  closePicker(): void {
+    if (this.selecting()) return;
+    this.showPicker.set(false);
+  }
+
+  selectOption(option: LyricsOption): void {
+    const song = this.currentSong;
+    if (!song || this.selecting()) return;
+    this.selecting.set(true);
+    try {
+      this.applyOriginal(option.result, song);
+      const target = this.preferences.loadLanguage();
+      this.translatedCache.delete(`${song.id}|${target}`);
+      if (this.lyricsMode() === 'translated') {
+        void this.translateActive(song.id);
+      }
+    } finally {
+      this.selecting.set(false);
+    }
+    this.showPicker.set(false);
+  }
+
+  isCurrentOption(option: LyricsOption): boolean {
+    return !!this.currentSong && option.result.raw === this.currentSong.lyricsRaw;
+  }
+
+  optionDuration(seconds: number | undefined): string {
+    if (!seconds || seconds <= 0) return '';
+    return this.player.formatTime(seconds);
+  }
+
+  t(key: string, params?: Record<string, string | number>): string {
+    return this.i18n.t(key, params);
   }
 
   private scrollToActive(): void {

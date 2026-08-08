@@ -6,7 +6,7 @@
     </div>
     <app-file-loader />
     <span class="song-count"
-      >{{ (songRepo.songs$ | async)?.length || 0 }} canciones</span
+      >{{ (songRepo.songs$ | async)?.length || 0 }} {{ t('common.songs') }}</span
     >
     @if ((canInstall$ | async) || iosInstallHint) {
       <button
@@ -14,21 +14,21 @@
         (click)="installApp()"
         [title]="
           iosInstallHint
-            ? 'En Safari: Compartir → Añadir a pantalla de inicio'
-            : 'Instalar aplicación'
+            ? t('header.installHintIos')
+            : t('header.installHint')
         "
       >
         <span class="material-icons">download</span>
-        <span class="install-label">Instalar</span>
+        <span class="install-label">{{ t('common.install') }}</span>
       </button>
     }
-    <div class="lang-select" role="group" aria-label="Idioma">
+    <div class="lang-select" role="group" [attr.aria-label]="t('header.language')">
       <span class="material-icons">translate</span>
       <select
         class="lang-opt"
         [value]="currentLanguage()"
         (change)="setLanguage($event)"
-        title="Idioma de letras"
+        [title]="t('header.language')"
       >
         @for (l of languages; track l.code) {
           <option [value]="l.code">{{ l.label }}</option>
@@ -40,7 +40,7 @@
         class="theme-opt"
         [class.active]="resolveTheme() === 'dark'"
         (click)="setTheme('dark')"
-        title="Modo oscuro"
+        [title]="t('header.themeDark')"
       >
         <span class="material-icons">brightness_4</span>
       </button>
@@ -48,7 +48,7 @@
         class="theme-opt"
         [class.active]="resolveTheme() === 'light'"
         (click)="setTheme('light')"
-        title="Modo claro"
+        [title]="t('header.themeLight')"
       >
         <span class="material-icons">wb_sunny</span>
       </button>
@@ -56,7 +56,7 @@
         class="theme-opt"
         [class.active]="resolveTheme() === 'dynamic'"
         (click)="setTheme('dynamic')"
-        title="Dinámico"
+        [title]="t('header.themeDynamic')"
       >
         <span class="material-icons">auto_awesome</span>
       </button>
@@ -70,24 +70,24 @@
         <span class="np-sep">—</span>
         <span class="np-artist">{{ song.artist || '—' }}</span>
       } @else {
-        <span class="np-muted">Sin reproducción</span>
+        <span class="np-muted">{{ t('common.none') }}</span>
       }
     </div>
 
     <div class="transport">
-      <button class="ctrl-btn" (click)="prev()" title="Anterior">
+      <button class="ctrl-btn" (click)="prev()" [title]="t('controls.prev')">
         <span class="material-icons">skip_previous</span>
       </button>
       <button
         class="ctrl-btn play-btn"
         (click)="togglePlay()"
-        title="Play/Pause"
+        [title]="t('controls.playPause')"
       >
         <span class="material-icons">{{
           (isPlaying$ | async) ? "pause" : "play_arrow"
         }}</span>
       </button>
-      <button class="ctrl-btn" (click)="next()" title="Siguiente">
+      <button class="ctrl-btn" (click)="next()" [title]="t('controls.next')">
         <span class="material-icons">skip_next</span>
       </button>
     </div>
@@ -98,7 +98,7 @@
           class="mode-btn"
           [class.active]="(playMode$ | async) === m.value"
           (click)="setMode(m.value)"
-          [title]="m.label"
+          [title]="t(m.labelKey)"
         >
           <span class="material-icons">{{ m.icon }}</span>
         </button>
@@ -138,7 +138,7 @@
           (click)="setMobilePanel('list')"
         >
           <span class="material-icons">queue_music</span>
-          <span class="mob-tab-label">Lista</span>
+          <span class="mob-tab-label">{{ t('tabs.list') }}</span>
         </button>
         <button
           role="tab"
@@ -147,7 +147,7 @@
           (click)="setMobilePanel('lyrics')"
         >
           <span class="material-icons">lyrics</span>
-          <span class="mob-tab-label">Letras</span>
+          <span class="mob-tab-label">{{ t('tabs.lyrics') }}</span>
         </button>
         <button
           role="tab"
@@ -156,7 +156,7 @@
           (click)="setMobilePanel('viz')"
         >
           <span class="material-icons">graphic_eq</span>
-          <span class="mob-tab-label">Visual</span>
+          <span class="mob-tab-label">{{ t('tabs.viz') }}</span>
         </button>
       </div>
     }
@@ -186,8 +186,8 @@
   @if (updateAvailable$ | async) {
     <div class="update-banner" role="status">
       <span class="material-icons">system_update</span>
-      <span class="update-msg">Nueva versión disponible</span>
-      <button class="update-btn" (click)="applyUpdate()">Recargar</button>
+      <span class="update-msg">{{ t('update.available') }}</span>
+      <button class="update-btn" (click)="applyUpdate()">{{ t('update.reload') }}</button>
     </div>
   }
 </div>

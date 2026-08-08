@@ -1,7 +1,13 @@
 import { Injectable } from '@angular/core';
-import { ILyricsProvider, LyricsResult, LyricsQuery } from '../../../interfaces/lyrics-provider.interface';
+import {
+  ILyricsProvider,
+  LyricsOption,
+  LyricsResult,
+  LyricsQuery,
+} from '../../../interfaces/lyrics-provider.interface';
 import { parseLRC } from '../../../utils/lrc-utils';
 import { extractFromFileName } from '../../../utils/filename-parse';
+import { previewLines } from '../../../utils/lyrics-preview';
 
 interface TrackRecord {
   id: number;
@@ -23,6 +29,56 @@ const ALBUM_SUFFIX = / - (single|ep)$/i;
 export class LRCLIBProvider implements ILyricsProvider {
   async fetchLyrics(query: LyricsQuery): Promise<LyricsResult | null> {
     return this.searchOriginal(query);
+  }
+
+  async fetchCandidates(query: LyricsQuery): Promise<LyricsOption[]> {
+    try {
+      const options: LyricsOption[] = [];
+      const seen = new Set<string>();
+      const add = (result: LyricsResult | null, rec?: TrackRecord): void => {
+        if (!result || seen.has(result.raw)) return;
+        seen.add(result.raw);
+        options.push({
+          result,
+          artist: rec?.artistName,
+          title: rec?.trackName,
+          album: rec?.albumName,
+          duration: rec?.duration,
+          synced: result.timings.length > 0,
+          preview: previewLines(result.raw),
+        });
+      };
+
+      const ex = await this.getRecord(`/api/get?${this.exactParams(query)}`);
+      if (ex && !ex.instrumental && !this.isRomanized(ex)) {
+        add(this.fromRecord(ex, 'LRCLIB'), ex);
+      }
+
+      for (const rec of await this.rankedRecords(query)) {
+        add(this.fromRecord(rec, 'LRCLIB'), rec);
+      }
+
+      if (query.fileName) {
+        const parsed = extractFromFileName(query.fileName);
+        if (
+          parsed &&
+          (parsed.artist !== query.artist || parsed.title !== query.title)
+        ) {
+          for (const rec of await this.rankedRecords({
+            ...query,
+            artist: parsed.artist,
+            title: parsed.title,
+            album: undefined,
+            fileName: undefined,
+          })) {
+            add(this.fromRecord(rec, 'LRCLIB'), rec);
+          }
+        }
+      }
+      return options;
+    } catch {
+      return [];
+    }
   }
 
   private async searchOriginal(query: LyricsQuery): Promise<LyricsResult | null> {
@@ -54,22 +110,27 @@ export class LRCLIBProvider implements ILyricsProvider {
     }
   }
 
-  private async getExact(query: LyricsQuery): Promise<LyricsResult | null> {
-    const params = new URLSearchParams({ artist_name: query.artist, track_name: query.title });
-    if (query.album && query.album !== 'Desconocido') params.set('album_name', query.album);
+  private exactParams(query: LyricsQuery): URLSearchParams {
+    const params = new URLSearchParams({
+      artist_name: query.artist,
+      track_name: query.title,
+    });
+    if (query.album && query.album !== 'Desconocido') {
+      params.set('album_name', query.album);
+    }
     if (query.duration) params.set('duration', String(query.duration));
-    const record = await this.getRecord(`/api/get?${params}`);
+    return params;
+  }
+
+  private async getExact(query: LyricsQuery): Promise<LyricsResult | null> {
+    const record = await this.getRecord(`/api/get?${this.exactParams(query)}`);
     if (!record || record.instrumental || this.isRomanized(record)) return null;
     return this.fromRecord(record, 'LRCLIB');
   }
 
   private async findBest(query: LyricsQuery): Promise<LyricsResult | null> {
-    const params = new URLSearchParams({ track_name: query.title, artist_name: query.artist });
-    if (query.album && query.album !== 'Desconocido') params.set('album_name', query.album);
     try {
-      const list = await this.searchRecords(params);
-      const scored = this.scoreRecords(list, query);
-      for (const record of scored) {
+      for (const record of await this.rankedRecords(query)) {
         const result = this.fromRecord(record, 'LRCLIB');
         if (result) return result;
       }
@@ -77,6 +138,18 @@ export class LRCLIBProvider implements ILyricsProvider {
     } catch {
       return null;
     }
+  }
+
+  private async rankedRecords(query: LyricsQuery): Promise<TrackRecord[]> {
+    const params = new URLSearchParams({
+      track_name: query.title,
+      artist_name: query.artist,
+    });
+    if (query.album && query.album !== 'Desconocido') {
+      params.set('album_name', query.album);
+    }
+    const list = await this.searchRecords(params);
+    return this.scoreRecords(list, query);
   }
 
   private scoreRecords(records: TrackRecord[], query: LyricsQuery): TrackRecord[] {

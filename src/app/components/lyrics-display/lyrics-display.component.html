@@ -1,29 +1,41 @@
 <div class="lyrics-panel">
   <div class="lyrics-header">
-    <h3>Letra</h3>
+    <h3>{{ t('lyrics.title') }}</h3>
     @if (currentSong) {
-      <span class="track-name"
-        >{{ currentSong.title }} - {{ currentSong.artist }}</span
-      >
+      <div class="track-row">
+        <span class="track-name"
+          >{{ currentSong.title }} - {{ currentSong.artist }}</span
+        >
+        <button
+          class="change-btn"
+          (click)="openPicker()"
+          [title]="t('lyrics.change')"
+        >
+          <span class="material-icons">edit_note</span>
+          <span class="change-label">{{ t('lyrics.change') }}</span>
+        </button>
+      </div>
     }
   </div>
 
-  <div class="lyrics-mode-bar" role="group" aria-label="Modo de letra">
+  <div class="lyrics-mode-bar" role="group" [attr.aria-label]="t('lyrics.modeOriginal')">
     <button
       class="mode-opt"
       [class.active]="lyricsMode() === 'original'"
       (click)="setMode('original')"
-      title="Letra original"
+      [title]="t('lyrics.modeOriginalTitle')"
     >
-      <span class="material-icons">lyrics</span> Original
+      <span class="material-icons">lyrics</span>
+      {{ t('lyrics.modeOriginal') }}
     </button>
     <button
       class="mode-opt"
       [class.active]="lyricsMode() === 'translated'"
       (click)="setMode('translated')"
-      title="Letra original con traducción"
+      [title]="t('lyrics.modeTranslatedTitle')"
     >
-      <span class="material-icons">translate</span> Traducido
+      <span class="material-icons">translate</span>
+      {{ t('lyrics.modeTranslated') }}
     </button>
   </div>
 
@@ -32,7 +44,7 @@
       @if (translationLoading()) {
         <div class="translation-hint">
           <span class="material-icons">hourglass_top</span>
-          Traduciendo...
+          {{ t('lyrics.translating') }}
         </div>
       } @else if (translationError()) {
         <div class="translation-hint error">{{ translationError() }}</div>
@@ -42,8 +54,8 @@
         @if (activeLines.length === 0) {
           <div class="no-lyrics">
             <span class="icon material-icons">notes</span>
-            <p>Sin letra sincronizada</p>
-            <small>Los timings del .lrc no se pudieron parsear</small>
+            <p>{{ t('lyrics.noSynced') }}</p>
+            <small>{{ t('lyrics.noSyncedHint') }}</small>
           </div>
         } @else {
           <div class="lyric-scroll">
@@ -77,15 +89,15 @@
   } @else if (searching() && !activeIsSynced && !activeHasPlain) {
     <div class="searching-state">
       <div class="spinner"></div>
-      <span>Buscando letra online...</span>
+      <span>{{ t('lyrics.searching') }}</span>
     </div>
   } @else if (activeIsSynced) {
     <div class="lyrics-body synced" #lyricsBody>
       @if (activeLines.length === 0) {
         <div class="no-lyrics">
           <span class="icon material-icons">notes</span>
-          <p>Sin letra sincronizada</p>
-          <small>Los timings del .lrc no se pudieron parsear</small>
+          <p>{{ t('lyrics.noSynced') }}</p>
+          <small>{{ t('lyrics.noSyncedHint') }}</small>
         </div>
       } @else {
         <div class="lyric-scroll">
@@ -112,8 +124,8 @@
   } @else if (currentSong) {
     <div class="no-lyrics">
       <span class="icon material-icons">search</span>
-      <p>Sin letra local</p>
-      <small>Busca online o carga un .lrc manualmente</small>
+      <p>{{ t('lyrics.noLocal') }}</p>
+      <small>{{ t('lyrics.noLocalHint') }}</small>
 
       <div class="actions">
         <button
@@ -121,10 +133,12 @@
           (click)="searchLyricsOnline()"
           [disabled]="searching()"
         >
-          <span class="material-icons">language</span> Buscar letra online
+          <span class="material-icons">language</span>
+          {{ t('lyrics.searchOnline') }}
         </button>
         <label class="action-btn secondary">
-          <span class="material-icons">file_upload</span> Cargar .lrc
+          <span class="material-icons">file_upload</span>
+          {{ t('lyrics.uploadLrc') }}
           <input
             type="file"
             accept=".lrc,.txt"
@@ -139,13 +153,95 @@
       }
 
       @if (activeSource) {
-        <div class="source-info">Fuente: {{ activeSource }}</div>
+        <div class="source-info">
+          {{ t('lyrics.source') }}: {{ activeSource }}
+        </div>
       }
     </div>
   } @else {
     <div class="no-lyrics">
       <span class="icon material-icons">mic</span>
-      <p>Selecciona una canción para ver la letra</p>
+      <p>{{ t('lyrics.selectSong') }}</p>
     </div>
   }
 </div>
+
+@if (showPicker()) {
+  <div class="lyrics-modal-backdrop" (click)="closePicker()">
+    <div
+      class="lyrics-modal"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="t('lyrics.change')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <h4>{{ t('lyrics.changeList') }}</h4>
+        <button
+          class="modal-close"
+          (click)="closePicker()"
+          [title]="t('lyrics.close')"
+        >
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        @if (pickerLoading()) {
+          <div class="picker-state">
+            <div class="spinner"></div>
+            <span>{{ t('lyrics.changeSearching') }}</span>
+          </div>
+        } @else if (pickerError()) {
+          <div class="picker-state error">{{ pickerError() }}</div>
+        } @else if (candidates().length === 0) {
+          <div class="picker-state">{{ t('lyrics.changeEmpty') }}</div>
+        } @else {
+          <ul class="candidate-list">
+            @for (opt of candidates(); track $index) {
+              <li class="candidate-card" [class.in-use]="isCurrentOption(opt)">
+                <div class="candidate-meta">
+                  <div class="candidate-title">
+                    {{ opt.title ?? opt.result.source }}
+                  </div>
+                  @if (opt.artist) {
+                    <div class="candidate-artist">{{ opt.artist }}</div>
+                  }
+                  @if (opt.album) {
+                    <div class="candidate-album">{{ opt.album }}</div>
+                  }
+                  <div class="candidate-badges">
+                    <span
+                      class="badge"
+                      [class.synced]="opt.synced"
+                    >
+                      {{ opt.synced ? t('lyrics.badgeSynced') : t('lyrics.badgePlain') }}
+                    </span>
+                    @if (isCurrentOption(opt)) {
+                      <span class="badge in-use">{{ t('lyrics.inUse') }}</span>
+                    }
+                    @if (optionDuration(opt.duration)) {
+                      <span class="badge">{{ optionDuration(opt.duration) }}</span>
+                    }
+                  </div>
+                </div>
+                <blockquote class="candidate-preview">{{ opt.preview }}</blockquote>
+                @if (!isCurrentOption(opt)) {
+                  <div class="candidate-actions">
+                    <button
+                      class="candidate-use"
+                      (click)="selectOption(opt)"
+                      [disabled]="selecting()"
+                    >
+                      <span class="material-icons">check</span>
+                      {{ t('lyrics.useThis') }}
+                    </button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  </div>
+}

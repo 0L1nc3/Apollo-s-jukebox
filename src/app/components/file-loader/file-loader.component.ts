@@ -1,7 +1,8 @@
 import { Component, signal, inject, OnInit } from '@angular/core';
 import { ISongRepository } from '../../interfaces/song-repository.interface';
 import { IPersistenceStore } from '../../interfaces/persistence-store.interface';
-import { PERSISTENCE_STORE, SONG_REPOSITORY } from '../../interfaces/tokens';
+import { IUiI18nService } from '../../i18n/i18n.interface';
+import { PERSISTENCE_STORE, SONG_REPOSITORY, UI_I18N } from '../../interfaces/tokens';
 import { CatalogService } from '../../services/catalog.service';
 import { MetadataCacheService } from '../../services/metadata-cache.service';
 import { SavedFolder } from '../../services/persistence-db';
@@ -16,6 +17,7 @@ import { Song } from '../../models/song.model';
 export class FileLoaderComponent implements OnInit {
   private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
+  protected i18n = inject<IUiI18nService>(UI_I18N);
   private catalog = inject(CatalogService);
   private metaCache = inject(MetadataCacheService);
 
@@ -56,7 +58,7 @@ export class FileLoaderComponent implements OnInit {
       await this.apply(songs, next);
       return;
     }
-    this.notice.set('Selecciona la carpeta para actualizar la lista');
+    this.notice.set(this.i18n.t('fileloader.refreshNeedsFolder'));
   }
 
   private async loadFolder(): Promise<void> {

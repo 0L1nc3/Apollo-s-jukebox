@@ -15,14 +15,14 @@
     }
   </div>
   <div class="viz-section">
-    <canvas #canvas (click)="cycleMode()" title="Cambiar visualización"></canvas>
+    <canvas #canvas (click)="cycleMode()" [title]="vizCycleLabel"></canvas>
     @if (modeLabelVisible) {
       <div class="viz-mode-label">{{ modeName }}</div>
     }
     @if (!(isPlaying$ | async)) {
       <div class="idle-text">
         <span class="pulse material-icons">graphic_eq</span>
-        <p>Espectrograma</p>
+        <p>{{ vizTitle }}</p>
       </div>
     }
   </div>

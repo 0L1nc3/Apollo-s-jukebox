@@ -12,8 +12,9 @@ import { IPersistenceStore } from './interfaces/persistence-store.interface';
 import { IColorPaletteService } from './interfaces/color-palette.interface';
 import { IPreferencesService } from './interfaces/preferences.interface';
 import { IPwaService } from './interfaces/pwa.interface';
+import { IUiI18nService } from './i18n/i18n.interface';
 import { Song, PlayMode, ThemeName, LanguageCode } from './models/song.model';
-import { LANGUAGES, DEFAULT_LANGUAGE } from './models/language.model';
+import { LANGUAGES } from './models/language.model';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
 import {
@@ -24,6 +25,7 @@ import {
   COLOR_PALETTE_SERVICE,
   PREFERENCES_SERVICE,
   PWA_SERVICE,
+  UI_I18N,
 } from './interfaces/tokens';
 
 @Component({
@@ -48,13 +50,14 @@ export class AppComponent implements OnInit, OnDestroy {
   private colorPalette = inject<IColorPaletteService>(COLOR_PALETTE_SERVICE);
   private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
   private pwa = inject<IPwaService>(PWA_SERVICE);
+  private ui = inject<IUiI18nService>(UI_I18N);
   private catalogService = inject(CatalogService);
   private metaCache = inject(MetadataCacheService);
 
   protected isMobile = signal(false);
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
   protected languages = LANGUAGES;
-  protected currentLanguage = signal<LanguageCode>(DEFAULT_LANGUAGE);
+  protected currentLanguage = this.ui.lang;
   protected canInstall$ = this.pwa.canInstall$;
   protected updateAvailable$ = this.pwa.updateAvailable$;
   protected iosInstallHint = this.pwa.iosInstallHint;
@@ -62,8 +65,6 @@ export class AppComponent implements OnInit, OnDestroy {
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
   async ngOnInit(): Promise<void> {
-    this.currentLanguage.set(this.preferences.loadLanguage());
-
     const savedTheme = this.preferences.loadTheme();
     if (savedTheme) this.setTheme(savedTheme);
 
@@ -97,8 +98,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
   setLanguage(e: Event): void {
     const code = (e.target as HTMLSelectElement).value as LanguageCode;
-    this.currentLanguage.set(code);
+    this.ui.setLang(code);
     this.preferences.saveLanguage(code);
+  }
+
+  t(key: string, params?: Record<string, string | number>): string {
+    return this.ui.t(key, params);
   }
 
   currentSong$ = this.player.currentSong$;
@@ -109,10 +114,10 @@ export class AppComponent implements OnInit, OnDestroy {
   volume$ = this.player.volume$;
 
   modes = [
-    { value: 'sequential' as const, label: 'Orden secuencial', icon: 'repeat' },
-    { value: 'random' as const, label: 'Aleatorio', icon: 'shuffle' },
-    { value: 'loop' as const, label: 'Repetir lista', icon: 'repeat' },
-    { value: 'loop-one' as const, label: 'Repetir 1', icon: 'repeat_one' },
+    { value: 'sequential' as const, labelKey: 'controls.modeSequential', icon: 'repeat' },
+    { value: 'random' as const, labelKey: 'controls.modeRandom', icon: 'shuffle' },
+    { value: 'loop' as const, labelKey: 'controls.modeLoop', icon: 'repeat' },
+    { value: 'loop-one' as const, labelKey: 'controls.modeLoopOne', icon: 'repeat_one' },
   ];
 
   togglePlay(): void {

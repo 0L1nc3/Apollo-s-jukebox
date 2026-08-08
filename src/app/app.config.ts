@@ -14,6 +14,7 @@ import {
   PWA_SERVICE,
   TRANSLATION_SERVICE,
   TRANSLATION_PROVIDER,
+  UI_I18N,
 } from './interfaces/tokens';
 import { AudioService } from './services/audio.service';
 import { SongService } from './services/song.service';
@@ -30,6 +31,7 @@ import { GoogleGtxProvider } from './services/translation/google-gtx-provider';
 import { EdgeTranslateProvider } from './services/translation/edge-translate-provider';
 import { TranslationService } from './services/translation/translation.service';
 import { PwaService } from './services/pwa.service';
+import { UiI18nService } from './i18n/ui-i18n.service';
 import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
@@ -52,6 +54,7 @@ export const appConfig: ApplicationConfig = {
     { provide: TRANSLATION_SERVICE, useClass: TranslationService },
     { provide: TRANSLATION_PROVIDER, useClass: GoogleGtxProvider, multi: true },
     { provide: TRANSLATION_PROVIDER, useClass: EdgeTranslateProvider, multi: true },
+    { provide: UI_I18N, useClass: UiI18nService },
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',
