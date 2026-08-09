@@ -100,6 +100,23 @@
   background: var(--brand);
   color: var(--brand-contrast);
 }
+.lang-badge {
+  font-size: var(--font-xs);
+  font-weight: var(--font-w-bold);
+  letter-spacing: 0.5px;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-brand);
+  color: var(--brand-text);
+  margin-left: 0.15rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mode-opt.active .lang-badge {
+  border-color: rgba(255, 255, 255, 0.45);
+  color: var(--brand-contrast);
+  background: rgba(255, 255, 255, 0.12);
+}
 .lyrics-body {
   flex: 1;
   overflow-y: auto;

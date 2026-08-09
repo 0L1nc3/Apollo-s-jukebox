@@ -49,6 +49,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   private i18n = inject<IUiI18nService>(UI_I18N);
 
   vizMode: VizMode = this.prefs.loadVizMode() ?? 'bars';
+  vizEnabled = this.prefs.loadVizEnabled() ?? true;
   modeLabelVisible = false;
   private modeLabelTimer: number | null = null;
 
@@ -62,6 +63,18 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
 
   get vizCycleLabel(): string {
     return this.i18n.t('viz.cycle');
+  }
+
+  get vizToggleOn(): string {
+    return this.i18n.t('viz.toggleOn');
+  }
+
+  get vizToggleOff(): string {
+    return this.i18n.t('viz.toggleOff');
+  }
+
+  get vizDisabledLabel(): string {
+    return this.i18n.t('viz.disabledLabel');
   }
 
   get currentSong$() {
@@ -106,6 +119,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   private paletteObserver: MutationObserver | null = null;
 
   cycleMode(): void {
+    if (!this.vizEnabled) return;
     const idx = VIZ_ORDER.indexOf(this.vizMode);
     this.vizMode = VIZ_ORDER[(idx + 1) % VIZ_ORDER.length];
     this.prefs.saveVizMode(this.vizMode);
@@ -116,6 +130,25 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
       this.viz?.setMode(this.vizMode);
     }
     this.requestRender();
+  }
+
+  toggleViz(): void {
+    this.vizEnabled = !this.vizEnabled;
+    this.prefs.saveVizEnabled(this.vizEnabled);
+    this.applyVizActiveState();
+    if (this.vizEnabled) {
+      this.requestRender();
+    } else {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    }
+  }
+
+  private applyVizActiveState(): void {
+    const active = this.vizEnabled && this.visible && !this.reducedMotion;
+    this.analyzer.setAnalyzerActive(active);
   }
 
   private showModeLabel(): void {
@@ -176,8 +209,8 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     this.visibilityObserver = new IntersectionObserver((entries) => {
       const visible = entries.some((e) => e.isIntersecting) && !this.reducedMotion;
       this.visible = visible;
-      this.analyzer.setAnalyzerActive(visible);
-      if (visible) this.requestRender();
+      this.analyzer.setAnalyzerActive(visible && this.vizEnabled);
+      if (visible && this.vizEnabled) this.requestRender();
     });
     this.visibilityObserver.observe(this.canvasRef.nativeElement.parentElement!);
 
@@ -356,6 +389,10 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   }
 
   private render(): void {
+    if (!this.vizEnabled) {
+      this.rafId = null;
+      return;
+    }
     if (this.useWorker) {
       this.renderWorkerFrame();
     } else {

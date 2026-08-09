@@ -28,4 +28,17 @@ describe('PreferencesService', () => {
     localStorage.setItem('apollo.vizMode', '42');
     expect(service.loadVizMode()).toBeNull();
   });
+
+  it('persiste y recupera el estado del visualizador', () => {
+    expect(service.loadVizEnabled()).toBeNull();
+    service.saveVizEnabled(false);
+    expect(service.loadVizEnabled()).toBeFalse();
+    service.saveVizEnabled(true);
+    expect(service.loadVizEnabled()).toBeTrue();
+  });
+
+  it('rechaza un valor corrupto de estado del visualizador', () => {
+    localStorage.setItem('apollo.vizEnabled', 'quizás');
+    expect(service.loadVizEnabled()).toBeNull();
+  });
 });

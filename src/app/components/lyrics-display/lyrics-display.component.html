@@ -36,6 +36,9 @@
     >
       <span class="material-icons">translate</span>
       {{ t('lyrics.modeTranslated') }}
+      @if (lyricsMode() === 'translated') {
+        <span class="lang-badge">{{ t('lyrics.toLang', { lang: langName(i18n.lang()) }) }}</span>
+      }
     </button>
   </div>
 
@@ -44,7 +47,7 @@
       @if (translationLoading()) {
         <div class="translation-hint">
           <span class="material-icons">hourglass_top</span>
-          {{ t('lyrics.translating') }}
+          {{ t('lyrics.translating', { lang: langName(i18n.lang()) }) }}
         </div>
       } @else if (translationError()) {
         <div class="translation-hint error">{{ translationError() }}</div>

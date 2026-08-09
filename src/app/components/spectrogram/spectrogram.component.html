@@ -14,12 +14,29 @@
       </div>
     }
   </div>
-  <div class="viz-section">
+  <div class="viz-section" [class.disabled]="!vizEnabled">
     <canvas #canvas (click)="cycleMode()" [title]="vizCycleLabel"></canvas>
-    @if (modeLabelVisible) {
+    <button
+      class="viz-toggle"
+      [class.on]="vizEnabled"
+      (click)="toggleViz()"
+      [title]="vizEnabled ? vizToggleOff : vizToggleOn"
+      [attr.aria-label]="vizEnabled ? vizToggleOff : vizToggleOn"
+      [attr.aria-pressed]="vizEnabled"
+    >
+      <span class="material-icons">{{ vizEnabled ? 'visibility' : 'visibility_off' }}</span>
+    </button>
+    @if (vizEnabled && modeLabelVisible) {
       <div class="viz-mode-label">{{ modeName }}</div>
     }
-    @if (!(isPlaying$ | async)) {
+    @if (!vizEnabled) {
+      <div class="viz-disabled">
+        <span class="material-icons">visibility_off</span>
+        <p class="viz-disabled-title">{{ vizDisabledLabel }}</p>
+        <p class="viz-disabled-hint">{{ vizToggleOn }}</p>
+      </div>
+    }
+    @if (!(isPlaying$ | async) && vizEnabled) {
       <div class="idle-text">
         <span class="pulse material-icons">graphic_eq</span>
         <p>{{ vizTitle }}</p>

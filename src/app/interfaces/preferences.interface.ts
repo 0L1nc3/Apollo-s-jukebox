@@ -15,4 +15,6 @@ export interface IPreferencesService {
   saveSearch(s: string): void;
   loadVizMode(): VizMode | null;
   saveVizMode(m: VizMode): void;
+  loadVizEnabled(): boolean | null;
+  saveVizEnabled(active: boolean): void;
 }

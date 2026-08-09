@@ -1,0 +1,163 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
+import { LyricsDisplayComponent } from './lyrics-display.component';
+import {
+  AUDIO_PLAYER,
+  LYRICS_SERVICE,
+  TRANSLATION_SERVICE,
+  PERSISTENCE_STORE,
+  UI_I18N,
+} from '../../interfaces/tokens';
+import { IAudioPlayer } from '../../interfaces/audio-player.interface';
+import { ILyricsService } from '../../interfaces/lyrics-service.interface';
+import { ITranslationService } from '../../interfaces/translation-service.interface';
+import { IPersistenceStore } from '../../interfaces/persistence-store.interface';
+import { IUiI18nService } from '../../i18n/i18n.interface';
+import { LanguageCode, LyricsMode, Song } from '../../models/song.model';
+
+describe('LyricsDisplayComponent', () => {
+  let fixture: ComponentFixture<LyricsDisplayComponent>;
+  let component: LyricsDisplayComponent;
+  let langSignal: WritableSignal<LanguageCode>;
+  let currentSong$: BehaviorSubject<Song | null>;
+  let translateSpy: jasmine.Spy;
+
+  const entry = (id: string, lyricsRaw: string): Song => ({
+    id,
+    fileName: `${id}.mp3`,
+    processed: true,
+    lyricsRaw,
+  });
+
+  beforeEach(() => {
+    langSignal = signal<LanguageCode>('en');
+    currentSong$ = new BehaviorSubject<Song | null>(null);
+    translateSpy = jasmine
+      .createSpy('translateLines')
+      .and.callFake((lines: string[], target: string) =>
+        Promise.resolve(lines.map((l) => `${l} [${target}]`)),
+      );
+
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AUDIO_PLAYER,
+          useValue: {
+            currentSong$,
+            currentTime$: new BehaviorSubject<number>(0),
+            formatTime: (s: number) => `0:${s}`,
+          } as unknown as IAudioPlayer,
+        },
+        {
+          provide: LYRICS_SERVICE,
+          useValue: {
+            searchLyricsOnline: () => Promise.resolve(null),
+            searchLyricsCandidates: () => Promise.resolve([]),
+            parseLRC: () => [],
+          } as unknown as ILyricsService,
+        },
+        {
+          provide: TRANSLATION_SERVICE,
+          useValue: {
+            translateLines: translateSpy,
+          } as unknown as ITranslationService,
+        },
+        {
+          provide: PERSISTENCE_STORE,
+          useValue: {
+            updateSongMeta: () => Promise.resolve(),
+          } as unknown as IPersistenceStore,
+        },
+        {
+          provide: UI_I18N,
+          useValue: {
+            lang: langSignal.asReadonly(),
+            t: (key: string) => key,
+            setLang: (lang: LanguageCode) => langSignal.set(lang),
+          } as unknown as IUiI18nService,
+        },
+      ],
+    });
+
+    fixture = TestBed.createComponent(LyricsDisplayComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  const setMode = async (mode: LyricsMode): Promise<void> => {
+    component.setMode(mode);
+    await flush();
+  };
+
+  const flush = async (): Promise<void> => {
+    fixture.detectChanges();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+  };
+
+it('traduce según el modo y el idioma actuales', async () => {
+    currentSong$.next(entry('s1', 'one\ntwo'));
+    await setMode('translated');
+
+    expect(translateSpy).toHaveBeenCalledWith(['one', 'two'], 'en');
+    expect(component.translatedTexts).toEqual(['one [en]', 'two [en]']);
+  });
+
+  it('cambia qué idioma se usa al cambiar la lengua de la UI mientras está en modo traducido', async () => {
+    currentSong$.next(entry('s1', 'one\ntwo'));
+    await setMode('translated');
+    translateSpy.calls.reset();
+
+    langSignal.set('es');
+    await flush();
+
+    expect(translateSpy).toHaveBeenCalledWith(['one', 'two'], 'es');
+    expect(component.translatedTexts).toEqual(['one [es]', 'two [es]']);
+  });
+
+  it('no traduce de nuevo si el idioma ya está en caché para esa canción', async () => {
+    currentSong$.next(entry('s1', 'one\ntwo'));
+    await setMode('translated');
+    translateSpy.calls.reset();
+
+    langSignal.set('es');
+    await flush();
+    expect(translateSpy).toHaveBeenCalledOnceWith(['one', 'two'], 'es');
+    translateSpy.calls.reset();
+
+    langSignal.set('en');
+    await flush();
+    expect(translateSpy).not.toHaveBeenCalled();
+    expect(component.translatedTexts).toEqual(['one [en]', 'two [en]']);
+  });
+
+  it('descarta un resultado obsoleto cuando el idioma cambia a mitad de la traducción', async () => {
+    const resolvers = new Map<string, (t: (string | null)[]) => void>();
+    translateSpy.and.callFake(
+      (lines: string[], target: string) =>
+        new Promise<(string | null)[]>((resolve) => {
+          resolvers.set(target, resolve);
+        }),
+    );
+
+    currentSong$.next(entry('s1', 'one\ntwo'));
+    await setMode('translated');
+    expect(resolvers.has('en')).toBe(true);
+
+    langSignal.set('es');
+    await flush();
+    expect(resolvers.has('es')).toBe(true);
+    expect(component.translatedTexts).toEqual([]);
+
+    resolvers.get('es')!(['uno [es]', 'dos [es]']);
+    await flush();
+    expect(component.translatedTexts).toEqual(['uno [es]', 'dos [es]']);
+
+    resolvers.get('en')!(['stale [en]', 'stale2 [en]']);
+    await flush();
+    expect(component.translatedTexts).toEqual(['uno [es]', 'dos [es]']);
+  });
+});

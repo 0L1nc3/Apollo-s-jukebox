@@ -6,6 +6,9 @@
 /out-tsc
 /bazel-out
 
+# Source assets (logo original, no se despliega ni commitea)
+/_assets
+
 # Node
 /node_modules
 npm-debug.log

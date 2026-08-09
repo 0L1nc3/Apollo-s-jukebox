@@ -2,27 +2,29 @@ import {
   Component,
   inject,
   signal,
+  effect,
+  untracked,
   ElementRef,
   ViewChild,
   AfterViewInit,
   OnDestroy,
 } from '@angular/core';
+import type { EffectRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
 import { ILyricsService } from '../../interfaces/lyrics-service.interface';
 import { ITranslationService } from '../../interfaces/translation-service.interface';
 import { IPersistenceStore } from '../../interfaces/persistence-store.interface';
-import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { IUiI18nService } from '../../i18n/i18n.interface';
 import {
   AUDIO_PLAYER,
   LYRICS_SERVICE,
   TRANSLATION_SERVICE,
   PERSISTENCE_STORE,
-  PREFERENCES_SERVICE,
   UI_I18N,
 } from '../../interfaces/tokens';
-import { Song, LyricLine, LyricsMode } from '../../models/song.model';
+import { Song, LyricLine, LyricsMode, LanguageCode } from '../../models/song.model';
+import { LANGUAGES } from '../../models/language.model';
 import { LyricsOption, LyricsResult, LyricsQuery } from '../../interfaces/lyrics-provider.interface';
 import { Subscription } from 'rxjs';
 
@@ -38,7 +40,6 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   private lyricsService = inject<ILyricsService>(LYRICS_SERVICE);
   private translation = inject<ITranslationService>(TRANSLATION_SERVICE);
   private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
-  private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
   protected i18n = inject<IUiI18nService>(UI_I18N);
   @ViewChild('lyricsBody', { static: false })
   lyricsBodyRef?: ElementRef<HTMLElement>;
@@ -67,8 +68,15 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   private subs: Subscription[] = [];
   private autoSearchTimer: ReturnType<typeof setTimeout> | null = null;
   private searchSeq = 0;
+  private translationSeq = 0;
   private currentSongId: string | null = null;
   private translatedCache = new Map<string, (string | null)[]>();
+  private langEffect: EffectRef = effect(() => {
+    this.i18n.lang();
+    if (untracked(() => this.lyricsMode()) === 'translated') {
+      this.retranslateForLang();
+    }
+  });
 
   ngAfterViewInit(): void {
     this.subs.push(
@@ -77,6 +85,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
         const id = song?.id ?? null;
         this.currentSongId = id;
         this.searchSeq++;
+        this.translationSeq++;
         this.searching.set(false);
         this.searchError.set('');
         this.translationLoading.set(false);
@@ -212,8 +221,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   private async translateActive(id: string): Promise<void> {
     const song = this.currentSong;
     if (!song || song.id !== id) return;
-    const seq = this.searchSeq;
-    const target = this.preferences.loadLanguage();
+    const target = this.i18n.lang();
     const cacheKey = `${id}|${target}`;
     const cached = this.translatedCache.get(cacheKey);
     if (cached) {
@@ -226,11 +234,11 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
       : this.activeRaw.split('\n');
     if (lines.length === 0) return;
 
+    const seq = ++this.translationSeq;
     this.translationLoading.set(true);
     this.translationError.set('');
     const translated = await this.translation.translateLines(lines, target);
-    if (this.searchSeq !== seq || this.currentSongId !== id) {
-      this.translationLoading.set(false);
+    if (seq !== this.translationSeq || this.currentSongId !== id || this.i18n.lang() !== target) {
       return;
     }
     this.translationLoading.set(false);
@@ -240,6 +248,18 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     } else {
       this.translationError.set(this.i18n.t('lyrics.errorTitle'));
     }
+  }
+
+  langName(code: LanguageCode): string {
+    return LANGUAGES.find((l) => l.code === code)?.label ?? code.toUpperCase();
+  }
+
+  private retranslateForLang(): void {
+    const song = this.currentSong;
+    if (!song) return;
+    if (!this.activeIsSynced && !this.activeHasPlain) return;
+    this.translatedTexts = [];
+    void this.translateActive(song.id);
   }
 
   translatedPlain(): string {
@@ -308,7 +328,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     this.selecting.set(true);
     try {
       this.applyOriginal(option.result, song);
-      const target = this.preferences.loadLanguage();
+      const target = this.i18n.lang();
       this.translatedCache.delete(`${song.id}|${target}`);
       if (this.lyricsMode() === 'translated') {
         void this.translateActive(song.id);
@@ -348,6 +368,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.autoSearchTimer) clearTimeout(this.autoSearchTimer);
+    this.langEffect.destroy();
     this.subs.forEach((s) => s.unsubscribe());
   }
 }

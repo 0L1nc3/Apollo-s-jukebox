@@ -25,6 +25,7 @@ const KEYS = {
   sortDirection: 'apollo.sort.direction',
   search: 'apollo.search',
   vizMode: 'apollo.vizMode',
+  vizEnabled: 'apollo.vizEnabled',
 } as const;
 
 @Injectable({ providedIn: 'root' })
@@ -95,6 +96,17 @@ export class PreferencesService implements IPreferencesService {
 
   saveVizMode(m: VizMode): void {
     this.safeSet(KEYS.vizMode, m);
+  }
+
+  loadVizEnabled(): boolean | null {
+    const raw = this.safeGet(KEYS.vizEnabled);
+    if (raw === '1') return true;
+    if (raw === '0') return false;
+    return null;
+  }
+
+  saveVizEnabled(active: boolean): void {
+    this.safeSet(KEYS.vizEnabled, active ? '1' : '0');
   }
 
   private safeGet(key: string): string | null {
