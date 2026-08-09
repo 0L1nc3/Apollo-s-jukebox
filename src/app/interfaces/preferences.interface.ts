@@ -1,4 +1,5 @@
 import { LanguageCode, PlayMode, SortField, SortDirection, ThemeName, VizMode } from '../models/song.model';
+import { PanelLayout } from '../panel-layout.util';
 
 export interface IPreferencesService {
   loadLanguage(): LanguageCode;
@@ -17,4 +18,8 @@ export interface IPreferencesService {
   saveVizMode(m: VizMode): void;
   loadVizEnabled(): boolean | null;
   saveVizEnabled(active: boolean): void;
+  loadPanelLayout(): PanelLayout | null;
+  savePanelLayout(layout: PanelLayout): void;
+  loadCoverPercent(): number | null;
+  saveCoverPercent(pct: number): void;
 }

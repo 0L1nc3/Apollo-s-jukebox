@@ -76,7 +76,7 @@ export type I18nKey = (typeof I18N_KEYS)[number];
 
 export type I18nDict = Record<I18nKey, string>;
 
-export const FALLBACK_LANG: LanguageCode = 'es';
+export const FALLBACK_LANG: LanguageCode = 'en';
 
 const en: I18nDict = {
   'common.songs': 'songs',

@@ -17,6 +17,7 @@ import { Song, PlayMode, ThemeName, LanguageCode } from './models/song.model';
 import { LANGUAGES } from './models/language.model';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
+import { adjustPanelWidths, PANEL_DEFAULTS } from './panel-layout.util';
 import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
@@ -56,6 +57,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   protected isMobile = signal(false);
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
+  protected listWidth = signal(PANEL_DEFAULTS.list);
+  protected lyricsWidth = signal(PANEL_DEFAULTS.lyrics);
   protected languages = LANGUAGES;
   protected currentLanguage = this.ui.lang;
   protected canInstall$ = this.pwa.canInstall$;
@@ -74,6 +77,12 @@ export class AppComponent implements OnInit, OnDestroy {
     const savedMode = this.preferences.loadPlayMode();
     if (savedMode) this.orchestrator.setPlayMode(savedMode);
 
+    const layout = this.preferences.loadPanelLayout();
+    if (layout) {
+      this.listWidth.set(layout.list);
+      this.lyricsWidth.set(layout.lyrics);
+    }
+
     await this.restoreFolder();
     this.player.currentSong$.subscribe((song) => this.onSongChanged(song));
 
@@ -82,6 +91,9 @@ export class AppComponent implements OnInit, OnDestroy {
     this.mqMobileHandler = (e: MediaQueryListEvent) =>
       this.isMobile.set(e.matches);
     this.mqMobile.addEventListener('change', this.mqMobileHandler);
+    window.addEventListener('pointermove', this.onResizeMove);
+    window.addEventListener('pointerup', this.onResizeEnd);
+    window.addEventListener('pointercancel', this.onResizeEnd);
   }
 
   private async restoreFolder(): Promise<void> {
@@ -95,6 +107,62 @@ export class AppComponent implements OnInit, OnDestroy {
   setMobilePanel(panel: 'list' | 'lyrics' | 'viz'): void {
     this.mobilePanel.set(panel);
   }
+
+  startResize(divider: 0 | 1, e: PointerEvent): void {
+    if (this.isMobile()) return;
+    e.preventDefault();
+    const handle = e.currentTarget as HTMLElement;
+    try {
+      handle.setPointerCapture(e.pointerId);
+    } catch {
+    }
+    this.resizeState = {
+      divider,
+      startX: e.clientX,
+      mainWidth: handle.parentElement?.clientWidth ?? window.innerWidth,
+      startList: this.listWidth(),
+      startLyrics: this.lyricsWidth(),
+    };
+    document.body.style.userSelect = 'none';
+  }
+
+  resetPanels(e: Event): void {
+    e.preventDefault();
+    this.listWidth.set(PANEL_DEFAULTS.list);
+    this.lyricsWidth.set(PANEL_DEFAULTS.lyrics);
+    this.preferences.savePanelLayout(PANEL_DEFAULTS);
+  }
+
+  private resizeState: {
+    divider: 0 | 1;
+    startX: number;
+    mainWidth: number;
+    startList: number;
+    startLyrics: number;
+  } | null = null;
+
+  private onResizeMove = (e: PointerEvent): void => {
+    const st = this.resizeState;
+    if (!st) return;
+    const deltaPct = ((e.clientX - st.startX) / st.mainWidth) * 100;
+    const next = adjustPanelWidths(
+      { list: st.startList, lyrics: st.startLyrics },
+      st.divider,
+      deltaPct,
+    );
+    this.listWidth.set(next.list);
+    this.lyricsWidth.set(next.lyrics);
+  };
+
+  private onResizeEnd = (e: PointerEvent): void => {
+    if (!this.resizeState) return;
+    this.resizeState = null;
+    document.body.style.userSelect = '';
+    this.preferences.savePanelLayout({
+      list: this.listWidth(),
+      lyrics: this.lyricsWidth(),
+    });
+  };
 
   setLanguage(e: Event): void {
     const code = (e.target as HTMLSelectElement).value as LanguageCode;
@@ -270,5 +338,8 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.mqMobile && this.mqMobileHandler) {
       this.mqMobile.removeEventListener('change', this.mqMobileHandler);
     }
+    window.removeEventListener('pointermove', this.onResizeMove);
+    window.removeEventListener('pointerup', this.onResizeEnd);
+    window.removeEventListener('pointercancel', this.onResizeEnd);
   }
 }

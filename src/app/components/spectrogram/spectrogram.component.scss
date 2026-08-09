@@ -11,8 +11,7 @@
 .cover-section {
   position: relative;
   flex: 0 0 auto;
-  height: 60%;
-  min-height: 90px;
+  min-height: 25%;
   border-bottom: 1px solid var(--border-default);
   overflow: hidden;
 }
@@ -21,12 +20,30 @@
   width: 100%;
   height: 100%;
 }
+.resize-handle {
+  flex: 0 0 8px;
+  position: relative;
+  cursor: row-resize;
+  border-bottom: 1px solid var(--border-subtle);
+  touch-action: none;
+  user-select: none;
+}
+.resize-handle::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -6px;
+  bottom: -6px;
+}
+.resize-handle:hover {
+  background: var(--brand-tint-strong);
+}
 .viz-section {
   position: relative;
   flex: 1;
   width: 100%;
-  min-height: 200px;
-  max-height: 40%;
+  min-height: 25%;
   overflow: hidden;
 }
 .viz-section canvas {
@@ -211,16 +228,4 @@ canvas {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 100%;
-}
-
-/* Responsive: give the visualizer room on short viewports */
-@media (max-height: 560px) {
-  .viz-section {
-    min-height: 120px;
-  }
-}
-@media (max-height: 400px) {
-  .viz-section {
-    min-height: 90px;
-  }
 }

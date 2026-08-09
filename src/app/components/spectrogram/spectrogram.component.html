@@ -1,5 +1,8 @@
 <div class="viz-panel">
-  <div class="cover-section">
+  <div
+    class="cover-section"
+    [style.flex-basis.%]="isNarrow ? null : coverPct"
+  >
     <canvas #coverCanvas></canvas>
     @if (currentSong$ | async; as song) {
       <div class="cover-caption">
@@ -14,6 +17,14 @@
       </div>
     }
   </div>
+  @if (!isNarrow) {
+    <div
+      class="resize-handle"
+      role="separator"
+      (pointerdown)="startCoverResize($event)"
+      (dblclick)="resetCover($event)"
+    ></div>
+  }
   <div class="viz-section" [class.disabled]="!vizEnabled">
     <canvas #canvas (click)="cycleMode()" [title]="vizCycleLabel"></canvas>
     <button

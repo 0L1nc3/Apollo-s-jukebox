@@ -9,6 +9,8 @@ import {
 } from '../models/song.model';
 import { DEFAULT_LANGUAGE, isLanguageCode } from '../models/language.model';
 import { IPreferencesService } from '../interfaces/preferences.interface';
+import { PanelLayout, sanitizePanelLayout } from '../panel-layout.util';
+import { clampCoverHeight } from '../cover-layout.util';
 
 const THEMES: ThemeName[] = ['dark', 'light', 'dynamic'];
 const PLAY_MODES: PlayMode[] = ['sequential', 'random', 'loop', 'loop-one'];
@@ -26,6 +28,8 @@ const KEYS = {
   search: 'apollo.search',
   vizMode: 'apollo.vizMode',
   vizEnabled: 'apollo.vizEnabled',
+  panelLayout: 'apollo.panelLayout',
+  coverPercent: 'apollo.coverPercent',
 } as const;
 
 @Injectable({ providedIn: 'root' })
@@ -107,6 +111,33 @@ export class PreferencesService implements IPreferencesService {
 
   saveVizEnabled(active: boolean): void {
     this.safeSet(KEYS.vizEnabled, active ? '1' : '0');
+  }
+
+  loadPanelLayout(): PanelLayout | null {
+    const raw = this.safeGet(KEYS.panelLayout);
+    if (raw === null) return null;
+    try {
+      const parsed = JSON.parse(raw) as PanelLayout | null;
+      const sanitized = sanitizePanelLayout(parsed);
+      return JSON.stringify(sanitized) === JSON.stringify(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  savePanelLayout(layout: PanelLayout): void {
+    this.safeSet(KEYS.panelLayout, JSON.stringify(sanitizePanelLayout(layout)));
+  }
+
+  loadCoverPercent(): number | null {
+    const raw = this.safeGet(KEYS.coverPercent);
+    if (raw === null) return null;
+    const v = Number(raw);
+    return Number.isFinite(v) && v >= 25 && v <= 75 ? v : null;
+  }
+
+  saveCoverPercent(pct: number): void {
+    this.safeSet(KEYS.coverPercent, String(clampCoverHeight(pct)));
   }
 
   private safeGet(key: string): string | null {

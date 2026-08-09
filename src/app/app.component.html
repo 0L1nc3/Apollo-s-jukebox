@@ -164,16 +164,36 @@
     <section
       class="panel panel-list"
       [class.hidden]="isMobile() && mobilePanel() !== 'list'"
+      [style.flex-basis.%]="isMobile() ? null : listWidth()"
     >
       <app-song-list />
     </section>
 
+    @if (!isMobile()) {
+      <div
+        class="resize-handle"
+        role="separator"
+        (pointerdown)="startResize(0, $event)"
+        (dblclick)="resetPanels($event)"
+      ></div>
+    }
+
     <section
       class="panel panel-lyrics"
       [class.hidden]="isMobile() && mobilePanel() !== 'lyrics'"
+      [style.flex-basis.%]="isMobile() ? null : lyricsWidth()"
     >
       <app-lyrics-display />
     </section>
+
+    @if (!isMobile()) {
+      <div
+        class="resize-handle"
+        role="separator"
+        (pointerdown)="startResize(1, $event)"
+        (dblclick)="resetPanels($event)"
+      ></div>
+    }
 
     <aside
       class="panel panel-viz"

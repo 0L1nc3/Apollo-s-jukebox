@@ -1,0 +1,71 @@
+import {
+  adjustPanelWidths,
+  PANEL_DEFAULTS,
+  PANEL_MIN,
+  sanitizePanelLayout,
+} from './panel-layout.util';
+
+describe('PanelLayout util', () => {
+  describe('adjustPanelWidths', () => {
+    it('ajusta el divisor lista-letras sin tocar el visualizador', () => {
+      const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 0, 10);
+      expect(next.list).toBe(40);
+      expect(next.lyrics).toBe(30);
+    });
+
+    it('clampa la lista al mínimo del 25%', () => {
+      const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 0, -50);
+      expect(next.list).toBe(PANEL_MIN);
+      expect(next.lyrics).toBe(45);
+    });
+
+    it('limita las letras al mínimo cuando la lista crece demasiado', () => {
+      const next = adjustPanelWidths({ list: 40, lyrics: 35 }, 0, 30);
+      expect(next.lyrics).toBe(PANEL_MIN);
+      expect(next.list).toBe(50);
+    });
+
+    it('ajusta el divisor letras-visualizador sin tocar la lista', () => {
+      const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 1, -5);
+      expect(next.list).toBe(30);
+      expect(next.lyrics).toBe(35);
+    });
+
+    it('limita las letras si se sobrepasa el mínimo del 25%', () => {
+      const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 1, -50);
+      expect(next.lyrics).toBe(PANEL_MIN);
+      expect(next.list).toBe(30);
+    });
+
+    it('limita las letras si se acerca al máximo dejando el visor al 25%', () => {
+      const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 1, 50);
+      expect(next.lyrics).toBe(45);
+      expect(next.list).toBe(30);
+    });
+  });
+
+  describe('sanitizePanelLayout', () => {
+    it('devuelve los valores por defecto si el layout es nulo', () => {
+      expect(sanitizePanelLayout(null)).toEqual(PANEL_DEFAULTS);
+    });
+
+    it('acepta un layout válido', () => {
+      expect(sanitizePanelLayout({ list: 40, lyrics: 30 })).toEqual({
+        list: 40,
+        lyrics: 30,
+      });
+    });
+
+    it('rechaza layouts con anchos fuera del rango', () => {
+      expect(sanitizePanelLayout({ list: 10, lyrics: 40 })).toEqual(PANEL_DEFAULTS);
+      expect(sanitizePanelLayout({ list: 80, lyrics: 40 })).toEqual(PANEL_DEFAULTS);
+      expect(sanitizePanelLayout({ list: 30, lyrics: 10 })).toEqual(PANEL_DEFAULTS);
+      expect(sanitizePanelLayout({ list: 30, lyrics: 80 })).toEqual(PANEL_DEFAULTS);
+    });
+
+    it('rechaza valores no numéricos', () => {
+      expect(sanitizePanelLayout({ list: NaN, lyrics: 40 })).toEqual(PANEL_DEFAULTS);
+      expect(sanitizePanelLayout({ list: 30 } as any)).toEqual(PANEL_DEFAULTS);
+    });
+  });
+});

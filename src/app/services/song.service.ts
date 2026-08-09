@@ -75,7 +75,7 @@ export class SongService implements ISongRepository {
       if (typeof valA === 'number' && typeof valB === 'number') {
         cmp = valA < valB ? -1 : valA > valB ? 1 : 0;
       } else {
-        cmp = String(valA).localeCompare(String(valB), 'es', {
+        cmp = String(valA).localeCompare(String(valB), 'en', {
           sensitivity: 'base',
           numeric: true,
         });

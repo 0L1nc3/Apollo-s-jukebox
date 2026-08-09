@@ -15,6 +15,10 @@ import { AUDIO_ANALYZER, AUDIO_PLAYER, PREFERENCES_SERVICE, UI_I18N } from '../.
 import { Song, VizMode } from '../../models/song.model';
 import { VizRenderer } from '../../services/spectrogram/viz-renderer';
 import type { VizPalette } from '../../services/spectrogram/viz-renderer';
+import {
+  clampCoverHeight,
+  COVER_DEFAULT_PERCENT,
+} from '../../cover-layout.util';
 
 const VIZ_ORDER: VizMode[] = ['bars', 'line', 'radial', 'blocks'];
 const VIZ_KEYS: Record<VizMode, string> = {
@@ -52,6 +56,19 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   vizEnabled = this.prefs.loadVizEnabled() ?? true;
   modeLabelVisible = false;
   private modeLabelTimer: number | null = null;
+
+  coverPct = this.prefs.loadCoverPercent() ?? COVER_DEFAULT_PERCENT;
+  isNarrow =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(max-width: 767px)').matches;
+  private mqMobile: MediaQueryList | null = null;
+  private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
+  private coverState: {
+    startY: number;
+    height: number;
+    startPct: number;
+  } | null = null;
 
   get modeName(): string {
     return this.i18n.t(VIZ_KEYS[this.vizMode]);
@@ -216,7 +233,51 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
 
     this.player.currentSong$.subscribe((song) => this.renderCover(song));
     this.requestRender();
+
+    this.mqMobile = window.matchMedia('(max-width: 767px)');
+    this.mqMobileHandler = (e: MediaQueryListEvent) => (this.isNarrow = e.matches);
+    this.mqMobile.addEventListener('change', this.mqMobileHandler);
+
+    window.addEventListener('pointermove', this.onCoverResizeMove);
+    window.addEventListener('pointerup', this.onCoverResizeEnd);
+    window.addEventListener('pointercancel', this.onCoverResizeEnd);
   }
+
+  startCoverResize(e: PointerEvent): void {
+    if (this.isNarrow) return;
+    e.preventDefault();
+    const handle = e.currentTarget as HTMLElement;
+    try {
+      handle.setPointerCapture(e.pointerId);
+    } catch {
+    }
+    this.coverState = {
+      startY: e.clientY,
+      height: handle.parentElement?.clientHeight ?? window.innerHeight,
+      startPct: this.coverPct,
+    };
+    document.body.style.userSelect = 'none';
+  }
+
+  resetCover(e: Event): void {
+    e.preventDefault();
+    this.coverPct = COVER_DEFAULT_PERCENT;
+    this.prefs.saveCoverPercent(this.coverPct);
+  }
+
+  onCoverResizeMove = (e: PointerEvent): void => {
+    const st = this.coverState;
+    if (!st) return;
+    const deltaPct = ((e.clientY - st.startY) / st.height) * 100;
+    this.coverPct = clampCoverHeight(st.startPct + deltaPct);
+  };
+
+  onCoverResizeEnd = (e: PointerEvent): void => {
+    if (!this.coverState) return;
+    this.coverState = null;
+    document.body.style.userSelect = '';
+    this.prefs.saveCoverPercent(this.coverPct);
+  };
 
   private initVizContext(): void {
     const canvas = this.canvasRef.nativeElement;
@@ -434,6 +495,12 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
       this.rafId = null;
     }
     if (this.modeLabelTimer !== null) window.clearTimeout(this.modeLabelTimer);
+    if (this.mqMobile && this.mqMobileHandler) {
+      this.mqMobile.removeEventListener('change', this.mqMobileHandler);
+    }
+    window.removeEventListener('pointermove', this.onCoverResizeMove);
+    window.removeEventListener('pointerup', this.onCoverResizeEnd);
+    window.removeEventListener('pointercancel', this.onCoverResizeEnd);
     this.coverResizeObserver?.disconnect();
     this.vizResizeObserver?.disconnect();
     this.visibilityObserver?.disconnect();
