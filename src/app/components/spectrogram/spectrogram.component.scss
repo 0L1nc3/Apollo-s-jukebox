@@ -15,6 +15,10 @@
   border-bottom: 1px solid var(--border-default);
   overflow: hidden;
 }
+.cover-section.retrying {
+  opacity: 0.65;
+  transition: opacity 0.2s;
+}
 .cover-section canvas {
   display: block;
   width: 100%;

@@ -1,6 +1,10 @@
 <div class="viz-panel">
   <div
     class="cover-section"
+    [class.retrying]="coverRetrying"
+    (dblclick)="retryCover()"
+    [title]="retryCoverTitle"
+    [attr.aria-label]="retryCoverTitle"
     [style.flex-basis.%]="isNarrow ? null : coverPct"
   >
     <canvas #coverCanvas></canvas>

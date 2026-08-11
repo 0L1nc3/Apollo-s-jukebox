@@ -1,7 +1,6 @@
 <div class="file-loader">
   @if (savedFolderName() || loadedCount() > 0) {
     <div class="folder-info">
-      <span class="folder-icon material-icons">folder</span>
       <span class="folder-text">
         <strong>{{ loadedCount() }}</strong> {{ i18n.t('common.songs') }}
         @if (savedFolderName(); as name) {
