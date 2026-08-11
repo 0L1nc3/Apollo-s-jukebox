@@ -15,6 +15,7 @@ import { AUDIO_ANALYZER, AUDIO_PLAYER, PREFERENCES_SERVICE, UI_I18N } from '../.
 import { Song, VizMode } from '../../models/song.model';
 import { VizRenderer } from '../../services/spectrogram/viz-renderer';
 import type { VizPalette } from '../../services/spectrogram/viz-renderer';
+import { MetadataCacheService } from '../../services/metadata-cache.service';
 import {
   clampCoverHeight,
   COVER_DEFAULT_PERCENT,
@@ -51,6 +52,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private prefs = inject<IPreferencesService>(PREFERENCES_SERVICE);
   private i18n = inject<IUiI18nService>(UI_I18N);
+  private metaCache = inject(MetadataCacheService);
 
   vizMode: VizMode = this.prefs.loadVizMode() ?? 'bars';
   vizEnabled = this.prefs.loadVizEnabled() ?? true;
@@ -94,6 +96,10 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     return this.i18n.t('viz.disabledLabel');
   }
 
+  get retryCoverTitle(): string {
+    return this.i18n.t('viz.retryCover');
+  }
+
   get currentSong$() {
     return this.player.currentSong$;
   }
@@ -102,6 +108,8 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   }
 
   coverLoaded = false;
+  coverRetrying = false;
+  private currentSong: Song | null = null;
   private currentCover: { url: string; image: HTMLImageElement } | null = null;
   private pendingCoverUrl: string | null = null;
 
@@ -231,7 +239,10 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     });
     this.visibilityObserver.observe(this.canvasRef.nativeElement.parentElement!);
 
-    this.player.currentSong$.subscribe((song) => this.renderCover(song));
+    this.player.currentSong$.subscribe((song) => {
+      this.currentSong = song;
+      this.renderCover(song);
+    });
     this.requestRender();
 
     this.mqMobile = window.matchMedia('(max-width: 767px)');
@@ -263,6 +274,21 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     e.preventDefault();
     this.coverPct = COVER_DEFAULT_PERCENT;
     this.prefs.saveCoverPercent(this.coverPct);
+  }
+
+  async retryCover(): Promise<void> {
+    const song = this.currentSong;
+    if (this.coverRetrying || !song || (!song.file && !song.fileHandle)) return;
+    this.coverRetrying = true;
+    try {
+      const updated = await this.metaCache.refreshCover(song);
+      if (updated) {
+        this.currentSong = updated;
+        this.renderCover(updated);
+      }
+    } finally {
+      this.coverRetrying = false;
+    }
   }
 
   onCoverResizeMove = (e: PointerEvent): void => {

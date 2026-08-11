@@ -8,11 +8,19 @@ import {
   VizMode,
 } from '../models/song.model';
 import { DEFAULT_LANGUAGE, isLanguageCode } from '../models/language.model';
+import { CustomTheme, normalizeCustomTheme } from '../models/custom-theme.model';
+import {
+  BackgroundConfig,
+  DEFAULT_BACKGROUND_CONFIG,
+  clampBackgroundOpacity,
+  isBackgroundImage,
+  normalizeBackgroundConfig,
+} from '../models/background.model';
 import { IPreferencesService } from '../interfaces/preferences.interface';
 import { PanelLayout, sanitizePanelLayout } from '../panel-layout.util';
 import { clampCoverHeight } from '../cover-layout.util';
 
-const THEMES: ThemeName[] = ['dark', 'light', 'dynamic'];
+const THEMES: ThemeName[] = ['dark', 'light', 'dynamic', 'custom'];
 const PLAY_MODES: PlayMode[] = ['sequential', 'random', 'loop', 'loop-one'];
 const SORT_FIELDS: SortField[] = ['title', 'artist', 'album', 'year', 'genre', 'duration'];
 const SORT_DIRECTIONS: SortDirection[] = ['asc', 'desc'];
@@ -21,6 +29,8 @@ const VIZ_MODES: VizMode[] = ['bars', 'line', 'radial', 'blocks'];
 const KEYS = {
   language: 'apollo.language',
   theme: 'apollo.theme',
+  customTheme: 'apollo.customTheme',
+  background: 'apollo.background',
   volume: 'apollo.volume',
   mode: 'apollo.playMode',
   sortField: 'apollo.sort.field',
@@ -50,6 +60,58 @@ export class PreferencesService implements IPreferencesService {
 
   saveTheme(t: ThemeName): void {
     this.safeSet(KEYS.theme, t);
+  }
+
+  loadCustomTheme(): CustomTheme | null {
+    const raw = this.safeGet(KEYS.customTheme);
+    if (raw === null) return null;
+    try {
+      return normalizeCustomTheme(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  }
+
+  saveCustomTheme(theme: CustomTheme): void {
+    this.safeSet(KEYS.customTheme, JSON.stringify(theme));
+  }
+
+  loadBackgroundConfig(): BackgroundConfig {
+    const raw = this.safeGet(KEYS.background);
+    if (raw !== null) {
+      try {
+        return normalizeBackgroundConfig(JSON.parse(raw));
+      } catch {
+        return this.migrateLegacyBackground();
+      }
+    }
+    return this.migrateLegacyBackground();
+  }
+
+  saveBackgroundConfig(config: BackgroundConfig): void {
+    this.safeSet(KEYS.background, JSON.stringify(normalizeBackgroundConfig(config)));
+  }
+
+  private migrateLegacyBackground(): BackgroundConfig {
+    const rawTheme = this.safeGet(KEYS.customTheme);
+    if (rawTheme === null) return { ...DEFAULT_BACKGROUND_CONFIG };
+    try {
+      const parsed = JSON.parse(rawTheme) as Record<string, unknown>;
+      const image = parsed['backgroundImage'];
+      if (!isBackgroundImage(image)) return { ...DEFAULT_BACKGROUND_CONFIG };
+      const config: BackgroundConfig = {
+        enabled: true,
+        image,
+        opacity: clampBackgroundOpacity(parsed['backgroundOpacity']),
+      };
+      this.saveBackgroundConfig(config);
+      delete parsed['backgroundImage'];
+      delete parsed['backgroundOpacity'];
+      this.safeSet(KEYS.customTheme, JSON.stringify(parsed));
+      return config;
+    } catch {
+      return { ...DEFAULT_BACKGROUND_CONFIG };
+    }
   }
 
   loadVolume(): number | null {

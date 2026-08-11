@@ -113,10 +113,10 @@ export class ColorPaletteService implements IColorPaletteService {
     root.setProperty('--text-base', this.rgba(p.textRgb, 0.92));
     root.setProperty('--text-soft', this.rgba(p.textRgb, 0.82));
     root.setProperty('--text-muted', this.rgba(p.textRgb, 0.74));
-    root.setProperty('--text-dim', this.rgba(p.textRgb, 0.66));
-    root.setProperty('--text-fainter', this.rgba(p.textRgb, 0.6));
-    root.setProperty('--text-faint', this.rgba(p.textRgb, 0.52));
-    root.setProperty('--text-subtle', this.rgba(p.textRgb, 0.45));
+    root.setProperty('--text-dim', this.rgba(p.textRgb, 0.7));
+    root.setProperty('--text-fainter', this.rgba(p.textRgb, 0.64));
+    root.setProperty('--text-faint', this.rgba(p.textRgb, 0.58));
+    root.setProperty('--text-subtle', this.rgba(p.textRgb, 0.52));
 
     root.setProperty('--brand', p.primary);
     root.setProperty('--brand-hover', this.rgba(p.brandRgb, 0.8));

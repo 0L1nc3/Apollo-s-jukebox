@@ -1,4 +1,5 @@
 import { PreferencesService } from './preferences.service';
+import { DEFAULT_CUSTOM_THEME } from '../models/custom-theme.model';
 
 describe('PreferencesService', () => {
   let service: PreferencesService;
@@ -49,7 +50,7 @@ describe('PreferencesService', () => {
   });
 
   it('rechaza un layout de paneles no válido', () => {
-    localStorage.setItem('apollo.panelLayout', '{"list":10,"lyrics":40}');
+    localStorage.setItem('apollo.panelLayout', '{"list":80,"lyrics":40}');
     expect(service.loadPanelLayout()).toBeNull();
   });
 
@@ -78,5 +79,109 @@ describe('PreferencesService', () => {
     expect(service.loadCoverPercent()).toBe(25);
     service.saveCoverPercent(100);
     expect(service.loadCoverPercent()).toBe(75);
+  });
+
+  it('persiste y recupera el tema personalizado', () => {
+    expect(service.loadCustomTheme()).toBeNull();
+    const theme = {
+      ...DEFAULT_CUSTOM_THEME,
+      primary: '#123456',
+      accent: '#654321',
+    };
+    service.saveCustomTheme(theme);
+    expect(service.loadCustomTheme()).toEqual(theme);
+  });
+
+  it('rechaza JSON corrupto de tema personalizado', () => {
+    localStorage.setItem('apollo.customTheme', '{no-es-json');
+    expect(service.loadCustomTheme()).toBeNull();
+  });
+
+  it('rechaza un tema personalizado sin colores válidos', () => {
+    localStorage.setItem(
+      'apollo.customTheme',
+      JSON.stringify({
+        primary: 'rojo',
+        accent: '#654321',
+        background: '#000000',
+        surface: '#111111',
+        text: '#ffffff',
+        gradientKind: 'solid',
+      }),
+    );
+    expect(service.loadCustomTheme()).toBeNull();
+  });
+
+  it('sanea valores de gradiente no válidos al default', () => {
+    localStorage.setItem(
+      'apollo.customTheme',
+      JSON.stringify({
+        primary: '#123456',
+        accent: '#654321',
+        background: '#000000',
+        surface: '#111111',
+        text: '#ffffff',
+        gradientKind: 'nope',
+      }),
+    );
+    const theme = service.loadCustomTheme();
+    expect(theme).not.toBeNull();
+    expect(theme?.gradientKind).toBe('solid');
+  });
+
+  it('persiste y recupera la configuración de fondo', () => {
+    const config = {
+      enabled: true,
+      image: 'data:image/jpeg;base64,AAAA',
+      opacity: 0.4,
+    };
+    service.saveBackgroundConfig(config);
+    expect(service.loadBackgroundConfig()).toEqual(config);
+  });
+
+  it('devuelve la configuración de fondo por defecto cuando no hay nada', () => {
+    expect(service.loadBackgroundConfig()).toEqual({ enabled: false, opacity: 1 });
+  });
+
+  it('rechaza configuraciones de fondo corruptas', () => {
+    localStorage.setItem('apollo.background', '{no-es-json');
+    expect(service.loadBackgroundConfig()).toEqual({ enabled: false, opacity: 1 });
+  });
+
+  it('cluye la opacidad de fondo fuera de rango', () => {
+    service.saveBackgroundConfig({ enabled: true, image: 'data:image/jpeg;base64,AAAA', opacity: 3 });
+    expect(service.loadBackgroundConfig()).toEqual({
+      enabled: true,
+      image: 'data:image/jpeg;base64,AAAA',
+      opacity: 1,
+    });
+  });
+
+  it('no habilita el fondo sin imagen válida', () => {
+    service.saveBackgroundConfig({ enabled: true, opacity: 0.5 });
+    expect(service.loadBackgroundConfig()).toEqual({ enabled: false, opacity: 0.5 });
+  });
+
+  it('migra la imagen de fondo del tema custom al config global', () => {
+    localStorage.setItem(
+      'apollo.customTheme',
+      JSON.stringify({
+        ...DEFAULT_CUSTOM_THEME,
+        backgroundImage: 'data:image/jpeg;base64,AAAA',
+        backgroundOpacity: 0.4,
+      }),
+    );
+    const config = service.loadBackgroundConfig();
+    expect(config).toEqual({
+      enabled: true,
+      image: 'data:image/jpeg;base64,AAAA',
+      opacity: 0.4,
+    });
+    expect(service.loadCustomTheme()).toEqual(DEFAULT_CUSTOM_THEME);
+  });
+
+  it('no migra cuando el tema custom no tiene imagen', () => {
+    localStorage.setItem('apollo.customTheme', JSON.stringify(DEFAULT_CUSTOM_THEME));
+    expect(service.loadBackgroundConfig()).toEqual({ enabled: false, opacity: 1 });
   });
 });

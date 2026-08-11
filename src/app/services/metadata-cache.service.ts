@@ -117,6 +117,49 @@ export class MetadataCacheService implements OnDestroy {
     }
   }
 
+  /**
+   * Re-extracts the cover of an already processed song on demand.
+   * Returns the updated song (same object mutated) or null when there is
+   * nothing to re-extract or the file is unreachable.
+   */
+  async refreshCover(song: Song): Promise<Song | null> {
+    if (this.coverBusy.has(song.id)) return null;
+    const file = await this.resolveFile(song);
+    if (!file) return null;
+    this.coverBusy.add(song.id);
+    try {
+      const meta = await this.metadata.extractMetadata(file);
+      if (!meta.coverUrl && !meta.coverData) return null;
+      let coverUrl = meta.coverUrl;
+      if (!coverUrl && meta.coverData) {
+        try {
+          coverUrl = URL.createObjectURL(
+            new Blob([meta.coverData], { type: meta.coverFormat || 'image/jpeg' }),
+          );
+        } catch {
+          return null;
+        }
+      }
+      if (!coverUrl) return null;
+      if (song.coverUrl && song.coverUrl !== coverUrl) {
+        URL.revokeObjectURL(song.coverUrl);
+      }
+      song.coverUrl = coverUrl;
+      this.songRepo.updateSong(song);
+      await this.persistence.updateSongMeta(song.id, {
+        coverData: meta.coverData,
+        coverType: meta.coverFormat,
+      });
+      return song;
+    } catch {
+      return null;
+    } finally {
+      this.coverBusy.delete(song.id);
+    }
+  }
+
+  private readonly coverBusy = new Set<string>();
+
   private async persistSong(song: Song, meta: MetadataResult): Promise<void> {
     try {
       await this.persistence.saveSongMeta(song.id, {

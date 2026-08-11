@@ -13,6 +13,7 @@ import { IAudioPlayer } from '../../interfaces/audio-player.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { IUiI18nService } from '../../i18n/i18n.interface';
 import { Song } from '../../models/song.model';
+import { MetadataCacheService } from '../../services/metadata-cache.service';
 import { COVER_DEFAULT_PERCENT } from '../../cover-layout.util';
 
 describe('SpectrogramComponent', () => {
@@ -76,6 +77,12 @@ describe('SpectrogramComponent', () => {
             lang: signal<'en'>('en').asReadonly(),
             t: (key: string) => key,
           } as unknown as IUiI18nService,
+        },
+        {
+          provide: MetadataCacheService,
+          useValue: {
+            refreshCover: () => Promise.resolve(null),
+          } as unknown as MetadataCacheService,
         },
       ],
     });

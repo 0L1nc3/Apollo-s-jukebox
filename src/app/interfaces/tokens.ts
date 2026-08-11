@@ -10,6 +10,8 @@ import { ILyricsService } from './lyrics-service.interface';
 import { ILyricsProvider } from './lyrics-provider.interface';
 import { IColorPaletteService } from './color-palette.interface';
 import { IPreferencesService } from './preferences.interface';
+import { ICustomThemeService } from './custom-theme.interface';
+import { IBackgroundService } from './background.interface';
 import { IPwaService } from './pwa.interface';
 import { ITranslationService } from './translation-service.interface';
 import { ITranslationProvider } from './translation-provider.interface';
@@ -25,6 +27,8 @@ export const METADATA_EXTRACTOR = new InjectionToken<IMetadataExtractor[]>('META
 export const LYRICS_SERVICE = new InjectionToken<ILyricsService>('LYRICS_SERVICE');
 export const LYRICS_PROVIDER = new InjectionToken<ILyricsProvider[]>('LYRICS_PROVIDER');
 export const COLOR_PALETTE_SERVICE = new InjectionToken<IColorPaletteService>('COLOR_PALETTE_SERVICE');
+export const CUSTOM_THEME_SERVICE = new InjectionToken<ICustomThemeService>('CUSTOM_THEME_SERVICE');
+export const BACKGROUND_SERVICE = new InjectionToken<IBackgroundService>('BACKGROUND_SERVICE');
 export const PREFERENCES_SERVICE = new InjectionToken<IPreferencesService>('PREFERENCES_SERVICE');
 export const PWA_SERVICE = new InjectionToken<IPwaService>('PWA_SERVICE');
 export const TRANSLATION_SERVICE = new InjectionToken<ITranslationService>('TRANSLATION_SERVICE');
