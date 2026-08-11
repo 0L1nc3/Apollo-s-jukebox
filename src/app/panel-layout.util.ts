@@ -1,11 +1,11 @@
-export const PANEL_MIN = 25;
+export const PANEL_MIN = 5;
 
 export interface PanelLayout {
   list: number;
   lyrics: number;
 }
 
-export const PANEL_DEFAULTS: PanelLayout = { list: 30, lyrics: 40 };
+export const PANEL_DEFAULTS: PanelLayout = { list: 10, lyrics: 80 };
 
 const MAX = 100;
 

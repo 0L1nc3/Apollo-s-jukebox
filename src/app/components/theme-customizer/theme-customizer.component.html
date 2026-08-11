@@ -1,0 +1,146 @@
+<button
+  class="customize-btn"
+  (click)="openModal()"
+  [title]="t(modalTitle())"
+  [attr.aria-label]="t(modalTitle())"
+>
+  <span class="material-icons">{{ customizeIcon() }}</span>
+</button>
+
+@if (open()) {
+  <div class="theme-modal-backdrop" (click)="closeModal()">
+    <div
+      class="theme-modal"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="t(modalTitle())"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <h4>{{ t(modalTitle()) }}</h4>
+        <button
+          class="modal-close"
+          (click)="closeModal()"
+          [title]="t('themeCustom.close')"
+        >
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (showCustomize()) {
+          <section class="cust-section">
+            <h5>{{ t('themeCustom.colors') }}</h5>
+            <div class="color-grid">
+              @for (row of colorRows; track row.key) {
+                <label class="color-row">
+                  <span class="color-name">{{ t(row.i18nKey) }}</span>
+                  <input
+                    type="color"
+                    [value]="draft()[row.key] ?? ''"
+                    (input)="onColor(row.key, $event)"
+                  />
+                  <span class="color-hex">{{ draft()[row.key] }}</span>
+                </label>
+              }
+            </div>
+            @if (contrastAdjusted()) {
+              <p class="contrast-hint">
+                <span class="material-icons">info_outline</span>
+                {{ t('themeCustom.contrastHint') }}
+              </p>
+            }
+          </section>
+
+          <section class="cust-section">
+            <h5>{{ t('themeCustom.gradient') }}</h5>
+            <div class="gradient-grid">
+              @for (g of gradients; track g.kind) {
+                <button
+                  class="grad-swatch"
+                  [class.active]="draft().gradientKind === g.kind"
+                  [style.background]="swatchCss(g.kind)"
+                  (click)="onGradient(g.kind)"
+                  [title]="t(g.i18nKey)"
+                >
+                  <span class="grad-label">{{ t(g.i18nKey) }}</span>
+                </button>
+              }
+            </div>
+          </section>
+
+          <section class="cust-section">
+            <h5>{{ t('themeCustom.presets') }}</h5>
+            <div class="preset-grid">
+              @for (p of presets; track p.id) {
+                <button class="preset-card" (click)="applyPreset(p)">
+                  <span class="preset-chips">
+                    <i [style.background]="p.theme.background"></i>
+                    <i [style.background]="p.theme.primary"></i>
+                    <i [style.background]="p.theme.accent"></i>
+                    <i [style.background]="p.theme.text"></i>
+                  </span>
+                  <span class="preset-name">{{ t(p.i18nKey) }}</span>
+                </button>
+              }
+            </div>
+          </section>
+        }
+
+        <section class="cust-section">
+          <h5>{{ t('themeCustom.image') }}</h5>
+          @if (bgDraft().image; as img) {
+            <div class="img-preview">
+              <img [src]="img" alt="" />
+              <button class="img-remove" (click)="removeImage()">
+                <span class="material-icons">delete_outline</span>
+                {{ t('themeCustom.removeImage') }}
+              </button>
+            </div>
+            <label class="opacity-row">
+              <span class="opacity-name">{{ t('themeCustom.imageOpacity') }}</span>
+              <input
+                class="opacity-slider"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                [value]="bgDraft().opacity"
+                (input)="onImageOpacity($event)"
+              />
+              <span class="opacity-value">{{ imageOpacityLabel() }}</span>
+            </label>
+          } @else {
+            <label class="upload-btn">
+              <span class="material-icons">image</span>
+              {{ t('themeCustom.uploadImage') }}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/jpg"
+                (change)="onFileSelected($event)"
+                hidden
+              />
+            </label>
+            <p class="hint">{{ t('themeCustom.uploadHint') }}</p>
+          }
+          @if (errorMsg(); as msg) {
+            <div class="error-msg">{{ t(msg) }}</div>
+          }
+        </section>
+
+        <div class="modal-actions">
+          @if (showCustomize()) {
+            <button class="btn-reset" (click)="resetDraft()">
+              <span class="material-icons">restart_alt</span>
+              {{ t('themeCustom.reset') }}
+            </button>
+          }
+          <button class="btn-save" (click)="saveModal()">
+            <span class="material-icons">check</span>
+            {{ t('themeCustom.save') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+}

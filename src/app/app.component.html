@@ -22,6 +22,7 @@
         <span class="install-label">{{ t('common.install') }}</span>
       </button>
     }
+    <app-theme-customizer [activeTheme]="resolveTheme()" />
     <div class="lang-select" role="group" [attr.aria-label]="t('header.language')">
       <span class="material-icons">translate</span>
       <select
@@ -59,6 +60,14 @@
         [title]="t('header.themeDynamic')"
       >
         <span class="material-icons">auto_awesome</span>
+      </button>
+      <button
+        class="theme-opt"
+        [class.active]="resolveTheme() === 'custom'"
+        (click)="setTheme('custom')"
+        [title]="t('header.themeCustom')"
+      >
+        <span class="material-icons">palette</span>
       </button>
     </div>
   </header>

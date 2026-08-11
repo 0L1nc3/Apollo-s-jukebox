@@ -1,4 +1,6 @@
 import { LanguageCode, PlayMode, SortField, SortDirection, ThemeName, VizMode } from '../models/song.model';
+import { CustomTheme } from '../models/custom-theme.model';
+import { BackgroundConfig } from '../models/background.model';
 import { PanelLayout } from '../panel-layout.util';
 
 export interface IPreferencesService {
@@ -6,6 +8,10 @@ export interface IPreferencesService {
   saveLanguage(lang: LanguageCode): void;
   loadTheme(): ThemeName | null;
   saveTheme(t: ThemeName): void;
+  loadCustomTheme(): CustomTheme | null;
+  saveCustomTheme(theme: CustomTheme): void;
+  loadBackgroundConfig(): BackgroundConfig;
+  saveBackgroundConfig(config: BackgroundConfig): void;
   loadVolume(): number | null;
   saveVolume(v: number): void;
   loadPlayMode(): PlayMode | null;

@@ -28,7 +28,7 @@ export interface Song {
 export type SortField = 'title' | 'artist' | 'album' | 'year' | 'genre' | 'duration';
 export type SortDirection = 'asc' | 'desc';
 export type PlayMode = 'sequential' | 'random' | 'loop' | 'loop-one';
-export type ThemeName = 'dark' | 'light' | 'dynamic';
+export type ThemeName = 'dark' | 'light' | 'dynamic' | 'custom';
 export type VizMode = 'bars' | 'line' | 'radial' | 'blocks';
 export type LanguageCode = 'en' | 'es' | 'pt' | 'fr' | 'ja' | 'ko';
 export type LyricsMode = 'original' | 'translated';

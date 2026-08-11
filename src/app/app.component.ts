@@ -12,11 +12,14 @@ import { IPersistenceStore } from './interfaces/persistence-store.interface';
 import { IColorPaletteService } from './interfaces/color-palette.interface';
 import { IPreferencesService } from './interfaces/preferences.interface';
 import { IPwaService } from './interfaces/pwa.interface';
+import { ICustomThemeService } from './interfaces/custom-theme.interface';
+import { IBackgroundService } from './interfaces/background.interface';
 import { IUiI18nService } from './i18n/i18n.interface';
 import { Song, PlayMode, ThemeName, LanguageCode } from './models/song.model';
 import { LANGUAGES } from './models/language.model';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
+import { ThemeCustomizerComponent } from './components/theme-customizer/theme-customizer.component';
 import { adjustPanelWidths, PANEL_DEFAULTS } from './panel-layout.util';
 import {
   AUDIO_PLAYER,
@@ -24,6 +27,8 @@ import {
   SONG_REPOSITORY,
   PERSISTENCE_STORE,
   COLOR_PALETTE_SERVICE,
+  CUSTOM_THEME_SERVICE,
+  BACKGROUND_SERVICE,
   PREFERENCES_SERVICE,
   PWA_SERVICE,
   UI_I18N,
@@ -39,6 +44,7 @@ import {
     SongListComponent,
     SpectrogramComponent,
     LyricsDisplayComponent,
+    ThemeCustomizerComponent,
   ],
   templateUrl: 'app.component.html',
   styleUrls: ['app.component.scss'],
@@ -49,6 +55,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
   protected songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private colorPalette = inject<IColorPaletteService>(COLOR_PALETTE_SERVICE);
+  private customTheme = inject<ICustomThemeService>(CUSTOM_THEME_SERVICE);
+  private background = inject<IBackgroundService>(BACKGROUND_SERVICE);
   private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
   private pwa = inject<IPwaService>(PWA_SERVICE);
   private ui = inject<IUiI18nService>(UI_I18N);
@@ -70,6 +78,7 @@ export class AppComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     const savedTheme = this.preferences.loadTheme();
     if (savedTheme) this.setTheme(savedTheme);
+    else this.background.apply(this.resolveTheme());
 
     const savedVolume = this.preferences.loadVolume();
     if (savedVolume !== null) this.player.setVolume(savedVolume);
@@ -228,9 +237,9 @@ export class AppComponent implements OnInit, OnDestroy {
     return this.resolveTheme() === 'dark';
   }
 
-  resolveTheme(): string {
+  resolveTheme(): ThemeName {
     const active = document.documentElement.getAttribute('data-theme');
-    return active ? active : 'dark';
+    return (active as ThemeName) || 'dark';
   }
 
   setTheme(theme: ThemeName): void {
@@ -238,10 +247,16 @@ export class AppComponent implements OnInit, OnDestroy {
     document.documentElement.setAttribute('data-theme', theme);
     this.preferences.saveTheme(theme);
     if (theme === 'dynamic') {
+      this.customTheme.clear();
       this.applyDynamicPalette(this.activeSong);
+    } else if (theme === 'custom') {
+      this.colorPalette.clear();
+      this.customTheme.apply(this.customTheme.loadStored());
     } else {
+      this.customTheme.clear();
       this.colorPalette.clear();
     }
+    this.background.apply(theme);
   }
 
   private activeSong: Song | null = null;
@@ -260,10 +275,12 @@ export class AppComponent implements OnInit, OnDestroy {
     const cover = song?.coverUrl;
     if (!cover) {
       this.colorPalette.clear();
+      this.background.apply('dynamic');
       return;
     }
     if (song?.palette) {
       this.colorPalette.apply(song.palette);
+      this.background.apply('dynamic');
       return;
     }
     this.colorPalette
@@ -273,12 +290,16 @@ export class AppComponent implements OnInit, OnDestroy {
         if (this.resolveTheme() !== 'dynamic') return;
         if (this.activeSong?.id !== song?.id) return;
         this.colorPalette.apply(palette);
+        this.background.apply('dynamic');
         if (song) void this.persistence.updateSongMeta(song.id, { palette });
       })
       .catch(() => {
         if (request !== this.paletteRequest) return;
         if (this.resolveTheme() !== 'dynamic') return;
-        if (this.activeSong?.id === song?.id) this.colorPalette.clear();
+        if (this.activeSong?.id === song?.id) {
+          this.colorPalette.clear();
+          this.background.apply('dynamic');
+        }
       });
   }
   progress(): number {
