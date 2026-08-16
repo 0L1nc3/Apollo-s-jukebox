@@ -1,0 +1,10 @@
+services:
+  apollo-jukebox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: apollo-jukebox:local
+    container_name: apollo-jukebox
+    ports:
+      - "935:80"
+    restart: "no"
