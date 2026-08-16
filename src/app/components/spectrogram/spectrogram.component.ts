@@ -16,6 +16,8 @@ import { Song, VizMode } from '../../models/song.model';
 import { VizRenderer } from '../../services/spectrogram/viz-renderer';
 import type { VizPalette } from '../../services/spectrogram/viz-renderer';
 import { MetadataCacheService } from '../../services/metadata-cache.service';
+import { TagEmbeddingService } from '../../services/tag-embedding.service';
+import { readImageFile } from '../../utils/image.util';
 import {
   clampCoverHeight,
   COVER_DEFAULT_PERCENT,
@@ -47,12 +49,15 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   canvasRef!: ElementRef<HTMLCanvasElement>;
   @ViewChild('coverCanvas', { static: true })
   coverCanvasRef!: ElementRef<HTMLCanvasElement>;
+  @ViewChild('coverEmbedInput')
+  coverEmbedInputRef?: ElementRef<HTMLInputElement>;
 
   private analyzer = inject<IAudioAnalyzer>(AUDIO_ANALYZER);
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private prefs = inject<IPreferencesService>(PREFERENCES_SERVICE);
   private i18n = inject<IUiI18nService>(UI_I18N);
   private metaCache = inject(MetadataCacheService);
+  private tagEmbed = inject(TagEmbeddingService);
 
   vizMode: VizMode = this.prefs.loadVizMode() ?? 'bars';
   vizEnabled = this.prefs.loadVizEnabled() ?? true;
@@ -100,6 +105,25 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     return this.i18n.t('viz.retryCover');
   }
 
+  get coverUploadTitle(): string {
+    return this.i18n.t(this.hasCover() ? 'viz.changeCover' : 'viz.addCover');
+  }
+
+  get coverEmbedTitle(): string {
+    return this.i18n.t('viz.embedCover');
+  }
+
+  private async requestWritePermission(): Promise<boolean> {
+    const song = this.currentSong;
+    if (!song?.fileHandle) return false;
+    try {
+      const res = await (song.fileHandle as any).requestPermission({ mode: 'readwrite' });
+      return res === 'granted';
+    } catch {
+      return false;
+    }
+  }
+
   get currentSong$() {
     return this.player.currentSong$;
   }
@@ -109,6 +133,10 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
 
   coverLoaded = false;
   coverRetrying = false;
+  coverUploading = false;
+  coverEmbedding = false;
+  coverError: string | null = null;
+  coverOk: string | null = null;
   private currentSong: Song | null = null;
   private currentCover: { url: string; image: HTMLImageElement } | null = null;
   private pendingCoverUrl: string | null = null;
@@ -288,6 +316,70 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
       }
     } finally {
       this.coverRetrying = false;
+    }
+  }
+
+  async onCoverFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || !this.currentSong) return;
+    this.coverUploading = true;
+    this.coverError = null;
+    this.coverOk = null;
+    try {
+      await this.metaCache.setCustomCover(this.currentSong, file);
+      this.renderCover(this.currentSong);
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      this.coverError =
+        code === 'too-large'
+          ? this.i18n.t('viz.coverTooLarge')
+          : this.i18n.t('viz.coverInvalid');
+    } finally {
+      this.coverUploading = false;
+    }
+  }
+
+  onEmbedCoverClick(): void {
+    this.coverEmbedInputRef?.nativeElement.click();
+  }
+
+  async onCoverEmbedSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || !this.currentSong) return;
+    const canWriteDisk = await this.requestWritePermission();
+    if (!window.confirm(this.i18n.t('viz.embedCoverConfirm'))) {
+      return;
+    }
+    this.coverEmbedding = true;
+    this.coverError = null;
+    this.coverOk = null;
+    try {
+      const image = await readImageFile(file);
+      const result = await this.tagEmbed.embedCover(this.currentSong, image, canWriteDisk);
+      if (result.status === 'error') {
+        this.coverError = this.i18n.t('viz.embedCoverFail');
+        return;
+      }
+      const updated = await this.metaCache.refreshCover(this.currentSong);
+      if (updated) {
+        this.currentSong = updated;
+        this.renderCover(updated);
+      }
+      this.coverOk = this.i18n.t(
+        result.status === 'downloaded' ? 'viz.embedCoverDownloaded' : 'viz.embedCoverDone',
+      );
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      this.coverError =
+        code === 'too-large'
+          ? this.i18n.t('viz.coverTooLarge')
+          : this.i18n.t('viz.coverInvalid');
+    } finally {
+      this.coverEmbedding = false;
     }
   }
 

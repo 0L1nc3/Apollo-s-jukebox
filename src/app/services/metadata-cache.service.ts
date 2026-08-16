@@ -3,10 +3,19 @@ import { Subscription, debounceTime } from 'rxjs';
 import { ISongRepository } from '../interfaces/song-repository.interface';
 import { IMetadataService } from '../interfaces/metadata-service.interface';
 import { IPersistenceStore } from '../interfaces/persistence-store.interface';
+import { IColorPaletteService } from '../interfaces/color-palette.interface';
+import { IBackgroundService } from '../interfaces/background.interface';
 import { MetadataResult } from '../interfaces/metadata-extractor.interface';
-import { SONG_REPOSITORY, METADATA_SERVICE, PERSISTENCE_STORE } from '../interfaces/tokens';
-import { Song, LyricLine } from '../models/song.model';
+import {
+  SONG_REPOSITORY,
+  METADATA_SERVICE,
+  PERSISTENCE_STORE,
+  COLOR_PALETTE_SERVICE,
+  BACKGROUND_SERVICE,
+} from '../interfaces/tokens';
+import { Song, LyricLine, ThemeName } from '../models/song.model';
 import { SongMeta } from './persistence-db';
+import { readImageFile } from '../utils/image.util';
 
 const IDLE_DELAY = 120;
 const MIN_DEBOUNCE_MS = 800;
@@ -16,6 +25,8 @@ export class MetadataCacheService implements OnDestroy {
   private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
   private metadata = inject<IMetadataService>(METADATA_SERVICE);
+  private colorPalette = inject<IColorPaletteService>(COLOR_PALETTE_SERVICE);
+  private background = inject<IBackgroundService>(BACKGROUND_SERVICE);
 
   private songs$ = this.songRepo.songs$;
   private subscription: Subscription | null = null;
@@ -155,6 +166,37 @@ export class MetadataCacheService implements OnDestroy {
       return null;
     } finally {
       this.coverBusy.delete(song.id);
+    }
+  }
+
+  /**
+   * Stores a user-provided cover for a song that has no embedded artwork.
+   * Persists the image bytes in the song metadata store and updates the live
+   * song so the UI reflects it immediately. When the dynamic theme is active,
+   * the color palette is recomputed from the new cover.
+   */
+  async setCustomCover(song: Song, file: File): Promise<void> {
+    const { data, mime } = await readImageFile(file);
+    if (song.coverUrl && song.coverUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(song.coverUrl);
+    }
+    song.coverUrl = URL.createObjectURL(new Blob([data], { type: mime }));
+    song.processed = true;
+    this.songRepo.updateSong(song);
+    await this.persistence.updateSongMeta(song.id, {
+      coverData: data,
+      coverType: mime,
+    });
+    const theme = (document.documentElement.getAttribute('data-theme') as ThemeName) || 'dark';
+    if (theme === 'dynamic') {
+      try {
+        const palette = await this.colorPalette.loadFromUrl(song.coverUrl);
+        this.colorPalette.apply(palette);
+        this.background.apply('dynamic');
+        await this.persistence.updateSongMeta(song.id, { palette });
+      } catch {
+        /* keep the previous palette */
+      }
     }
   }
 

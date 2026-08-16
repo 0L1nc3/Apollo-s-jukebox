@@ -75,7 +75,7 @@
   <div class="controls-bar">
     <div class="np-wrap">
       @if (currentSong$ | async; as song) {
-        <span class="np-title">{{ song.title || song.fileName }}</span>
+        <span class="np-title" [title]="song.title || song.fileName">{{ song.title || song.fileName }}</span>
         <span class="np-sep">—</span>
         <span class="np-artist">{{ song.artist || '—' }}</span>
       } @else {

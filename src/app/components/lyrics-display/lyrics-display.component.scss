@@ -58,6 +58,22 @@
 .change-btn .material-icons {
   font-size: var(--font-lg);
 }
+.embed-msg {
+  margin: 0.3rem 0 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  font-size: var(--font-xs);
+}
+.embed-msg.ok {
+  background: var(--brand-tint-2);
+  color: var(--brand-text);
+  border: 1px solid var(--border-brand);
+}
+.embed-msg.error {
+  background: rgba(var(--rgb-danger, 200, 30, 30), 0.12);
+  color: rgb(var(--rgb-danger, 200, 30, 30));
+  border: 1px solid rgba(var(--rgb-danger, 200, 30, 30), 0.5);
+}
 @media (max-width: 767px) {
   .change-label {
     display: none;

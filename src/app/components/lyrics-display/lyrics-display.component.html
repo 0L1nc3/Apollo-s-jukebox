@@ -8,6 +8,15 @@
         >
         <button
           class="change-btn"
+          (click)="embedLyrics()"
+          [disabled]="embeddingLyrics()"
+          [title]="t('lyrics.embed')"
+        >
+          <span class="material-icons">{{ embeddingLyrics() ? 'hourglass_top' : 'save' }}</span>
+          <span class="change-label">{{ t('lyrics.embed') }}</span>
+        </button>
+        <button
+          class="change-btn"
           (click)="openPicker()"
           [title]="t('lyrics.change')"
         >
@@ -15,6 +24,12 @@
           <span class="change-label">{{ t('lyrics.change') }}</span>
         </button>
       </div>
+      @if (embedErr()) {
+        <div class="embed-msg error" role="alert">{{ embedErr() }}</div>
+      }
+      @if (embedMsg()) {
+        <div class="embed-msg ok" role="status">{{ embedMsg() }}</div>
+      }
     }
   </div>
 

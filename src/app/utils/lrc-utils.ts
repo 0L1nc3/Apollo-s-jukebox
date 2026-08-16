@@ -30,3 +30,21 @@ export function formatTime(s: number): string {
   const sec = Math.floor(s % 60);
   return `${m}:${sec.toString().padStart(2, '0')}`;
 }
+
+/** Serializes timed lyrics back into a standard `[mm:ss.xx]text` LRC string. */
+export function serializeLRC(lines: LyricLine[]): string {
+  return lines
+    .slice()
+    .sort((a, b) => a.time - b.time)
+    .map((line) => {
+      const total = Math.max(0, line.time || 0);
+      const min = Math.floor(total / 60);
+      const sec = Math.floor(total % 60);
+      const cs = Math.round((total - Math.floor(total)) * 100);
+      const stamp = `[${min.toString().padStart(2, '0')}:${sec
+        .toString()
+        .padStart(2, '0')}.${cs.toString().padStart(2, '0')}]`;
+      return `${stamp}${line.text ?? ''}`;
+    })
+    .join('\n');
+}

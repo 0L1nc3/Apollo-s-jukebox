@@ -45,7 +45,7 @@ export class FileLoaderComponent implements OnInit {
       return;
     }
     if (folder.handle) {
-      (folder.handle as any)?.requestPermission?.({ mode: 'read' });
+      (folder.handle as any)?.requestPermission?.({ mode: 'readwrite' });
       const pairs = await this.catalog.collectFromHandle(
         folder.handle,
         folder.catalog,
@@ -62,13 +62,18 @@ export class FileLoaderComponent implements OnInit {
   }
 
   private async loadFolder(): Promise<void> {
-    const picker = (window as unknown as { showDirectoryPicker?: () => Promise<FileSystemDirectoryHandle> })
-      .showDirectoryPicker;
+    const picker = (
+      window as unknown as {
+        showDirectoryPicker?: (options?: {
+          mode?: 'readwrite';
+        }) => Promise<FileSystemDirectoryHandle>;
+      }
+    ).showDirectoryPicker;
     if (typeof picker === 'function') {
       try {
         this.loading.set(true);
-        const handle = await picker();
-        (handle as any)?.requestPermission?.({ mode: 'read' });
+        const handle = await picker({ mode: 'readwrite' });
+        (handle as any)?.requestPermission?.({ mode: 'readwrite' });
         const pairs = await this.catalog.collectFromHandle(handle);
         const songs = this.catalog.buildSongsFromHandle(pairs);
         await this.apply(songs, {

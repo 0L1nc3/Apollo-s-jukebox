@@ -26,6 +26,7 @@ import {
 import { Song, LyricLine, LyricsMode, LanguageCode } from '../../models/song.model';
 import { LANGUAGES } from '../../models/language.model';
 import { LyricsOption, LyricsResult, LyricsQuery } from '../../interfaces/lyrics-provider.interface';
+import { TagEmbeddingService } from '../../services/tag-embedding.service';
 import { Subscription } from 'rxjs';
 
 @Component({
@@ -40,6 +41,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   private lyricsService = inject<ILyricsService>(LYRICS_SERVICE);
   private translation = inject<ITranslationService>(TRANSLATION_SERVICE);
   private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
+  private tagEmbed = inject(TagEmbeddingService);
   protected i18n = inject<IUiI18nService>(UI_I18N);
   @ViewChild('lyricsBody', { static: false })
   lyricsBodyRef?: ElementRef<HTMLElement>;
@@ -64,6 +66,9 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   pickerError = signal('');
   candidates = signal<LyricsOption[]>([]);
   selecting = signal(false);
+  embeddingLyrics = signal(false);
+  embedMsg = signal<string | null>(null);
+  embedErr = signal<string | null>(null);
 
   private subs: Subscription[] = [];
   private autoSearchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -153,6 +158,45 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
 
   searchLyricsOnline(): void {
     void this.searchLyrics();
+  }
+
+  async embedLyrics(): Promise<void> {
+    const song = this.currentSong;
+    if (!song) return;
+    const canWriteDisk = await this.requestWritePermission();
+    if (!window.confirm(this.t('lyrics.embedConfirm'))) {
+      return;
+    }
+    this.embeddingLyrics.set(true);
+    this.embedMsg.set(null);
+    this.embedErr.set(null);
+    try {
+      const result = await this.tagEmbed.embedLyrics(song, canWriteDisk);
+      if (result.status === 'skip') {
+        this.embedErr.set(this.t('lyrics.embedNone'));
+      } else if (result.status === 'error') {
+        this.embedErr.set(this.t('lyrics.embedFail'));
+      } else {
+        this.embedMsg.set(
+          this.t(result.status === 'downloaded' ? 'lyrics.embedDownloaded' : 'lyrics.embedDone'),
+        );
+      }
+    } catch {
+      this.embedErr.set(this.t('lyrics.embedFail'));
+    } finally {
+      this.embeddingLyrics.set(false);
+    }
+  }
+
+  private async requestWritePermission(): Promise<boolean> {
+    const song = this.currentSong;
+    if (!song?.fileHandle) return false;
+    try {
+      const res = await (song.fileHandle as any).requestPermission({ mode: 'readwrite' });
+      return res === 'granted';
+    } catch {
+      return false;
+    }
   }
 
   private scheduleSearch(): void {
