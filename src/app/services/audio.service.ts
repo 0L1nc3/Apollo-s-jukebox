@@ -121,7 +121,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     });
   }
 
-  private async resolveFile(song: Song): Promise<File | null> {
+  async resolveFile(song: Song): Promise<File | null> {
     if (song.file) return song.file;
     if (song.fileHandle) {
       try {

@@ -1,0 +1,208 @@
+<button
+  class="batch-btn"
+  (click)="openModal()"
+  [title]="t('batch.title')"
+  [attr.aria-label]="t('batch.title')"
+>
+  <span class="material-icons">playlist_add</span>
+</button>
+
+@if (open()) {
+  <div class="batch-modal-backdrop" (click)="closeModal()">
+    <div
+      class="batch-modal"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="t('batch.title')"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-head">
+        <h4>{{ t('batch.title') }}</h4>
+        <button
+          class="modal-close"
+          (click)="closeModal()"
+          [title]="t('batch.close')"
+          [attr.aria-label]="t('batch.close')"
+        >
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="filter-row">
+          <div class="seg">
+            <button [class.active]="filterMode() === 'all'" (click)="setFilterMode('all')">
+              {{ t('batch.filterAll') }}
+            </button>
+            <button
+              [class.active]="filterMode() === 'artist'"
+              (click)="setFilterMode('artist')"
+            >
+              {{ t('batch.filterArtist') }}
+            </button>
+            <button
+              [class.active]="filterMode() === 'album'"
+              (click)="setFilterMode('album')"
+            >
+              {{ t('batch.filterAlbum') }}
+            </button>
+          </div>
+          @if (filterMode() === 'artist') {
+            <select [value]="filterValue()" (change)="onFilterValue($event)">
+              <option value="">{{ t('batch.selectArtist') }}</option>
+              @for (a of artists(); track a) {
+                <option [value]="a">{{ a }}</option>
+              }
+            </select>
+          }
+          @if (filterMode() === 'album') {
+            <select [value]="filterValue()" (change)="onFilterValue($event)">
+              <option value="">{{ t('batch.selectAlbum') }}</option>
+              @for (al of albums(); track al) {
+                <option [value]="al">{{ al }}</option>
+              }
+            </select>
+          }
+          <input
+            class="search"
+            type="search"
+            [value]="search()"
+            (input)="onSearch($event)"
+            [placeholder]="t('batch.searchPlaceholder')"
+          />
+          <label class="embed-filter">
+            <span>{{ t('batch.embedFilter') }}</span>
+            <select [value]="embedFilter()" (change)="setEmbedFilter($any($event.target).value)">
+              <option value="all">{{ t('batch.embedAll') }}</option>
+              <option value="without">{{ t('batch.embedWithout') }}</option>
+              <option value="with">{{ t('batch.embedWith') }}</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="select-row">
+          <button
+            class="fetch-all"
+            (click)="fetchAllFromApi()"
+            [disabled]="fetchingAll() || fetchableCount() === 0"
+          >
+            @if (fetchingAll()) {
+              <span class="material-icons spin">autorenew</span>
+            }
+            {{ t('batch.fetchAll') }}
+          </button>
+          <label class="bulk-select">
+            <span>{{ t('batch.bulkLabel') }}</span>
+            <select (change)="applyBulk($any($event.target).value)">
+              <option value="all">{{ t('batch.selectAll') }}</option>
+              <option value="none">{{ t('batch.selectNone') }}</option>
+              <option value="sync">{{ t('batch.selectSync') }}</option>
+            </select>
+          </label>
+          <button (click)="selectAllVisible()" [disabled]="eligible().length === 0">
+            {{ t('batch.selectAll') }}
+          </button>
+          <button (click)="selectNone()" [disabled]="selectedIds().size === 0">
+            {{ t('batch.selectNone') }}
+          </button>
+          <span class="count">{{ t('batch.selectedCount', { count: selectedCount() }) }}</span>
+        </div>
+        @if (fetchingAll()) {
+          <p class="fetch-state">
+            {{ t('batch.fetching') }} {{ fetchProgress().done }}/{{ fetchProgress().total }}
+          </p>
+        } @else if (fetchApplied() > 0) {
+          <p class="fetch-state">{{ t('batch.fetchDone', { count: fetchApplied() }) }}</p>
+        }
+
+        <div class="song-list">
+          @for (song of visibleSongs(); track song.id) {
+            <div class="song-row" [class.disabled]="!hasLyrics(song)">
+              <label class="row-check">
+                <input
+                  type="checkbox"
+                  [checked]="selectedIds().has(song.id)"
+                  (change)="toggleSelect(song.id)"
+                  [disabled]="!hasLyrics(song)"
+                />
+              </label>
+              <div class="row-main">
+                <div class="row-meta">
+                  <span class="row-title">{{ song.title || song.fileName }}</span>
+                  <span class="row-artist">{{ song.artist || '—' }}</span>
+                  @if (song.album) {
+                    <span class="row-album">{{ song.album }}</span>
+                  }
+                </div>
+                <pre class="row-preview">{{ previewOf(song) }}</pre>
+                <div class="row-actions">
+                  @if (hasLyrics(song)) {
+                    <button class="row-change" (click)="changeLyrics(song)">
+                      <span class="material-icons">swap_horiz</span>
+                      {{ t('batch.changeLyrics') }}
+                    </button>
+                  } @else {
+                    <span class="row-nolyrics">{{ t('batch.noLyrics') }}</span>
+                  }
+                </div>
+
+                @if (editingId() === song.id) {
+                  <div class="picker">
+                    @if (pickerLoading()) {
+                      <p class="picker-msg">{{ t('batch.pickerLoading') }}</p>
+                    } @else if (pickerError()) {
+                      <p class="picker-msg error">{{ t('batch.pickerError') }}</p>
+                    } @else if (candidates().length === 0) {
+                      <p class="picker-msg">{{ t('batch.pickerEmpty') }}</p>
+                    } @else {
+                      <ul class="cand-list">
+                        @for (opt of candidates(); track $index) {
+                          <li>
+                            <span class="cand-meta"
+                              >{{ opt.artist || song.artist }} — {{ opt.title || song.title }}</span
+                            >
+                            <button (click)="pickOption(song, opt)">{{ t('batch.choose') }}</button>
+                          </li>
+                        }
+                      </ul>
+                    }
+                    <button class="picker-cancel" (click)="cancelPicker()">
+                      {{ t('batch.cancel') }}
+                    </button>
+                  </div>
+                }
+
+                @if (started() && results().has(song.id)) {
+                  <span class="row-status" [class]="'st-' + statusKey(results().get(song.id))">
+                    {{ t('batch.status' + statusKey(results().get(song.id))) }}
+                  </span>
+                }
+              </div>
+            </div>
+          } @empty {
+            <p class="empty">{{ t('songlist.emptyNoSongs') }}</p>
+          }
+        </div>
+
+        @if (started()) {
+          <p class="summary">
+            {{ t('batch.summary', { written: summary().written, downloaded: summary().downloaded, errors: summary().errors }) }}
+          </p>
+        }
+      </div>
+
+      <div class="modal-actions">
+        @if (processing()) {
+          <span class="progress">
+            <span class="material-icons spin">autorenew</span>
+            {{ t('batch.processing') }} {{ progress().done }}/{{ progress().total }}
+          </span>
+        }
+        <button class="btn-start" (click)="start()" [disabled]="!canStart()">
+          <span class="material-icons">done_all</span>
+          {{ t('batch.start') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

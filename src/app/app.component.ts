@@ -5,6 +5,7 @@ import { FileLoaderComponent } from './components/file-loader/file-loader.compon
 import { SongListComponent } from './components/song-list/song-list.component';
 import { SpectrogramComponent } from './components/spectrogram/spectrogram.component';
 import { LyricsDisplayComponent } from './components/lyrics-display/lyrics-display.component';
+import { LyricsBatchEmbedComponent } from './components/lyrics-batch-embed/lyrics-batch-embed.component';
 import { IAudioPlayer } from './interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from './interfaces/playback-orchestrator.interface';
 import { ISongRepository } from './interfaces/song-repository.interface';
@@ -45,6 +46,7 @@ import {
     SpectrogramComponent,
     LyricsDisplayComponent,
     ThemeCustomizerComponent,
+    LyricsBatchEmbedComponent,
   ],
   templateUrl: 'app.component.html',
   styleUrls: ['app.component.scss'],

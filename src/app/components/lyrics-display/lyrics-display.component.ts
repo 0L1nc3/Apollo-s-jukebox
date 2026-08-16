@@ -26,6 +26,8 @@ import {
 import { Song, LyricLine, LyricsMode, LanguageCode } from '../../models/song.model';
 import { LANGUAGES } from '../../models/language.model';
 import { LyricsOption, LyricsResult, LyricsQuery } from '../../interfaces/lyrics-provider.interface';
+import { buildLyricsQuery, prefillQueryFields } from '../../utils/lyrics-query';
+import { readEmbeddedLyrics } from '../../utils/embedded-lyrics';
 import { TagEmbeddingService } from '../../services/tag-embedding.service';
 import { Subscription } from 'rxjs';
 
@@ -65,6 +67,10 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   pickerLoading = signal(false);
   pickerError = signal('');
   candidates = signal<LyricsOption[]>([]);
+  qArtist = signal('');
+  qTitle = signal('');
+  qAlbum = signal('');
+  queryEditOpen = signal(false);
   selecting = signal(false);
   embeddingLyrics = signal(false);
   embedMsg = signal<string | null>(null);
@@ -72,6 +78,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
 
   private subs: Subscription[] = [];
   private autoSearchTimer: ReturnType<typeof setTimeout> | null = null;
+  private embedTimer: ReturnType<typeof setTimeout> | null = null;
   private searchSeq = 0;
   private translationSeq = 0;
   private currentSongId: string | null = null;
@@ -108,6 +115,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
           return;
         }
         this.renderSongLyrics(song);
+        void this.checkEmbeddedLyrics(song);
         this.refreshMode();
       }),
     );
@@ -168,23 +176,42 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.embeddingLyrics.set(true);
-    this.embedMsg.set(null);
-    this.embedErr.set(null);
+    this.flashEmbed();
     try {
       const result = await this.tagEmbed.embedLyrics(song, canWriteDisk);
       if (result.status === 'skip') {
-        this.embedErr.set(this.t('lyrics.embedNone'));
+        this.flashEmbed(undefined, this.t('lyrics.embedNone'));
       } else if (result.status === 'error') {
-        this.embedErr.set(this.t('lyrics.embedFail'));
+        this.flashEmbed(undefined, this.t('lyrics.embedFail'));
       } else {
-        this.embedMsg.set(
+        song.embeddedLyrics = result.status === 'written';
+        void this.persistence
+          .updateSongMeta(song.id, { embeddedLyrics: song.embeddedLyrics })
+          .catch(() => {});
+        this.flashEmbed(
           this.t(result.status === 'downloaded' ? 'lyrics.embedDownloaded' : 'lyrics.embedDone'),
         );
       }
     } catch {
-      this.embedErr.set(this.t('lyrics.embedFail'));
+      this.flashEmbed(undefined, this.t('lyrics.embedFail'));
     } finally {
       this.embeddingLyrics.set(false);
+    }
+  }
+
+  private flashEmbed(msg?: string, err?: string): void {
+    if (this.embedTimer) {
+      clearTimeout(this.embedTimer);
+      this.embedTimer = null;
+    }
+    this.embedMsg.set(msg ?? null);
+    this.embedErr.set(err ?? null);
+    if (msg ?? err) {
+      this.embedTimer = setTimeout(() => {
+        this.embedMsg.set(null);
+        this.embedErr.set(null);
+        this.embedTimer = null;
+      }, 4000);
     }
   }
 
@@ -232,15 +259,26 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     this.searchError.set(this.i18n.t('lyrics.errorTitle'));
   }
 
+  private async checkEmbeddedLyrics(song: Song): Promise<void> {
+    const seq = this.searchSeq;
+    const file = await this.player.resolveFile(song);
+    if (this.currentSongId !== song.id || this.searchSeq !== seq) return;
+    if (!file) return;
+    const embedded = await readEmbeddedLyrics(file);
+    if (this.currentSongId !== song.id || this.searchSeq !== seq) return;
+    if (!embedded) return;
+    if (this.autoSearchTimer) {
+      clearTimeout(this.autoSearchTimer);
+      this.autoSearchTimer = null;
+    }
+    this.applyOriginal(
+      { raw: embedded.raw, timings: embedded.timings, source: this.t('lyrics.sourceEmbedded') },
+      song,
+    );
+  }
+
   private songQuery(song: Song): LyricsQuery {
-    return {
-      artist: song.artist ?? '',
-      title: song.title ?? song.fileName,
-      album: song.album,
-      duration: song.duration,
-      fileName: song.fileName,
-      mode: 'original',
-    };
+    return buildLyricsQuery(song);
   }
 
   private renderSongLyrics(song: Song | null): void {
@@ -316,30 +354,6 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     });
   }
 
-  uploadLyrics(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input?.files?.[0];
-    if (!file || !this.currentSong) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const content = reader.result as string;
-      const song = this.currentSong!;
-      const parsed = this.lyricsService.parseLRC(content);
-      song.lyricsRaw = content;
-      if (parsed.length > 0) {
-        song.lrcTimings = parsed;
-      } else {
-        song.lrcTimings = [];
-      }
-      this.renderSongLyrics(song);
-      this.persistLyrics(song.id, content, parsed);
-      if (this.lyricsMode() === 'translated') {
-        void this.translateActive(song.id);
-      }
-    };
-    reader.readAsText(file);
-  }
-
   openPicker(): void {
     const song = this.currentSong;
     if (!song || this.showPicker()) return;
@@ -347,7 +361,40 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     this.pickerLoading.set(true);
     this.pickerError.set('');
     this.candidates.set([]);
+    this.queryEditOpen.set(false);
+    const pf = prefillQueryFields(song);
+    this.qArtist.set(pf.artist);
+    this.qTitle.set(pf.title);
+    this.qAlbum.set(pf.album);
     void this.lyricsService.searchLyricsCandidates(this.songQuery(song)).then(
+      (options) => {
+        if (!this.showPicker()) return;
+        this.candidates.set(options);
+        this.pickerLoading.set(false);
+      },
+      () => {
+        if (!this.showPicker()) return;
+        this.pickerLoading.set(false);
+        this.pickerError.set(this.t('lyrics.changeError'));
+      },
+    );
+  }
+
+  searchWithCustomQuery(): void {
+    const song = this.currentSong;
+    if (!song || this.pickerLoading()) return;
+    const query: LyricsQuery = {
+      artist: this.qArtist().trim(),
+      title: this.qTitle().trim(),
+      album: this.qAlbum().trim() || undefined,
+      duration: song.duration,
+      fileName: song.fileName,
+      mode: 'original',
+    };
+    this.pickerLoading.set(true);
+    this.pickerError.set('');
+    this.queryEditOpen.set(false);
+    void this.lyricsService.searchLyricsCandidates(query).then(
       (options) => {
         if (!this.showPicker()) return;
         this.candidates.set(options);
@@ -412,6 +459,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.autoSearchTimer) clearTimeout(this.autoSearchTimer);
+    if (this.embedTimer) clearTimeout(this.embedTimer);
     this.langEffect.destroy();
     this.subs.forEach((s) => s.unsubscribe());
   }

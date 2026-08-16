@@ -23,6 +23,7 @@ export interface Song {
   palette?: ColorPalette;
   lyricsRaw?: string;
   lrcTimings?: LyricLine[];
+  embeddedLyrics?: boolean;
 }
 
 export type SortField = 'title' | 'artist' | 'album' | 'year' | 'genre' | 'duration';

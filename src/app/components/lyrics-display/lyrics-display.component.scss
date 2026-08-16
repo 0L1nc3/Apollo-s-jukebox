@@ -551,3 +551,34 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.query-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border-brand);
+  border-radius: 10px;
+  background: var(--brand-tint-soft);
+}
+
+.qe-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-sm);
+  color: var(--text-soft);
+}
+
+.qe-field input {
+  background: var(--bg-raised);
+  color: var(--text-highest);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.qe-search {
+  align-self: flex-start;
+}

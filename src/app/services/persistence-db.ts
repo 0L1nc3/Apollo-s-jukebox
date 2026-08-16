@@ -27,6 +27,7 @@ export interface SongMeta {
   coverType?: string;
   lyricsRaw?: string;
   lrcTimings?: LyricLine[];
+  embeddedLyrics?: boolean;
   palette?: ColorPalette;
 }
 

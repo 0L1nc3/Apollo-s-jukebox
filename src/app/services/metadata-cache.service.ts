@@ -67,6 +67,7 @@ export class MetadataCacheService implements OnDestroy {
     }
     if (meta.lyricsRaw) copy.lyricsRaw = meta.lyricsRaw;
     if (meta.lrcTimings) copy.lrcTimings = meta.lrcTimings;
+    if (meta.embeddedLyrics) copy.embeddedLyrics = meta.embeddedLyrics;
     if (meta.palette) copy.palette = meta.palette;
     copy.processed = true;
     return copy;
@@ -215,6 +216,7 @@ export class MetadataCacheService implements OnDestroy {
         coverType: meta.coverFormat,
         lyricsRaw: song.lyricsRaw,
         lrcTimings: song.lrcTimings as LyricLine[] | undefined,
+        embeddedLyrics: song.embeddedLyrics,
         palette: song.palette,
       });
     } catch {

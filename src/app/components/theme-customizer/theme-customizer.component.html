@@ -37,7 +37,7 @@
                   <span class="color-name">{{ t(row.i18nKey) }}</span>
                   <input
                     type="color"
-                    [value]="draft()[row.key] ?? ''"
+                    [value]="draft()[row.key] || ''"
                     (input)="onColor(row.key, $event)"
                   />
                   <span class="color-hex">{{ draft()[row.key] }}</span>

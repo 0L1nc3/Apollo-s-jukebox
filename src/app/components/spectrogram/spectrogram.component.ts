@@ -137,6 +137,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   coverEmbedding = false;
   coverError: string | null = null;
   coverOk: string | null = null;
+  private coverTimer: ReturnType<typeof setTimeout> | null = null;
   private currentSong: Song | null = null;
   private currentCover: { url: string; image: HTMLImageElement } | null = null;
   private pendingCoverUrl: string | null = null;
@@ -325,17 +326,18 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     input.value = '';
     if (!file || !this.currentSong) return;
     this.coverUploading = true;
-    this.coverError = null;
-    this.coverOk = null;
+    this.flashCover();
     try {
       await this.metaCache.setCustomCover(this.currentSong, file);
       this.renderCover(this.currentSong);
     } catch (err) {
       const code = (err as { code?: string })?.code;
-      this.coverError =
+      this.flashCover(
+        undefined,
         code === 'too-large'
           ? this.i18n.t('viz.coverTooLarge')
-          : this.i18n.t('viz.coverInvalid');
+          : this.i18n.t('viz.coverInvalid'),
+      );
     } finally {
       this.coverUploading = false;
     }
@@ -355,13 +357,12 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.coverEmbedding = true;
-    this.coverError = null;
-    this.coverOk = null;
+    this.flashCover();
     try {
       const image = await readImageFile(file);
       const result = await this.tagEmbed.embedCover(this.currentSong, image, canWriteDisk);
       if (result.status === 'error') {
-        this.coverError = this.i18n.t('viz.embedCoverFail');
+        this.flashCover(undefined, this.i18n.t('viz.embedCoverFail'));
         return;
       }
       const updated = await this.metaCache.refreshCover(this.currentSong);
@@ -369,15 +370,19 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
         this.currentSong = updated;
         this.renderCover(updated);
       }
-      this.coverOk = this.i18n.t(
-        result.status === 'downloaded' ? 'viz.embedCoverDownloaded' : 'viz.embedCoverDone',
+      this.flashCover(
+        this.i18n.t(
+          result.status === 'downloaded' ? 'viz.embedCoverDownloaded' : 'viz.embedCoverDone',
+        ),
       );
     } catch (err) {
       const code = (err as { code?: string })?.code;
-      this.coverError =
+      this.flashCover(
+        undefined,
         code === 'too-large'
           ? this.i18n.t('viz.coverTooLarge')
-          : this.i18n.t('viz.coverInvalid');
+          : this.i18n.t('viz.coverInvalid'),
+      );
     } finally {
       this.coverEmbedding = false;
     }
@@ -607,12 +612,29 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     this.viz.render(this.ctx, w, h, this.frequencyDataValue, this.isPlayingValue);
   }
 
+  private flashCover(ok?: string, err?: string): void {
+    if (this.coverTimer !== null) {
+      clearTimeout(this.coverTimer);
+      this.coverTimer = null;
+    }
+    this.coverOk = ok ?? null;
+    this.coverError = err ?? null;
+    if (ok ?? err) {
+      this.coverTimer = setTimeout(() => {
+        this.coverOk = null;
+        this.coverError = null;
+        this.coverTimer = null;
+      }, 4000);
+    }
+  }
+
   ngOnDestroy(): void {
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
     if (this.modeLabelTimer !== null) window.clearTimeout(this.modeLabelTimer);
+    if (this.coverTimer !== null) clearTimeout(this.coverTimer);
     if (this.mqMobile && this.mqMobileHandler) {
       this.mqMobile.removeEventListener('change', this.mqMobileHandler);
     }

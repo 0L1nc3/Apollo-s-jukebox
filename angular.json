@@ -55,9 +55,18 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "8kB",
-                  "maximumError": "16kB"
+                  "maximumWarning": "12kB",
+                  "maximumError": "24kB"
                 }
+              ],
+              "allowedCommonJsDependencies": [
+                "base64-js",
+                "ieee754",
+                "debug",
+                "music-metadata/lib/core",
+                "readable-web-to-node-stream",
+                "buffer",
+                "music-metadata-browser"
               ],
               "outputHashing": "all",
               "serviceWorker": "ngsw-config.json"

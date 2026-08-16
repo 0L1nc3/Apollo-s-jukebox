@@ -154,16 +154,6 @@
           <span class="material-icons">language</span>
           {{ t('lyrics.searchOnline') }}
         </button>
-        <label class="action-btn secondary">
-          <span class="material-icons">file_upload</span>
-          {{ t('lyrics.uploadLrc') }}
-          <input
-            type="file"
-            accept=".lrc,.txt"
-            (change)="uploadLyrics($event)"
-            hidden
-          />
-        </label>
       </div>
 
       @if (searchError()) {
@@ -258,6 +248,40 @@
               </li>
             }
           </ul>
+          @if (!queryEditOpen()) {
+            <div class="change-search-row">
+              <button class="action-btn" (click)="queryEditOpen.set(true)">
+                <span class="material-icons">tune</span>{{ t('lyrics.changeSearch') }}
+              </button>
+            </div>
+          }
+        }
+
+        @if ((queryEditOpen() || candidates().length === 0 || pickerError()) && !pickerLoading()) {
+          <div class="query-edit">
+            <label class="qe-field">
+              <span>{{ t('lyrics.editQueryArtist') }}</span>
+              <input [value]="qArtist()" (input)="qArtist.set($any($event.target).value)" />
+            </label>
+            <label class="qe-field">
+              <span>{{ t('lyrics.editQueryTitle') }}</span>
+              <input [value]="qTitle()" (input)="qTitle.set($any($event.target).value)" />
+            </label>
+            <label class="qe-field">
+              <span>{{ t('lyrics.editQueryAlbum') }}</span>
+              <input [value]="qAlbum()" (input)="qAlbum.set($any($event.target).value)" />
+            </label>
+            <button
+              class="candidate-use qe-search"
+              (click)="searchWithCustomQuery()"
+              [disabled]="pickerLoading()"
+            >
+              <span class="material-icons">search</span>{{ t('lyrics.searchAgain') }}
+            </button>
+            <button class="candidate-use qe-close" (click)="queryEditOpen.set(false)">
+              <span class="material-icons">close</span>{{ t('lyrics.close') }}
+            </button>
+          </div>
         }
       </div>
     </div>

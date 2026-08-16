@@ -18,4 +18,5 @@ export interface IAudioPlayer {
   seek(time: number): void;
   setVolume(v: number): void;
   formatTime(s: number): string;
+  resolveFile(song: Song): Promise<File | null>;
 }
