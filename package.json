@@ -6,6 +6,9 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
+    "prebuild": "node scripts/copy-taglib-wasm.mjs",
+    "prestart": "node scripts/copy-taglib-wasm.mjs",
+    "prewatch": "node scripts/copy-taglib-wasm.mjs",
     "test": "ng test",
     "icons": "node scripts/generate-icons.mjs"
   },

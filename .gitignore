@@ -9,6 +9,9 @@
 # Source assets (logo original, no se despliega ni commitea)
 /_assets
 
+# Generado en build desde node_modules/taglib-wasm (no se commitea)
+/public/taglib-web.wasm
+
 # Node
 /node_modules
 npm-debug.log
