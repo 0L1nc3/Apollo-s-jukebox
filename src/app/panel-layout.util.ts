@@ -5,7 +5,7 @@ export interface PanelLayout {
   lyrics: number;
 }
 
-export const PANEL_DEFAULTS: PanelLayout = { list: 10, lyrics: 80 };
+export const PANEL_DEFAULTS: PanelLayout = { list: 30, lyrics: 40 };
 
 const MAX = 100;
 

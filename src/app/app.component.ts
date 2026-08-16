@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, OnDestroy, HostListener, signal } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, HostListener, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FileLoaderComponent } from './components/file-loader/file-loader.component';
@@ -64,6 +64,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private ui = inject<IUiI18nService>(UI_I18N);
   private catalogService = inject(CatalogService);
   private metaCache = inject(MetadataCacheService);
+
+  @ViewChild(ThemeCustomizerComponent) private themeCustomizer?: ThemeCustomizerComponent;
 
   protected isMobile = signal(false);
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
@@ -254,6 +256,9 @@ export class AppComponent implements OnInit, OnDestroy {
     } else if (theme === 'custom') {
       this.colorPalette.clear();
       this.customTheme.apply(this.customTheme.loadStored());
+      if (!this.preferences.loadCustomTheme()) {
+        this.themeCustomizer?.openModal();
+      }
     } else {
       this.customTheme.clear();
       this.colorPalette.clear();

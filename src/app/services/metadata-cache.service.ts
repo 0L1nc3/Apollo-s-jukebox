@@ -16,6 +16,7 @@ import {
 import { Song, LyricLine, ThemeName } from '../models/song.model';
 import { SongMeta } from './persistence-db';
 import { readImageFile } from '../utils/image.util';
+import { extractFromFileName } from '../utils/filename-parse';
 
 const IDLE_DELAY = 120;
 const MIN_DEBOUNCE_MS = 800;
@@ -99,22 +100,43 @@ export class MetadataCacheService implements OnDestroy {
   private async processSong(song: Song): Promise<void> {
     try {
       const file = await this.resolveFile(song);
-      if (!file) return;
+      if (!file) {
+        this.applyFileNameFallback(song);
+        song.processed = true;
+        this.songRepo.updateSong(song);
+        return;
+      }
       const meta = await this.metadata.extractMetadata(file);
       this.applyMetadataToSong(song, meta);
-      song.processed = true;
-      this.songRepo.updateSong(song);
       if (hasData(meta)) {
         await this.persistSong(song, meta);
       }
+      this.applyFileNameFallback(song);
+      song.processed = true;
+      this.songRepo.updateSong(song);
     } catch {
-      /* best-effort */
+      this.applyFileNameFallback(song);
+      song.processed = true;
+      this.songRepo.updateSong(song);
     } finally {
       if (!song.processed) {
         song.processed = true;
         this.songRepo.updateSong(song);
       }
     }
+  }
+
+  /**
+   * Derives artist/title from the file name (Author - Title) when the audio
+   * tags could not supply an artist. Metadata that already provides an artist
+   * is trusted as-is; files with no parseable " - " keep their base name.
+   */
+  private applyFileNameFallback(song: Song): void {
+    if (song.artist) return;
+    const parsed = extractFromFileName(song.fileName);
+    if (!parsed) return;
+    song.artist = parsed.artist;
+    song.title = parsed.title;
   }
 
   private applyMetadataToSong(song: Song, meta: MetadataResult): void {

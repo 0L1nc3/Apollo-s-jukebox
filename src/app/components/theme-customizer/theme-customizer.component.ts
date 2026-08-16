@@ -1,4 +1,4 @@
-import { Component, HostListener, Input, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, input, signal } from '@angular/core';
 import { ThemeName } from '../../models/song.model';
 import {
   CustomTheme,
@@ -31,7 +31,7 @@ import { IUiI18nService } from '../../i18n/i18n.interface';
   styleUrls: ['theme-customizer.component.scss'],
 })
 export class ThemeCustomizerComponent {
-  @Input() activeTheme: ThemeName = 'dark';
+  readonly activeTheme = input<ThemeName>('dark');
 
   private readonly service = inject<ICustomThemeService>(CUSTOM_THEME_SERVICE);
   private readonly background = inject<IBackgroundService>(BACKGROUND_SERVICE);
@@ -47,7 +47,7 @@ export class ThemeCustomizerComponent {
   protected readonly draft = signal<CustomTheme>(DEFAULT_CUSTOM_THEME);
   protected readonly bgDraft = signal<BackgroundConfig>({ ...DEFAULT_BACKGROUND_CONFIG });
 
-  protected readonly showCustomize = computed(() => this.activeTheme === 'custom');
+  protected readonly showCustomize = computed(() => this.activeTheme() === 'custom');
 
   protected readonly modalTitle = computed(() =>
     this.showCustomize() ? 'themeCustom.title' : 'header.background',
@@ -77,7 +77,7 @@ export class ThemeCustomizerComponent {
     this.bgDraft.set(this.preferences.loadBackgroundConfig());
     this.errorMsg.set(null);
     if (this.showCustomize()) this.service.apply(stored);
-    this.background.apply(this.activeTheme);
+    this.background.apply(this.activeTheme());
     this.open.set(true);
   }
 
@@ -85,7 +85,7 @@ export class ThemeCustomizerComponent {
     try {
       if (this.showCustomize()) this.service.save(this.draft());
       this.preferences.saveBackgroundConfig(this.bgDraft());
-      this.background.apply(this.activeTheme);
+      this.background.apply(this.activeTheme());
       this.open.set(false);
     } catch {
       this.errorMsg.set('themeCustom.saveError');
@@ -95,7 +95,7 @@ export class ThemeCustomizerComponent {
   closeModal(): void {
     this.errorMsg.set(null);
     if (this.showCustomize()) this.service.apply(this.service.loadStored());
-    this.background.apply(this.activeTheme);
+    this.background.apply(this.activeTheme());
     this.open.set(false);
   }
 
@@ -103,26 +103,26 @@ export class ThemeCustomizerComponent {
     const value = (event.target as HTMLInputElement).value;
     this.draft.set({ ...this.draft(), [key]: value });
     this.service.apply(this.draft());
-    this.background.apply(this.activeTheme);
+    this.background.apply(this.activeTheme());
   }
 
   onGradient(kind: CustomGradientKind): void {
     if (!CUSTOM_GRADIENT_KINDS.includes(kind)) return;
     this.draft.set({ ...this.draft(), gradientKind: kind });
     this.service.apply(this.draft());
-    this.background.apply(this.activeTheme);
+    this.background.apply(this.activeTheme());
   }
 
   applyPreset(preset: CustomThemePreset): void {
     this.draft.set({ ...preset.theme });
     this.service.apply(this.draft());
-    this.background.apply(this.activeTheme);
+    this.background.apply(this.activeTheme());
   }
 
   resetDraft(): void {
     this.draft.set({ ...DEFAULT_CUSTOM_THEME });
     this.service.apply(this.draft());
-    this.background.apply(this.activeTheme);
+    this.background.apply(this.activeTheme());
   }
 
   removeImage(): void {
@@ -169,7 +169,7 @@ export class ThemeCustomizerComponent {
   }
 
   private applyBackgroundDraft(): void {
-    this.background.apply(this.activeTheme, this.bgDraft());
+    this.background.apply(this.activeTheme(), this.bgDraft());
   }
 
   @HostListener('document:keydown', ['$event'])
