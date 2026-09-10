@@ -18,6 +18,7 @@ export interface Song {
   year?: number;
   genre?: string;
   duration?: number;
+  lastModified?: number;
   url?: string;
   coverUrl?: string;
   palette?: ColorPalette;
@@ -26,7 +27,7 @@ export interface Song {
   embeddedLyrics?: boolean;
 }
 
-export type SortField = 'title' | 'artist' | 'album' | 'year' | 'genre' | 'duration';
+export type SortField = 'title' | 'artist' | 'album' | 'year' | 'genre' | 'duration' | 'lastModified';
 export type SortDirection = 'asc' | 'desc';
 export type PlayMode = 'sequential' | 'random' | 'loop' | 'loop-one';
 export type ThemeName = 'dark' | 'light' | 'dynamic' | 'custom';

@@ -22,9 +22,10 @@ import { clampCoverHeight } from '../cover-layout.util';
 
 const THEMES: ThemeName[] = ['dark', 'light', 'dynamic', 'custom'];
 const PLAY_MODES: PlayMode[] = ['sequential', 'random', 'loop', 'loop-one'];
-const SORT_FIELDS: SortField[] = ['title', 'artist', 'album', 'year', 'genre', 'duration'];
+const SORT_FIELDS: SortField[] = ['title', 'artist', 'album', 'year', 'genre', 'duration', 'lastModified'];
 const SORT_DIRECTIONS: SortDirection[] = ['asc', 'desc'];
 const VIZ_MODES: VizMode[] = ['bars', 'line', 'radial', 'blocks'];
+const DEFAULT_COLUMNS: SortField[] = ['title', 'artist', 'album'];
 
 const KEYS = {
   language: 'apollo.language',
@@ -35,6 +36,7 @@ const KEYS = {
   mode: 'apollo.playMode',
   sortField: 'apollo.sort.field',
   sortDirection: 'apollo.sort.direction',
+  sortColumns: 'apollo.sort.columns',
   search: 'apollo.search',
   vizMode: 'apollo.vizMode',
   vizEnabled: 'apollo.vizEnabled',
@@ -145,6 +147,24 @@ export class PreferencesService implements IPreferencesService {
   saveSort(field: SortField, direction: SortDirection): void {
     this.safeSet(KEYS.sortField, field);
     this.safeSet(KEYS.sortDirection, direction);
+  }
+
+  loadSortColumns(): SortField[] {
+    const raw = this.safeGet(KEYS.sortColumns);
+    if (raw === null) return [...DEFAULT_COLUMNS];
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (!Array.isArray(parsed)) return [...DEFAULT_COLUMNS];
+      const columns = parsed.filter((c): c is SortField => SORT_FIELDS.includes(c as SortField));
+      return columns.length > 0 ? columns : [...DEFAULT_COLUMNS];
+    } catch {
+      return [...DEFAULT_COLUMNS];
+    }
+  }
+
+  saveSortColumns(columns: SortField[]): void {
+    const valid = columns.filter((c) => SORT_FIELDS.includes(c));
+    this.safeSet(KEYS.sortColumns, JSON.stringify(valid));
   }
 
   loadSearch(): string {

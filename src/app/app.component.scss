@@ -155,35 +155,69 @@
   min-width: 0;
   flex: 0 0 var(--np-max-width);
   max-width: var(--np-max-width);
+  overflow: hidden;
+}
+.np-track {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  margin-inline-start: auto;
+  white-space: nowrap;
+  will-change: transform;
+}
+.np-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+  padding-inline-end: 0;
 }
 .np-title {
   color: var(--text-muted);
-  font-size: var(--font-2xl);
+  font-size: var(--font-lg);
   font-weight: var(--font-w-semibold);
-  min-width: 0;
-  flex: 1 1 auto;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .np-sep {
   color: var(--text-subtle);
-  font-size: var(--font-lg);
+  font-size: var(--font-md);
 }
 .np-artist {
   color: var(--text-muted);
-  font-size: var(--font-xl);
-  min-width: 0;
-  flex: 0 1 auto;
+  font-size: var(--font-md);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.np-track:not(.overflows) .np-dupe {
+  display: none;
+}
+.np-track:not(.overflows) .np-row {
+  padding-inline-end: 0.35rem;
+}
+.np-track.overflows {
+  animation: np-carousel var(--np-dur, 12s) linear infinite;
+}
+.np-track.overflows .np-row {
+  padding-inline-end: 1rem;
+}
+.np-wrap:hover .np-track.overflows {
+  animation-play-state: paused;
+}
+@keyframes np-carousel {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
 }
 .np-muted {
   color: var(--text-faint);
   font-size: var(--font-lg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .np-track.overflows {
+    animation: none;
+  }
 }
 
 .transport {
@@ -475,7 +509,8 @@
     flex: 1 1 100%;
     max-width: 100%;
   }
-  .np-artist {
+  .np-artist,
+  .np-sep {
     display: none;
   }
   .transport {

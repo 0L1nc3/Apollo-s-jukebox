@@ -134,15 +134,15 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   }
 
   private async enrich(song: Song, file: File): Promise<void> {
-    if (song.processed) return;
+    if (song.processed && song.coverUrl) return;
     try {
       const meta = await this.metadata.extractMetadata(file);
-      if (meta.title) song.title = meta.title;
-      if (meta.artist) song.artist = meta.artist;
-      if (meta.album) song.album = meta.album;
-      if (meta.genre) song.genre = meta.genre;
-      if (meta.year) song.year = meta.year;
-      if (meta.duration) song.duration = meta.duration;
+      if (meta.title && !song.processed) song.title = meta.title;
+      if (meta.artist && !song.processed) song.artist = meta.artist;
+      if (meta.album && !song.processed) song.album = meta.album;
+      if (meta.genre && !song.processed) song.genre = meta.genre;
+      if (meta.year && !song.processed) song.year = meta.year;
+      if (meta.duration && !song.duration) song.duration = meta.duration;
       if (meta.coverUrl && !song.coverUrl) song.coverUrl = meta.coverUrl;
       song.processed = true;
       this.songRepo.updateSong(song);

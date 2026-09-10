@@ -18,6 +18,8 @@ export interface IPreferencesService {
   savePlayMode(m: PlayMode): void;
   loadSort(): { field: SortField; direction: SortDirection } | null;
   saveSort(field: SortField, direction: SortDirection): void;
+  loadSortColumns(): SortField[];
+  saveSortColumns(columns: SortField[]): void;
   loadSearch(): string;
   saveSearch(s: string): void;
   loadVizMode(): VizMode | null;

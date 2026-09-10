@@ -5,12 +5,16 @@ import { Song } from '../models/song.model';
 import { IPreferencesService } from '../interfaces/preferences.interface';
 import { IMetadataService } from '../interfaces/metadata-service.interface';
 import { IPersistenceStore } from '../interfaces/persistence-store.interface';
+import { IColorPaletteService } from '../interfaces/color-palette.interface';
+import { IBackgroundService } from '../interfaces/background.interface';
 import { SongMeta } from './persistence-db';
 import {
   PREFERENCES_SERVICE,
   METADATA_SERVICE,
   PERSISTENCE_STORE,
   SONG_REPOSITORY,
+  COLOR_PALETTE_SERVICE,
+  BACKGROUND_SERVICE,
 } from '../interfaces/tokens';
 
 describe('MetadataCacheService', () => {
@@ -48,6 +52,8 @@ describe('MetadataCacheService', () => {
             updateSongMeta: () => Promise.resolve(),
           } as unknown as IPersistenceStore,
         },
+        { provide: COLOR_PALETTE_SERVICE, useValue: {} as IColorPaletteService },
+        { provide: BACKGROUND_SERVICE, useValue: {} as IBackgroundService },
       ],
     });
     service = TestBed.inject(MetadataCacheService);

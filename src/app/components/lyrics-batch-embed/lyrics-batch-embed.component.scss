@@ -8,15 +8,18 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border: none;
+  border: 1px solid var(--border-control);
   border-radius: 10px;
-  background: transparent;
-  color: var(--text);
+  background: var(--bg-surface);
+  color: var(--text-soft);
   cursor: pointer;
+  transition: all 0.2s;
 }
 
 .batch-btn:hover {
-  background: var(--bg-hover);
+  color: var(--brand-text);
+  border-color: var(--border-brand);
+  background: var(--brand-tint-2);
 }
 
 .batch-modal-backdrop {

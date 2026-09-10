@@ -112,6 +112,24 @@ describe('PreferencesService', () => {
     expect(service.loadCustomTheme()).toBeNull();
   });
 
+  it('persiste y recupera las columnas visibles del listado', () => {
+    expect(service.loadSortColumns()).toEqual(['title', 'artist', 'album']);
+    service.saveSortColumns(['title', 'year', 'lastModified']);
+    expect(service.loadSortColumns()).toEqual(['title', 'year', 'lastModified']);
+  });
+
+  it('descarta columnas no válidas al guardar', () => {
+    service.saveSortColumns(['title', 'bogus' as any]);
+    expect(service.loadSortColumns()).toEqual(['title']);
+  });
+
+  it('vuelve al default con columnas corruptas', () => {
+    localStorage.setItem('apollo.sort.columns', '{no-es-json');
+    expect(service.loadSortColumns()).toEqual(['title', 'artist', 'album']);
+    localStorage.setItem('apollo.sort.columns', '42');
+    expect(service.loadSortColumns()).toEqual(['title', 'artist', 'album']);
+  });
+
   it('sanea valores de gradiente no válidos al default', () => {
     localStorage.setItem(
       'apollo.customTheme',

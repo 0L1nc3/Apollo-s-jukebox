@@ -65,6 +65,7 @@ export class CatalogService {
           id: crypto.randomUUID(),
           fileName: file.name,
           relativePath: rel,
+          lastModified: file.lastModified || undefined,
         };
         return this.toSong(entry, { file });
       });
@@ -108,11 +109,19 @@ export class CatalogService {
       } else if (entry.kind === 'file' && isAudioName(entry.name)) {
         const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
         const existing = index.get(relativePath);
+        let lastModified = existing?.lastModified;
+        if (lastModified === undefined) {
+          try {
+            const f = await (entry as FileSystemFileHandle).getFile();
+            lastModified = f.lastModified || undefined;
+          } catch { /* ignore */ }
+        }
         pairs.push({
           entry: {
             id: existing?.id || crypto.randomUUID(),
             fileName: entry.name,
             relativePath,
+            lastModified,
           },
           fileHandle: entry as FileSystemFileHandle,
         });
@@ -129,6 +138,7 @@ export class CatalogService {
       id: entry.id,
       fileName: entry.fileName,
       relativePath: entry.relativePath,
+      lastModified: entry.lastModified,
       file: source.file,
       fileHandle: source.fileHandle,
       processed: false,

@@ -68,7 +68,16 @@ export class SongService implements ISongRepository {
   private applySort(): void {
     const field = this._sortField;
     const dir = this._sortDirection;
+    const isNumField = field === 'lastModified';
     const sorted = [...this.songs.value].sort((a, b) => {
+      if (isNumField) {
+        const va = (a as any)[field] as number | undefined;
+        const vb = (b as any)[field] as number | undefined;
+        if (va == null && vb == null) return 0;
+        if (va == null) return 1;
+        if (vb == null) return -1;
+        return dir === 'asc' ? va - vb : vb - va;
+      }
       const valA: string | number = (a as any)[field] ?? '';
       const valB: string | number = (b as any)[field] ?? '';
       let cmp: number;

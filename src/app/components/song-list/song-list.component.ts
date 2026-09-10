@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, OnInit } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit, signal, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
@@ -6,9 +6,21 @@ import { IUiI18nService } from '../../i18n/i18n.interface';
 import { AUDIO_PLAYER, SONG_REPOSITORY, PREFERENCES_SERVICE, UI_I18N } from '../../interfaces/tokens';
 import { ISongRepository } from '../../interfaces/song-repository.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
-import { Song, SortField } from '../../models/song.model';
+import { Song, SortField, SortDirection } from '../../models/song.model';
 import { map, tap } from 'rxjs/operators';
 import { Observable } from 'rxjs';
+
+const ALL_COLUMNS: SortField[] = ['title', 'artist', 'album', 'year', 'genre', 'duration', 'lastModified'];
+
+const COL_LABELS: Record<SortField, string> = {
+  title: 'songlist.colTitle',
+  artist: 'songlist.colArtist',
+  album: 'songlist.colAlbum',
+  year: 'songlist.colYear',
+  genre: 'songlist.colGenre',
+  duration: 'songlist.colDuration',
+  lastModified: 'songlist.colLastAdded',
+};
 
 @Component({
   selector: 'app-song-list',
@@ -26,12 +38,18 @@ export class SongListComponent implements OnInit {
   currentSong$ = this.player.currentSong$;
   searchTerm = '';
 
+  protected sortOpen = signal(false);
+  protected visibleColumns = signal<SortField[]>(['title', 'artist', 'album']);
+  protected allColumns = ALL_COLUMNS;
+  protected colLabels = COL_LABELS;
+
   private allSongs$ = this.songRepo.songs$;
   filteredSongs$: Observable<Song[]> = this.allSongs$;
   private visibleSongs: Song[] = [];
 
   ngOnInit(): void {
     this.searchTerm = this.prefs.loadSearch();
+    this.visibleColumns.set(this.prefs.loadSortColumns());
     this.onSearch();
   }
 
@@ -61,6 +79,49 @@ export class SongListComponent implements OnInit {
     const cur = this.songRepo.currentSort;
     if (cur.field !== field) return '';
     return cur.direction === 'asc' ? '▲' : '▼';
+  }
+
+  currentSortField(): SortField {
+    return this.songRepo.currentSort.field;
+  }
+
+  currentSortDir(): SortDirection {
+    return this.songRepo.currentSort.direction;
+  }
+
+  toggleSortDir(field: SortField): void {
+    if (this.currentSortField() === field) {
+      this.sort(field);
+    } else {
+      this.songRepo.toggleSort(field);
+    }
+  }
+
+  isColumnVisible(field: SortField): boolean {
+    return this.visibleColumns().includes(field);
+  }
+
+  toggleColumn(field: SortField): void {
+    const cols = this.visibleColumns();
+    if (cols.includes(field)) {
+      if (cols.length <= 1) return;
+      this.visibleColumns.set(cols.filter((c) => c !== field));
+    } else {
+      this.visibleColumns.set([...cols, field]);
+    }
+    this.prefs.saveSortColumns(this.visibleColumns());
+  }
+
+  toggleSortOpen(): void {
+    this.sortOpen.update((v) => !v);
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocClick(e: MouseEvent): void {
+    const target = e.target as HTMLElement;
+    if (!target.closest('.sort-panel') && this.sortOpen()) {
+      this.sortOpen.set(false);
+    }
   }
 
   play(song: Song): void {

@@ -6,6 +6,7 @@ export interface CatalogEntry {
   id: string;
   fileName: string;
   relativePath?: string;
+  lastModified?: number;
 }
 
 export interface SavedFolder {

@@ -1,12 +1,9 @@
 import { Injectable } from '@angular/core';
 import { Song } from '../models/song.model';
 import { serializeLRC } from '../utils/lrc-utils';
-import {
-  TagLib,
-  isUnsupportedFormatError,
-  type AudioFile,
-  type Picture,
-} from 'taglib-wasm';
+import type { TagLib, AudioFile, Picture } from 'taglib-wasm';
+
+type TagLibModule = typeof import('taglib-wasm');
 
 export type EmbedStatus = 'written' | 'downloaded' | 'skip' | 'error';
 
@@ -18,6 +15,7 @@ export interface EmbedResult {
 @Injectable({ providedIn: 'root' })
 export class TagEmbeddingService {
   private libPromise: Promise<TagLib> | null = null;
+  private taglibModule: TagLibModule | null = null;
 
   /** Lazily loads the WASM TagLib module (kept out of the initial bundle). */
   private lib(): Promise<TagLib> {
@@ -37,7 +35,8 @@ export class TagEmbeddingService {
       throw new Error(`taglib wasm fetch falló: ${res.status}`);
     }
     const wasmBinary = new Uint8Array(await res.arrayBuffer());
-    const m = await import('taglib-wasm');
+    const m = await import(/* webpackIgnore: true */ 'taglib-wasm');
+    this.taglibModule = m;
     return m.TagLib.initialize({ wasmBinary });
   }
 
@@ -109,10 +108,10 @@ export class TagEmbeddingService {
   }
 
   private toError(err: unknown): EmbedResult {
-    if (isUnsupportedFormatError(err)) {
-      return { status: 'error', code: 'format' };
-    }
-    return { status: 'error', code: 'unknown' };
+    const isFormat = this.taglibModule?.isUnsupportedFormatError?.(err) ?? false;
+    return isFormat
+      ? { status: 'error', code: 'format' }
+      : { status: 'error', code: 'unknown' };
   }
 
   private async writeBack(

@@ -76,9 +76,20 @@
   <div class="controls-bar">
     <div class="np-wrap">
       @if (currentSong$ | async; as song) {
-        <span class="np-title" [title]="song.title || song.fileName">{{ song.title || song.fileName }}</span>
-        <span class="np-sep">—</span>
-        <span class="np-artist">{{ song.artist || '—' }}</span>
+        @let npLabel = song.title || song.fileName;
+        @let npArtist = song.artist || '—';
+        <div class="np-track" npNowPlaying>
+          <span class="np-row">
+            <span class="np-title" [title]="npLabel">{{ npLabel }}</span>
+            <span class="np-sep">—</span>
+            <span class="np-artist">{{ npArtist }}</span>
+          </span>
+          <span class="np-row np-dupe" aria-hidden="true">
+            <span class="np-title">{{ npLabel }}</span>
+            <span class="np-sep">—</span>
+            <span class="np-artist">{{ npArtist }}</span>
+          </span>
+        </div>
       } @else {
         <span class="np-muted">{{ t('common.none') }}</span>
       }
