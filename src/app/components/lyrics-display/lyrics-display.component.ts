@@ -6,6 +6,8 @@ import {
   untracked,
   ElementRef,
   ViewChild,
+  Output,
+  EventEmitter,
   AfterViewInit,
   OnDestroy,
 } from '@angular/core';
@@ -47,6 +49,8 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
   protected i18n = inject<IUiI18nService>(UI_I18N);
   @ViewChild('lyricsBody', { static: false })
   lyricsBodyRef?: ElementRef<HTMLElement>;
+
+  @Output() readonly collapse = new EventEmitter<void>();
 
   currentSong: Song | null = null;
   lyricsMode = signal<LyricsMode>('original');
@@ -115,8 +119,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
           return;
         }
         this.renderSongLyrics(song);
-        void this.checkEmbeddedLyrics(song);
-        this.refreshMode();
+        void this.checkEmbeddedThenRefresh(song);
       }),
     );
     this.subs.push(
@@ -143,6 +146,11 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     this.translationLoading.set(false);
     this.translationError.set('');
     this.refreshMode();
+  }
+
+  onCollapse(): void {
+    if (window.matchMedia('(max-width: 767px)').matches) return;
+    this.collapse.emit();
   }
 
   private refreshMode(): void {
@@ -259,14 +267,14 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     this.searchError.set(this.i18n.t('lyrics.errorTitle'));
   }
 
-  private async checkEmbeddedLyrics(song: Song): Promise<void> {
+  private async checkEmbeddedLyrics(song: Song): Promise<boolean> {
     const seq = this.searchSeq;
     const file = await this.player.resolveFile(song);
-    if (this.currentSongId !== song.id || this.searchSeq !== seq) return;
-    if (!file) return;
+    if (this.currentSongId !== song.id || this.searchSeq !== seq) return false;
+    if (!file) return false;
     const embedded = await readEmbeddedLyrics(file);
-    if (this.currentSongId !== song.id || this.searchSeq !== seq) return;
-    if (!embedded) return;
+    if (this.currentSongId !== song.id || this.searchSeq !== seq) return false;
+    if (!embedded) return false;
     if (this.autoSearchTimer) {
       clearTimeout(this.autoSearchTimer);
       this.autoSearchTimer = null;
@@ -275,6 +283,22 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
       { raw: embedded.raw, timings: embedded.timings, source: this.t('lyrics.sourceEmbedded') },
       song,
     );
+    return true;
+  }
+
+  private async checkEmbeddedThenRefresh(song: Song): Promise<void> {
+    const seq = this.searchSeq;
+    const needsSearch =
+      !(this.activeIsSynced || this.activeHasPlain) || this.lyricsMode() === 'translated';
+    if (!needsSearch) {
+      this.refreshMode();
+      return;
+    }
+    const found = await this.checkEmbeddedLyrics(song);
+    if (this.searchSeq !== seq || this.currentSongId !== song.id) return;
+    if (!found || this.lyricsMode() === 'translated') {
+      this.refreshMode();
+    }
   }
 
   private songQuery(song: Song): LyricsQuery {

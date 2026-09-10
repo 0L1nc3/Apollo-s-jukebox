@@ -1,6 +1,14 @@
 <div class="lyrics-panel">
   <div class="lyrics-header">
-    <h3>{{ t('lyrics.title') }}</h3>
+    <button
+      type="button"
+      class="panel-title-btn"
+      (click)="onCollapse()"
+      [title]="t('lyrics.title')"
+    >
+      {{ t('lyrics.title') }}
+      <span class="material-icons collapse-hint" aria-hidden="true">keyboard_double_arrow_left</span>
+    </button>
     @if (currentSong) {
       <div class="track-row">
         <span class="track-name"

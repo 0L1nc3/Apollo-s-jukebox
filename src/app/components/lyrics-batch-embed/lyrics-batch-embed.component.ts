@@ -10,12 +10,15 @@ import {
   LYRICS_SERVICE,
   PERSISTENCE_STORE,
   UI_I18N,
+  AUDIO_PLAYER,
 } from '../../interfaces/tokens';
+import { IAudioPlayer } from '../../interfaces/audio-player.interface';
 import { Song } from '../../models/song.model';
 import { LyricsQuery, LyricsOption } from '../../interfaces/lyrics-provider.interface';
 import { serializeLRC } from '../../utils/lrc-utils';
 import { buildLyricsQuery } from '../../utils/lyrics-query';
 import { TagEmbeddingService, EmbedStatus } from '../../services/tag-embedding.service';
+import { readEmbeddedLyrics } from '../../utils/embedded-lyrics';
 
 @Component({
   selector: 'app-lyrics-batch-embed',
@@ -30,6 +33,7 @@ export class LyricsBatchEmbedComponent {
   private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
   private i18n = inject<IUiI18nService>(UI_I18N);
   private tagEmbed = inject(TagEmbeddingService);
+  private player = inject<IAudioPlayer>(AUDIO_PLAYER);
 
   protected readonly t = (key: string, params?: Record<string, string | number>): string =>
     this.i18n.t(key, params);
@@ -313,19 +317,31 @@ export class LyricsBatchEmbedComponent {
 
     for (const song of targets) {
       try {
-        const opts = await this.lyricsService.searchLyricsCandidates(this.queryFor(song));
-        if (opts.length > 0) {
-          const opt = opts[0];
-          song.lyricsRaw = opt.result.raw;
-          song.lrcTimings = opt.result.timings;
+        const file = await this.player.resolveFile(song);
+        const embedded = file ? await readEmbeddedLyrics(file) : null;
+        if (embedded) {
+          song.lyricsRaw = embedded.raw;
+          song.lrcTimings = embedded.timings;
           await this.persistence
-            .updateSongMeta(song.id, {
-              lyricsRaw: opt.result.raw,
-              lrcTimings: opt.result.timings,
-            })
+            .updateSongMeta(song.id, { lyricsRaw: embedded.raw, lrcTimings: embedded.timings })
             .catch(() => {});
           this.songRepo.updateSong(song);
           this.fetchApplied.update((n) => n + 1);
+        } else {
+          const opts = await this.lyricsService.searchLyricsCandidates(this.queryFor(song));
+          if (opts.length > 0) {
+            const opt = opts[0];
+            song.lyricsRaw = opt.result.raw;
+            song.lrcTimings = opt.result.timings;
+            await this.persistence
+              .updateSongMeta(song.id, {
+                lyricsRaw: opt.result.raw,
+                lrcTimings: opt.result.timings,
+              })
+              .catch(() => {});
+            this.songRepo.updateSong(song);
+            this.fetchApplied.update((n) => n + 1);
+          }
         }
       } catch {
         /* omitir canción sin resultados */

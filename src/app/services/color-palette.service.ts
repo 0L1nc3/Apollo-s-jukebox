@@ -105,6 +105,7 @@ export class ColorPaletteService implements IColorPaletteService {
     root.setProperty('--bg-canvas', gradient);
     root.setProperty('--bg-surface', this.rgba(p.bgRgb, 0.4));
     root.setProperty('--bg-raised', this.rgba(p.bgRgb, 0.55));
+    root.setProperty('--bg-solid', p.background);
     root.setProperty('--bg-hover', this.rgba(p.textRgb, 0.08));
     root.setProperty('--bg-active', this.rgba(p.textRgb, 0.12));
 
@@ -163,7 +164,7 @@ export class ColorPaletteService implements IColorPaletteService {
     const root = document.documentElement.style;
     const keys = [
       '--bg-app', '--bg-header', '--bg-controls', '--bg-panel', '--bg-canvas',
-      '--bg-surface', '--bg-raised', '--bg-hover', '--bg-active',
+      '--bg-surface', '--bg-raised', '--bg-solid', '--bg-hover', '--bg-active',
       '--text-highest', '--text-high', '--text-base', '--text-soft',
       '--text-muted', '--text-dim', '--text-fainter', '--text-faint', '--text-subtle',
       '--brand', '--brand-text', '--brand-hover', '--brand-dark', '--brand-dimmer', '--brand-accent', '--brand-contrast',

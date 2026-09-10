@@ -43,6 +43,13 @@
 .resize-handle:hover {
   background: var(--brand-tint-strong);
 }
+.viz-panel.viz-hidden .viz-section {
+  display: none;
+}
+.viz-panel.viz-hidden .cover-section {
+  min-height: 100%;
+  border-bottom: none;
+}
 .viz-section {
   position: relative;
   flex: 1;

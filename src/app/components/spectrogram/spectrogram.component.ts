@@ -159,6 +159,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   }
 
   private rafId: number | null = null;
+  private vizInitialized = false;
   private visible = false;
   private reducedMotion =
     typeof window.matchMedia === 'function' &&
@@ -191,6 +192,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     this.prefs.saveVizEnabled(this.vizEnabled);
     this.applyVizActiveState();
     if (this.vizEnabled) {
+      if (this.vizInitialized) this.resize();
       this.requestRender();
     } else {
       if (this.rafId !== null) {
@@ -246,10 +248,12 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this.coverCtx = this.coverCanvasRef.nativeElement.getContext('2d')!;
 
-    this.initVizContext();
+    if (this.vizEnabled) {
+      this.initVizContext();
+      this.resize();
+    }
     this.initPaletteObserver();
     this.initRenderControl();
-    this.resize();
     this.resizeCover();
 
     this.vizResizeObserver = new ResizeObserver(() => this.resize());
@@ -442,6 +446,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   };
 
   private resize(): void {
+    if (!this.vizInitialized || !this.vizEnabled) return;
     const canvas = this.canvasRef.nativeElement;
     const rect = canvas.parentElement!.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
@@ -568,7 +573,13 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   }
 
   private requestRender(): void {
+    if (!this.vizEnabled) return;
     if (this.rafId !== null) return;
+    if (!this.vizInitialized) {
+      this.vizInitialized = true;
+      this.initVizContext();
+      this.resize();
+    }
     this.render();
   }
 

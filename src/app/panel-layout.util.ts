@@ -1,5 +1,7 @@
 export const PANEL_MIN = 5;
 
+export const PANEL_COLLAPSE = 25;
+
 export interface PanelLayout {
   list: number;
   lyrics: number;

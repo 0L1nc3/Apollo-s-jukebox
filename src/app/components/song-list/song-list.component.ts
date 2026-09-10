@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, OnInit, signal, HostListener } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, OnInit, signal, Output, EventEmitter, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
@@ -42,6 +42,7 @@ export class SongListComponent implements OnInit {
   protected visibleColumns = signal<SortField[]>(['title', 'artist', 'album']);
   protected allColumns = ALL_COLUMNS;
   protected colLabels = COL_LABELS;
+  @Output() readonly collapse = new EventEmitter<void>();
 
   private allSongs$ = this.songRepo.songs$;
   filteredSongs$: Observable<Song[]> = this.allSongs$;
@@ -114,6 +115,11 @@ export class SongListComponent implements OnInit {
 
   toggleSortOpen(): void {
     this.sortOpen.update((v) => !v);
+  }
+
+  onCollapse(): void {
+    if (window.matchMedia('(max-width: 767px)').matches) return;
+    this.collapse.emit();
   }
 
   @HostListener('document:click', ['$event'])

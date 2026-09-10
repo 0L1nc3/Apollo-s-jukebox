@@ -22,7 +22,7 @@ import { LANGUAGES } from './models/language.model';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
 import { ThemeCustomizerComponent } from './components/theme-customizer/theme-customizer.component';
-import { adjustPanelWidths, PANEL_DEFAULTS } from './panel-layout.util';
+import { adjustPanelWidths, PANEL_COLLAPSE, PANEL_DEFAULTS } from './panel-layout.util';
 import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
@@ -73,6 +73,9 @@ export class AppComponent implements OnInit, OnDestroy {
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
   protected listWidth = signal(PANEL_DEFAULTS.list);
   protected lyricsWidth = signal(PANEL_DEFAULTS.lyrics);
+  protected listCollapsed = signal(false);
+  protected lyricsCollapsed = signal(false);
+  private collapsedWidths = { list: PANEL_DEFAULTS.list, lyrics: PANEL_DEFAULTS.lyrics };
   protected languages = LANGUAGES;
   protected currentLanguage = this.ui.lang;
   protected canInstall$ = this.pwa.canInstall$;
@@ -148,6 +151,34 @@ export class AppComponent implements OnInit, OnDestroy {
     this.preferences.savePanelLayout(PANEL_DEFAULTS);
   }
 
+  collapsePanel(which: 'list' | 'lyrics'): void {
+    if (which === 'list') {
+      if (this.listCollapsed()) return;
+      this.collapsedWidths.list = this.listWidth();
+      this.listCollapsed.set(true);
+    } else {
+      if (this.lyricsCollapsed()) return;
+      this.collapsedWidths.lyrics = this.lyricsWidth();
+      this.lyricsCollapsed.set(true);
+    }
+  }
+
+  expandPanel(which: 'list' | 'lyrics'): void {
+    if (which === 'list') {
+      if (!this.listCollapsed()) return;
+      this.listCollapsed.set(false);
+      this.listWidth.set(this.collapsedWidths.list);
+    } else {
+      if (!this.lyricsCollapsed()) return;
+      this.lyricsCollapsed.set(false);
+      this.lyricsWidth.set(this.collapsedWidths.lyrics);
+    }
+    this.preferences.savePanelLayout({
+      list: this.listWidth(),
+      lyrics: this.lyricsWidth(),
+    });
+  }
+
   private resizeState: {
     divider: 0 | 1;
     startX: number;
@@ -167,6 +198,14 @@ export class AppComponent implements OnInit, OnDestroy {
     );
     this.listWidth.set(next.list);
     this.lyricsWidth.set(next.lyrics);
+    if (st.divider === 0 && next.list < PANEL_COLLAPSE && !this.listCollapsed()) {
+      this.collapsedWidths.list = st.startList;
+      this.listCollapsed.set(true);
+    }
+    if (st.divider === 1 && next.lyrics < PANEL_COLLAPSE && !this.lyricsCollapsed()) {
+      this.collapsedWidths.lyrics = st.startLyrics;
+      this.lyricsCollapsed.set(true);
+    }
   };
 
   private onResizeEnd = (e: PointerEvent): void => {
@@ -197,7 +236,6 @@ export class AppComponent implements OnInit, OnDestroy {
   volume$ = this.player.volume$;
 
   modes = [
-    { value: 'sequential' as const, labelKey: 'controls.modeSequential', icon: 'repeat' },
     { value: 'random' as const, labelKey: 'controls.modeRandom', icon: 'shuffle' },
     { value: 'loop' as const, labelKey: 'controls.modeLoop', icon: 'repeat' },
     { value: 'loop-one' as const, labelKey: 'controls.modeLoopOne', icon: 'repeat_one' },
@@ -219,8 +257,9 @@ export class AppComponent implements OnInit, OnDestroy {
     void this.pwa.applyUpdate();
   }
   setMode(m: PlayMode): void {
-    this.orchestrator.setPlayMode(m);
-    this.preferences.savePlayMode(m);
+    const next = this.orchestrator.playModeValue === m ? 'sequential' : m;
+    this.orchestrator.setPlayMode(next);
+    this.preferences.savePlayMode(next);
   }
   setVolume(e: Event): void {
     this.setVolumeValue(parseFloat((e.target as HTMLInputElement).value));

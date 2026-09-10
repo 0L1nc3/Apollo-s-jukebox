@@ -1,11 +1,16 @@
 import {
   adjustPanelWidths,
+  PANEL_COLLAPSE,
   PANEL_DEFAULTS,
   PANEL_MIN,
   sanitizePanelLayout,
 } from './panel-layout.util';
 
 describe('PanelLayout util', () => {
+  it('define el umbral de auto-colapso al 25%', () => {
+    expect(PANEL_COLLAPSE).toBe(25);
+  });
+
   describe('adjustPanelWidths', () => {
     it('ajusta el divisor lista-letras sin tocar el visualizador', () => {
       const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 0, 10);

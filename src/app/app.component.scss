@@ -136,6 +136,7 @@
 .theme-opt.active {
   background: var(--brand);
   color: var(--brand-contrast);
+  box-shadow: 0 0 0 1px var(--text-highest), 0 0 10px var(--glow-brand-strong);
 }
 
 .controls-bar {
@@ -269,9 +270,10 @@
   font-size: var(--font-4xl);
 }
 .mode-btn.active {
-  color: var(--brand-text);
+  color: var(--brand-contrast);
   border-color: var(--brand);
-  background: var(--brand-tint-mid);
+  background: var(--brand);
+  box-shadow: 0 0 0 1px var(--text-highest), 0 0 10px var(--glow-brand-strong);
 }
 .mode-btn:hover:not(.active) {
   color: var(--text-soft);
@@ -401,6 +403,26 @@
   min-width: 0;
 }
 
+.collapse-tab {
+  flex: 0 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-solid);
+  border: none;
+  border-right: 1px solid var(--border-default);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.collapse-tab:hover {
+  color: var(--brand-text);
+  background: var(--brand-tint-2);
+}
+.collapse-tab .material-icons {
+  font-size: var(--font-5xl);
+}
+
 .resize-handle {
   flex: 0 0 8px;
   position: relative;
@@ -453,6 +475,7 @@
 .mob-tab.active {
   color: var(--brand-text);
   background: var(--brand-tint-mid);
+  box-shadow: 0 0 0 1px var(--text-highest), 0 0 8px var(--glow-brand-soft);
 }
 .mob-tab:active {
   background: var(--brand-tint-strong);

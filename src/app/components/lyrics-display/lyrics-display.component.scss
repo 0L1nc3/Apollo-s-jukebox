@@ -10,12 +10,46 @@
   flex-shrink: 0;
   margin-bottom: 0.75rem;
 }
-.lyrics-header h3 {
+.panel-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--brand-text);
   font-size: var(--font-3xl);
   text-transform: uppercase;
   letter-spacing: 1px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.panel-title-btn:hover {
+  color: var(--brand-accent);
+}
+.panel-title-btn:focus-visible {
+  outline: 2px solid var(--border-brand);
+  outline-offset: 2px;
+}
+.panel-title-btn .collapse-hint {
+  font-size: var(--font-2xl);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: all 0.2s;
+}
+.panel-title-btn:hover .collapse-hint,
+.panel-title-btn:focus-visible .collapse-hint {
+  opacity: 1;
+  transform: translateX(0);
+}
+@media (max-width: 767px) {
+  .panel-title-btn {
+    cursor: default;
+  }
+  .panel-title-btn .collapse-hint {
+    display: none;
+  }
 }
 .track-name {
   display: block;

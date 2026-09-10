@@ -1,6 +1,14 @@
 <div class="song-list">
   <div class="list-header">
-    <h3>{{ i18n.t('songlist.title') }}</h3>
+    <button
+      type="button"
+      class="panel-title-btn"
+      (click)="onCollapse()"
+      [title]="i18n.t('songlist.title')"
+    >
+      {{ i18n.t('songlist.title') }}
+      <span class="material-icons collapse-hint" aria-hidden="true">keyboard_double_arrow_left</span>
+    </button>
     <div class="header-actions">
       <div class="sort-panel">
         <button class="sort-toggle" (click)="toggleSortOpen()" [title]="i18n.t('songlist.sortBy')">

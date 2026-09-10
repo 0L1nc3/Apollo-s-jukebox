@@ -182,15 +182,27 @@
       </div>
     }
 
-    <section
-      class="panel panel-list"
-      [class.hidden]="isMobile() && mobilePanel() !== 'list'"
-      [style.flex-basis.%]="isMobile() ? null : listWidth()"
-    >
-      <app-song-list />
-    </section>
+    @if (isMobile() || !listCollapsed()) {
+      <section
+        class="panel panel-list"
+        [class.hidden]="isMobile() && mobilePanel() !== 'list'"
+        [style.flex-basis.%]="isMobile() ? null : listWidth()"
+      >
+        <app-song-list (collapse)="collapsePanel('list')" />
+      </section>
+    } @else {
+      <button
+        type="button"
+        class="collapse-tab"
+        (click)="expandPanel('list')"
+        [title]="t('tabs.list')"
+        [attr.aria-label]="t('tabs.list')"
+      >
+        <span class="material-icons">queue_music</span>
+      </button>
+    }
 
-    @if (!isMobile()) {
+    @if (!isMobile() && !listCollapsed() && !lyricsCollapsed()) {
       <div
         class="resize-handle"
         role="separator"
@@ -199,15 +211,27 @@
       ></div>
     }
 
-    <section
-      class="panel panel-lyrics"
-      [class.hidden]="isMobile() && mobilePanel() !== 'lyrics'"
-      [style.flex-basis.%]="isMobile() ? null : lyricsWidth()"
-    >
-      <app-lyrics-display />
-    </section>
+    @if (isMobile() || !lyricsCollapsed()) {
+      <section
+        class="panel panel-lyrics"
+        [class.hidden]="isMobile() && mobilePanel() !== 'lyrics'"
+        [style.flex-basis.%]="isMobile() ? null : lyricsWidth()"
+      >
+        <app-lyrics-display (collapse)="collapsePanel('lyrics')" />
+      </section>
+    } @else {
+      <button
+        type="button"
+        class="collapse-tab"
+        (click)="expandPanel('lyrics')"
+        [title]="t('tabs.lyrics')"
+        [attr.aria-label]="t('tabs.lyrics')"
+      >
+        <span class="material-icons">lyrics</span>
+      </button>
+    }
 
-    @if (!isMobile()) {
+    @if (!isMobile() && !lyricsCollapsed()) {
       <div
         class="resize-handle"
         role="separator"

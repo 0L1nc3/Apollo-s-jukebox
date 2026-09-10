@@ -1,12 +1,23 @@
-<div class="viz-panel">
+<div class="viz-panel" [class.viz-hidden]="!vizEnabled">
   <div
     class="cover-section"
     [class.retrying]="coverRetrying"
     (dblclick)="retryCover()"
     [title]="retryCoverTitle"
     [attr.aria-label]="retryCoverTitle"
-    [style.flex-basis.%]="isNarrow ? null : coverPct"
+    [style.flex-basis.%]="!vizEnabled ? 100 : isNarrow ? null : coverPct"
   >
+    @if (!vizEnabled) {
+      <button
+        class="viz-toggle"
+        (click)="toggleViz()"
+        [title]="vizToggleOn"
+        [attr.aria-label]="vizToggleOn"
+        [attr.aria-pressed]="false"
+      >
+        <span class="material-icons">visibility</span>
+      </button>
+    }
     <canvas #coverCanvas></canvas>
     @if (currentSong$ | async; as song) {
       <div class="cover-caption">
@@ -53,7 +64,7 @@
       <div class="cover-ok" role="status">{{ coverOk }}</div>
     }
   </div>
-  @if (!isNarrow) {
+  @if (!isNarrow && vizEnabled) {
     <div
       class="resize-handle"
       role="separator"

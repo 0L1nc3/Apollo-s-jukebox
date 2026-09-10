@@ -12,14 +12,40 @@
   margin-bottom: 0.75rem;
   flex-shrink: 0;
 }
-.list-header h3 {
+.panel-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
   color: var(--brand-text);
   font-size: var(--font-3xl);
   text-transform: uppercase;
   letter-spacing: 1px;
   white-space: nowrap;
   flex-shrink: 0;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.panel-title-btn:hover {
+  color: var(--brand-accent);
+}
+.panel-title-btn:focus-visible {
+  outline: 2px solid var(--border-brand);
+  outline-offset: 2px;
+}
+.panel-title-btn .collapse-hint {
+  font-size: var(--font-2xl);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: all 0.2s;
+}
+.panel-title-btn:hover .collapse-hint,
+.panel-title-btn:focus-visible .collapse-hint {
+  opacity: 1;
+  transform: translateX(0);
 }
 .header-actions {
   display: flex;
@@ -37,7 +63,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-surface);
+  background: var(--bg-solid);
   border: 1px solid var(--border-control);
   border-radius: 6px;
   color: var(--text-soft);
@@ -62,7 +88,7 @@
   min-width: 220px;
   max-height: 70vh;
   overflow-y: auto;
-  background: var(--bg-raised);
+  background: var(--bg-solid);
   border: 1px solid var(--border-strong);
   border-radius: 10px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -139,7 +165,7 @@
 .search-box {
   display: flex;
   align-items: center;
-  background: var(--bg-surface);
+  background: var(--bg-solid);
   border: 1px solid var(--border-control);
   border-radius: 6px;
   padding: 0.3rem 0.6rem;
@@ -191,7 +217,7 @@ table {
 th {
   position: sticky;
   top: 0;
-  background: var(--bg-raised);
+  background: var(--bg-solid);
   color: var(--text-muted);
   padding: 0.5rem 0.5rem;
   text-align: left;
@@ -276,6 +302,12 @@ tr.active td.num {
   }
   .header-actions {
     justify-content: flex-start;
+  }
+  .panel-title-btn {
+    cursor: default;
+  }
+  .panel-title-btn .collapse-hint {
+    display: none;
   }
   .search-box {
     max-width: 100%;
