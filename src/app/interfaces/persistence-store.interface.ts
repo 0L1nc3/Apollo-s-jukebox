@@ -6,4 +6,6 @@ export interface IPersistenceStore {
   saveSongMeta(id: string, meta: Omit<SongMeta, 'id'>): Promise<void>;
   getSongMetaBulk(ids: string[]): Promise<Map<string, SongMeta>>;
   updateSongMeta(id: string, partial: Partial<SongMeta>): Promise<void>;
+  getAllSongMetaIds(): Promise<string[]>;
+  deleteSongMetaBulk(ids: string[]): Promise<void>;
 }

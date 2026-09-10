@@ -100,30 +100,17 @@ export class MetadataCacheService implements OnDestroy {
   private async processSong(song: Song): Promise<void> {
     try {
       const file = await this.resolveFile(song);
-      if (!file) {
-        this.applyFileNameFallback(song);
-        song.processed = true;
-        this.songRepo.updateSong(song);
-        return;
+      if (file) {
+        const meta = await this.metadata.extractMetadata(file);
+        this.applyMetadataToSong(song, meta);
       }
-      const meta = await this.metadata.extractMetadata(file);
-      this.applyMetadataToSong(song, meta);
-      if (hasData(meta)) {
-        await this.persistSong(song, meta);
-      }
-      this.applyFileNameFallback(song);
-      song.processed = true;
-      this.songRepo.updateSong(song);
     } catch {
-      this.applyFileNameFallback(song);
-      song.processed = true;
-      this.songRepo.updateSong(song);
-    } finally {
-      if (!song.processed) {
-        song.processed = true;
-        this.songRepo.updateSong(song);
-      }
+      /* extraction failed – fall through to filename fallback */
     }
+    this.applyFileNameFallback(song);
+    await this.persistSong(song, {});
+    song.processed = true;
+    this.songRepo.updateSong(song);
   }
 
   /**

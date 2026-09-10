@@ -56,6 +56,7 @@ export class FileLoaderComponent implements OnInit {
         catalog: pairs.map((p) => p.entry),
       };
       await this.apply(songs, next);
+      await this.cleanOrphanMeta(next);
       return;
     }
     this.notice.set(this.i18n.t('fileloader.refreshNeedsFolder'));
@@ -147,6 +148,15 @@ export class FileLoaderComponent implements OnInit {
     this.loadedCount.set(songs.length);
     this.savedFolderName.set(folder.name ?? null);
     this.notice.set('');
+  }
+
+  private async cleanOrphanMeta(folder: SavedFolder): Promise<void> {
+    const currentIds = new Set(folder.catalog.map((e) => e.id));
+    const allMetaIds = await this.persistence.getAllSongMetaIds();
+    const orphanIds = allMetaIds.filter((id) => !currentIds.has(id));
+    if (orphanIds.length > 0) {
+      await this.persistence.deleteSongMetaBulk(orphanIds);
+    }
   }
 
   onDrop(e: DragEvent): void {

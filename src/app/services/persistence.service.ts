@@ -68,4 +68,25 @@ export class PersistenceService implements IPersistenceStore {
       db.close();
     }
   }
+
+  async getAllSongMetaIds(): Promise<string[]> {
+    const db = await openPersistenceDB();
+    try {
+      const all = await db.getAll(META_STORE);
+      return all.map((m) => m.id);
+    } finally {
+      db.close();
+    }
+  }
+
+  async deleteSongMetaBulk(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    const db = await openPersistenceDB();
+    try {
+      const tx = db.transaction(META_STORE, 'readwrite');
+      await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);
+    } finally {
+      db.close();
+    }
+  }
 }
