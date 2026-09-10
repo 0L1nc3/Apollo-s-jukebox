@@ -7,7 +7,6 @@ export function buildLyricsQuery(song: Song, overrides?: Partial<LyricsQuery>): 
   const base: LyricsQuery = {
     artist: song.artist?.trim() || parsed?.artist || '',
     title: song.title?.trim() || parsed?.title || song.fileName,
-    album: song.album,
     duration: song.duration,
     fileName: song.fileName,
     mode: 'original',
