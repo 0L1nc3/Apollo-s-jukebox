@@ -202,4 +202,66 @@ describe('PreferencesService', () => {
     localStorage.setItem('apollo.customTheme', JSON.stringify(DEFAULT_CUSTOM_THEME));
     expect(service.loadBackgroundConfig()).toEqual({ enabled: false, opacity: 1 });
   });
+
+  it('load/save language', () => {
+    expect(service.loadLanguage()).toBe('en');
+    service.saveLanguage('es' as any);
+    expect(service.loadLanguage()).toBe('es');
+    service.saveLanguage('xx' as any);
+    expect(service.loadLanguage()).toBe('es');
+  });
+
+  it('load/save theme', () => {
+    expect(service.loadTheme()).toBeNull();
+    service.saveTheme('dark');
+    expect(service.loadTheme()).toBe('dark');
+    localStorage.setItem('apollo.theme', 'bad');
+    expect(service.loadTheme()).toBeNull();
+  });
+
+  it('load/save volume', () => {
+    expect(service.loadVolume()).toBeNull();
+    service.saveVolume(0.7);
+    expect(service.loadVolume()).toBe(0.7);
+    localStorage.setItem('apollo.volume', '2');
+    expect(service.loadVolume()).toBeNull();
+    localStorage.setItem('apollo.volume', 'nope');
+    expect(service.loadVolume()).toBeNull();
+  });
+
+  it('load/save play mode', () => {
+    expect(service.loadPlayMode()).toBeNull();
+    service.savePlayMode('loop');
+    expect(service.loadPlayMode()).toBe('loop');
+    localStorage.setItem('apollo.playMode', 'bad');
+    expect(service.loadPlayMode()).toBeNull();
+  });
+
+  it('load/save sort', () => {
+    expect(service.loadSort()).toBeNull();
+    service.saveSort('artist', 'desc');
+    expect(service.loadSort()).toEqual({ field: 'artist', direction: 'desc' });
+    localStorage.setItem('apollo.sort.field', 'bad');
+    expect(service.loadSort()).toBeNull();
+  });
+
+  it('load/save search', () => {
+    expect(service.loadSearch()).toBe('');
+    service.saveSearch('hola');
+    expect(service.loadSearch()).toBe('hola');
+  });
+
+  it('load/save viz mode and enabled', () => {
+    expect(service.loadVizMode()).toBeNull();
+    service.saveVizMode('line');
+    expect(service.loadVizMode()).toBe('line');
+    expect(service.loadVizEnabled()).toBeNull();
+    service.saveVizEnabled(false);
+    expect(service.loadVizEnabled()).toBeFalse();
+  });
+
+  it('load/save panel layout valid', () => {
+    service.savePanelLayout({ list: 30, lyrics: 40 } as any);
+    expect(service.loadPanelLayout()).toEqual({ list: 30, lyrics: 40 });
+  });
 });

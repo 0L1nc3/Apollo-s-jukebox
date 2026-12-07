@@ -48,6 +48,7 @@ describe('LyricsDisplayComponent', () => {
             currentSong$,
             currentTime$: new BehaviorSubject<number>(0),
             formatTime: (s: number) => `0:${s}`,
+            resolveFile: () => Promise.resolve(null),
           } as unknown as IAudioPlayer,
         },
         {
@@ -159,5 +160,18 @@ it('traduce según el modo y el idioma actuales', async () => {
     resolvers.get('en')!(['stale [en]', 'stale2 [en]']);
     await flush();
     expect(component.translatedTexts).toEqual(['uno [es]', 'dos [es]']);
+  });
+
+  it('muestra estado sin letra cuando no hay letra local', async () => {
+    currentSong$.next(entry('s2', ''));
+    await flush();
+    expect(component.searchError() || component.activeRaw === '').toBeTruthy();
+  });
+
+  it('cambia a modo original sin disparar traducción', async () => {
+    currentSong$.next(entry('s1', 'one'));
+    await setMode('original');
+    expect(translateSpy).not.toHaveBeenCalled();
+    expect(component.lyricsMode()).toBe('original');
   });
 });
