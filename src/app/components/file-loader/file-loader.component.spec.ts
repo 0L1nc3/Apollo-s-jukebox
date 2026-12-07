@@ -1,0 +1,144 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { FileLoaderComponent } from './file-loader.component';
+import { PERSISTENCE_STORE, SONG_REPOSITORY, UI_I18N } from '../../interfaces/tokens';
+import { CatalogService } from '../../services/catalog.service';
+import { MetadataCacheService } from '../../services/metadata-cache.service';
+import { makeSong } from '../../testing/test-helpers';
+
+describe('FileLoaderComponent', () => {
+  let fixture: ComponentFixture<FileLoaderComponent>;
+  let component: FileLoaderComponent;
+  let persistence: any;
+  let songRepo: any;
+  let catalog: any;
+  let metaCache: any;
+
+  const songs = [makeSong({ id: 'a', fileName: 'a.mp3' }), makeSong({ id: 'b', fileName: 'b.mp3' })];
+  const folder = {
+    id: 'default',
+    name: 'MyMusic',
+    handle: { requestPermission: jasmine.createSpy('requestPermission') },
+    catalog: [
+      { id: 'a', fileName: 'a.mp3', relativePath: 'a.mp3' },
+      { id: 'b', fileName: 'b.mp3', relativePath: 'b.mp3' },
+    ],
+  };
+
+  beforeEach(async () => {
+    persistence = {
+      loadFolder: jasmine.createSpy('loadFolder').and.resolveTo(null),
+      saveFolder: jasmine.createSpy('saveFolder').and.resolveTo(),
+      updateSongMeta: jasmine.createSpy('updateSongMeta').and.resolveTo(),
+      getAllSongMetaIds: jasmine.createSpy('getAllSongMetaIds').and.resolveTo([]),
+      deleteSongMetaBulk: jasmine.createSpy('deleteSongMetaBulk').and.resolveTo(),
+    };
+    songRepo = {
+      setSongs: jasmine.createSpy('setSongs'),
+      songs$: { subscribe: () => ({ unsubscribe() {} }) },
+    };
+    catalog = {
+      restoreSongs: jasmine.createSpy('restoreSongs').and.resolveTo(songs),
+      collectFromHandle: jasmine.createSpy('collectFromHandle').and.resolveTo([
+        { entry: folder.catalog[0], handle: {} },
+        { entry: folder.catalog[1], handle: {} },
+      ]),
+      buildSongsFromHandle: jasmine.createSpy('buildSongsFromHandle').and.returnValue(songs),
+      buildSongsFromFiles: jasmine.createSpy('buildSongsFromFiles').and.returnValue(songs),
+    };
+    metaCache = {
+      hydrateSongs: jasmine.createSpy('hydrateSongs').and.callFake(async (s: any[]) => s),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [FileLoaderComponent],
+      providers: [
+        { provide: PERSISTENCE_STORE, useValue: persistence },
+        { provide: SONG_REPOSITORY, useValue: songRepo },
+        { provide: UI_I18N, useValue: { t: (k: string) => k } },
+        { provide: CatalogService, useValue: catalog },
+        { provide: MetadataCacheService, useValue: metaCache },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(FileLoaderComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('muestra drop-zone cuando no hay carpeta ni canciones', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.drop-zone')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('fileloader.dropZone');
+  });
+
+  it('ngOnInit carga info de carpeta guardada', async () => {
+    persistence.loadFolder.and.resolveTo(folder);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.savedFolderName()).toBe('MyMusic');
+    expect(component.loadedCount()).toBe(2);
+    expect(fixture.nativeElement.textContent).toContain('2');
+    expect(fixture.nativeElement.textContent).toContain('MyMusic');
+  });
+
+  it('refresh con handle null pero sin entradas no rompe (rama notice)', async () => {
+    persistence.loadFolder.and.resolveTo({ id: 'default', name: 'X', catalog: [] } as any);
+    await component.refresh();
+    expect(component.notice()).toBe('fileloader.refreshNeedsFolder');
+  });
+
+  it('refresh con handle actualiza catálogo, persiste y limpia huérfanos', async () => {
+    persistence.loadFolder.and.resolveTo(folder);
+    persistence.getAllSongMetaIds.and.resolveTo(['a', 'b', 'orphan']);
+    await component.refresh();
+    expect(catalog.collectFromHandle).toHaveBeenCalled();
+    expect(catalog.buildSongsFromHandle).toHaveBeenCalled();
+    expect(persistence.saveFolder).toHaveBeenCalled();
+    expect(metaCache.hydrateSongs).toHaveBeenCalledWith(songs);
+    expect(songRepo.setSongs).toHaveBeenCalledWith(songs);
+    expect(component.loadedCount()).toBe(2);
+    expect(component.savedFolderName()).toBe('MyMusic');
+    expect(persistence.deleteSongMetaBulk).toHaveBeenCalledWith(['orphan']);
+    expect(component.notice()).toBe('');
+  });
+
+  it('refresh sin handle muestra notice', async () => {
+    persistence.loadFolder.and.resolveTo({ ...folder, handle: undefined });
+    await component.refresh();
+    expect(component.notice()).toBe('fileloader.refreshNeedsFolder');
+    expect(catalog.collectFromHandle).not.toHaveBeenCalled();
+  });
+
+  it('onFilesSelected aplica canciones seleccionadas (flujo por servicio)', async () => {
+    const file = new File(['x'], 'track.mp3', { type: 'audio/mpeg' });
+    const event = { target: { files: [file], value: 'x' } } as unknown as Event;
+    component.onFilesSelected(event);
+    await fixture.whenStable();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(catalog.buildSongsFromFiles).toHaveBeenCalled();
+    expect(persistence.saveFolder).toHaveBeenCalled();
+    expect(songRepo.setSongs).toHaveBeenCalled();
+    expect(component.loadedCount()).toBe(2);
+  });
+
+  it('onFilesSelected ignora entrada vacía', () => {
+    const event = { target: { files: [], value: '' } } as unknown as Event;
+    component.onFilesSelected(event);
+    expect(catalog.buildSongsFromFiles).not.toHaveBeenCalled();
+  });
+
+  it('muestra loading y notice en template', () => {
+    component.loading.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('fileloader.loading');
+
+    component.loading.set(false);
+    component.notice.set('hola');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('hola');
+  });
+});

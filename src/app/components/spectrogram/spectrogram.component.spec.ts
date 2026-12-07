@@ -147,4 +147,10 @@ describe('SpectrogramComponent', () => {
     component.cycleMode();
     expect(saveModeSpy).not.toHaveBeenCalled();
   });
+
+  it('cycleMode avanza el modo y persiste cuando está activado', () => {
+    fixture.detectChanges();
+    component.cycleMode();
+    expect(saveModeSpy).toHaveBeenCalled();
+  });
 });
