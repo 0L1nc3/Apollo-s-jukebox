@@ -1,90 +1,122 @@
-# Apollo's jukebox
+# Apollo's Jukebox
 
-Aplicación web progresiva (PWA) de karaoke que carga carpetas `.kar/` con archivos de audio y letras sincronizadas LRC.
+A Progressive Web App (PWA) for local music playback and karaoke. It loads local audio folders, extracts metadata and cover art, and displays synchronized LRC lyrics.
 
----
-
-## Características
-
-- **Carga de carpetas** vía drag & drop o selector de archivos (`webkitdirectory`)
-- **Soporte multi-formato**: FLAC, MP3, AAC, OGG, WAV
-- **Metadatos automáticos**: título, artista, álbum, año, género, duración
-- **Metadatos en Web Worker**: el parseo de `music-metadata-browser` (FLAC/MP3/AAC/OGG/WAV/WMA) corre fuera del hilo principal (slice de 5MB, con fallback automático)
-- **Letras sincronizadas LRC** con línea activa destacada, scroll automático y smooth transition
-- **Búsqueda online de letras** (LRCLIB → lyrics.ovh como fallback)
-- **Carga manual** de archivos `.lrc`
-- **Espectrograma en tiempo real** (FFT) con barras simétricas, mirror, peak dots, glow dinámico y 4 modos de visualización (barras, línea, radial, bloques)
-- **Render en Web Worker** del espectrograma vía `OffscreenCanvas` (con fallback a hilo principal si el navegador no lo soporta, p.ej. Safari < 16.4)
-- **Portada del álbum** extraída automáticamente de los metadatos del archivo y mostrada abajo del espectrograma
-- **Cola de reproducción** con 4 modos: secuencial, aleatorio, repetir lista, repetir 1
-- **Controles**: play/pause, anterior/siguiente, seek, volumen, now-playing
-- **Atajos de teclado**: Space (play/pause), ←/→ (seek ±5s), ↑/↓ (volumen)
-- **Media Session API**: compatible con teclas multimedia del sistema y controles de lockscreen
-- **Caché offline** en IndexedDB — las canciones persisten entre sesiones
-- **Escritura de caché en Web Worker**: los archivos se serializan y guardan en IndexedDB en segundo plano por lotes, con progreso y fallback al hilo principal
-- **Lista de canciones** con búsqueda textual y ordenamiento por columnas (título, artista, álbum, año, género)
+- Live demo: https://apollo-s-jukebox.vercel.app/
 
 ---
 
-## Rendimiento
+## Features
 
-Las tareas pesadas se delegan a **Web Workers** (creados con `new Worker(new URL(...), { type: 'module' })`), por lo que esbuild genera chunks separados y el hilo principal queda libre:
-
-| Worker | Tarea | Fallback |
-|--------|-------|----------|
-| `metadata-worker` | Parseo de metadatos + portada con `music-metadata-browser` (import dinámico, fuera del bundle inicial) | Cadena de extractores en main thread |
-| `spectrogram-worker` | Dibujo del FFT en un `OffscreenCanvas` transferido | `VizRenderer` en main thread si no hay `transferControlToOffscreen` |
-| `cache-worker` | Lectura de `arrayBuffer` y escritura en IndexedDB por lotes | Escritura directa en main thread |
-
-Otros ajustes: la paleta de colores del espectrograma se cachea y refresca vía `MutationObserver` (sin `getComputedStyle` por frame), el bucle de animación se pausa fuera de reproducción o con el panel oculto, y el bundle inicial se redujo de ~633KB a ~320KB al diferir `music-metadata-browser`.
-
----
-
-## APIs externas (letras)
-
-| API | Endpoint | Formato | Prioridad |
-|-----|----------|---------|-----------|
-| **LRCLIB** | `GET https://lrclib.net/api/get?artist_name=&track_name=&album_name=` | JSON con `syncedLyrics` y `plainLyrics` | 1ª (intenta sincronizada) |
-| **lyrics.ovh** | `GET https://api.lyrics.ovh/v1/{artist}/{title}` | JSON con campo `lyrics` (texto plano) | 2ª (fallback) |
-
-Flujo: al cambiar de canción sin letra local → LRCLIB → si no encuentra → lyrics.ovh → si ninguna responde → mensaje "No se encontró letra".
+- **Local folder loading** via folder picker and drag & drop (File System Access API / `webkitdirectory` where available)
+- **Multi-format audio support**: MP3, FLAC, AAC/M4A, OGG, WAV (browser-dependent playback support)
+- **Automatic metadata extraction**: title, artist, album, year, genre, duration, and embedded cover art
+- **Synchronized LRC lyrics** with active-line highlighting, auto-scroll, and smooth transitions
+- **Online lyrics search** with provider fallback (LRCLIB → lyrics.ovh) and manual `.lrc` file loading
+- **Lyrics and cover embedding** into audio files using TagLib WASM (including batch lyrics embedding)
+- **Real-time spectrogram** (FFT) with 4 visualization modes: bars, line, radial, and blocks
+- **Playback controls**: play/pause, previous/next, seek, volume, and play modes (sequential, random, loop list, loop one)
+- **Keyboard shortcuts**: Space (play/pause), ←/→ (seek ±5s), ↑/↓ (volume)
+- **Media Session API support** for system media keys and lockscreen controls
+- **Themes and customization**: dark, light, dynamic (palette generated from cover art), and custom theme/background settings
+- **Multi-language UI**: English, Spanish, Portuguese, French, Japanese, and Korean
+- **Offline-ready PWA**: service worker caching and IndexedDB persistence for songs and metadata
 
 ---
 
-## Requisitos
+## Performance
+
+Heavy work is offloaded to Web Workers to keep the main thread responsive:
+
+| Worker | Responsibility | Fallback |
+|---|---|---|
+| `metadata-worker` | Parses audio metadata and cover art with `music-metadata-browser` | Main-thread extractor chain |
+| `spectrogram-worker` | Renders FFT visualization on an `OffscreenCanvas` | Main-thread renderer when `OffscreenCanvas` transfer is unavailable |
+| `cache-worker` | Reads file buffers and writes IndexedDB cache in batches | Main-thread IndexedDB writes |
+
+Additional optimizations include cached spectrogram palette refresh via `MutationObserver` (no per-frame computed-style reads), paused animation when hidden or not playing, and a smaller initial bundle by lazy-loading metadata parsing.
+
+---
+
+## External APIs (Lyrics)
+
+| Provider | Endpoint | Notes | Priority |
+|---|---|---|---|
+| **LRCLIB** | `https://lrclib.net/api/get` (and search endpoints) | Synced and plain lyrics | 1st |
+| **lyrics.ovh** | `https://api.lyrics.ovh/v1/{artist}/{title}` | Plain lyrics fallback | 2nd |
+
+Flow: when a song has no local lyrics, the app tries LRCLIB first, then lyrics.ovh. If no result is found, the UI shows a "lyrics not found" state.
+
+---
+
+## Requirements
 
 - **Node.js** >= 18
 - **npm** >= 9
-- Navegador moderno con soporte para:
+- A modern browser with support for:
   - Web Audio API (`AudioContext`, `AnalyserNode`)
   - IndexedDB
   - ES2022
-  - Drag & Drop API
+  - Drag & Drop / File APIs (File System Access API improves folder handling)
 
 ---
 
-## Instalación e inicialización
+## Getting Started
 
 ```bash
-# Clonar el repositorio
-git clone <repo-url>
-cd karaoke
+# Clone the repository
+git clone https://github.com/0L1nc3/Apollo-s-jukebox.git
+cd Apollo-s-jukebox
 
-# Instalar dependencias
+# Install dependencies
 npm install
 
-# Iniciar servidor de desarrollo
-ng serve
+# Start the development server
+npm start
+# or: ng serve
 
-# Abrir en navegador
+# Open
 # http://localhost:4200/
 ```
 
-### Comandos disponibles
+> Note: `prebuild`, `prestart`, and `prewatch` automatically copy `taglib-web.wasm` into `public/` (`scripts/copy-taglib-wasm.mjs`).
 
-| Comando | Descripción |
-|---------|-------------|
-| `ng serve` | Servidor de desarrollo con HMR |
-| `ng build` | Build de producción en `dist/` |
-| `ng test` | Ejecutar tests unitarios (Jasmine + Karma) |
-| `ng watch` | Build en modo watch (development) |
+---
+
+## Scripts
+
+| Command | Description |
+|---|---|
+| `npm start` | Start the Angular development server |
+| `npm run build` | Create a production build in `dist/` |
+| `npm run watch` | Build in watch mode (development) |
+| `npm test` | Run unit tests (Karma + Jasmine) |
+| `npm run icons` | Generate app icons |
+
+---
+
+## Docker
+
+Run the production build with Docker/Nginx:
+
+```bash
+docker compose up --build
+```
+
+- App: http://localhost:935
+- The container serves the production build using `Dockerfile` + `nginx.conf`
+
+---
+
+## Deployment
+
+- **Vercel** is configured via `vercel.json` (`npm run build`, output: `dist/karaoke/browser`, SPA rewrite to `index.html`).
+- Production deployment is handled through the repository's GitHub/Vercel integration on `main`.
+
+---
+
+## Project Notes
+
+- Song metadata and cache are persisted in IndexedDB for faster reloads across sessions.
+- The app is installable as a PWA (`ngsw-config.json` / Angular service worker).
+- Lyrics API responses are cached by service worker data groups.
