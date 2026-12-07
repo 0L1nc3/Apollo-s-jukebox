@@ -10,7 +10,10 @@
     "prestart": "node scripts/copy-taglib-wasm.mjs",
     "prewatch": "node scripts/copy-taglib-wasm.mjs",
     "test": "ng test",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "test:unit": "ng test --watch=false --browsers=ChromeHeadless --include='src/app/services/**/*.spec.ts' --include='src/app/utils/**/*.spec.ts' --include='src/app/*.spec.ts'",
+    "test:ui": "ng test --watch=false --browsers=ChromeHeadless --include='src/app/components/**/*.spec.ts' --include='src/app/app.component.spec.ts'",
+    "test:ci": "COVERAGE_CHECK=true ng test --watch=false --browsers=ChromeHeadless --code-coverage"
   },
   "private": true,
   "dependencies": {
