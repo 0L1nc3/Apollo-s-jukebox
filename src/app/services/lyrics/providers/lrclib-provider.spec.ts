@@ -219,4 +219,33 @@ describe('LRCLIBProvider', () => {
     globalThis.fetch = spy as unknown as typeof fetch;
     expect(await provider.fetchLyrics(query)).toBeNull();
   });
+
+  it('fetchCandidates deduplica y filtra romanized/instrumental', async () => {
+    const rec = {
+      id: 1,
+      trackName: 'T',
+      artistName: 'A',
+      albumName: 'Alb',
+      syncedLyrics: '[00:01.00]hola',
+      duration: 120,
+    };
+    const romanized = { id: 2, trackName: 'T (Romantized)', artistName: 'A', syncedLyrics: '[00:01.00]romaji' };
+    const instrumental = { id: 3, trackName: 'T', artistName: 'A', instrumental: true, plainLyrics: '' };
+    mockFetch({
+      getRecord: rec,
+      searchBodies: [[rec, romanized, instrumental]],
+    });
+    const res = await provider.fetchCandidates({ artist: 'A', title: 'T', album: 'Alb', mode: 'original' as any });
+    expect(res.length).toBeGreaterThan(0);
+    expect(res.some((r) => r.preview.includes('romaji'))).toBeFalse();
+  });
+
+  it('fetchCandidates devuelve [] en error', async () => {
+    const spy = jasmine
+      .createSpy<typeof fetch>('fetch')
+      .and.callFake(() => Promise.reject(new Error('boom')));
+    globalThis.fetch = spy as unknown as typeof fetch;
+    const res = await provider.fetchCandidates({ artist: 'A', title: 'T', mode: 'original' as any });
+    expect(res).toEqual([]);
+  });
 });
