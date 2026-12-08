@@ -1,0 +1,98 @@
+<div class="queue-root">
+  <div class="queue-header">
+    <span class="queue-heading">{{ i18n.t('queue.title') }}</span>
+    @if (dismissible) {
+      <button
+        class="queue-close"
+        type="button"
+        (click)="close()"
+        [title]="i18n.t('queue.close')"
+        [attr.aria-label]="i18n.t('queue.close')"
+      >
+        <span class="material-icons">close</span>
+      </button>
+    }
+  </div>
+  @if (queue$ | async; as queue) {
+    <div class="queue-body">
+      <div class="queue-section">
+        <span class="queue-section-label">{{ i18n.t('queue.nowPlaying') }}</span>
+        @if (queue.current; as current) {
+          <div class="queue-item current">
+            <span class="material-icons queue-current-icon">equalizer</span>
+            <span class="queue-item-title">{{ current.title || current.fileName }}</span>
+            <span class="queue-item-sub">{{ current.artist || '—' }}</span>
+          </div>
+        } @else {
+          <p class="queue-empty">{{ i18n.t('queue.empty') }}</p>
+        }
+      </div>
+      @if (queue.manual.length > 0) {
+        <div class="queue-section">
+          <div class="queue-section-head">
+            <span class="queue-section-label">{{ i18n.t('queue.manual') }}</span>
+            <button class="queue-clear" type="button" (click)="clearManual($event)">
+              {{ i18n.t('queue.clearManual') }}
+            </button>
+          </div>
+          @for (entry of queue.manual; track entry.entryId) {
+            <div
+              class="queue-item manual"
+              role="button"
+              tabindex="0"
+              [attr.aria-label]="entry.song.title || entry.song.fileName"
+              (click)="jumpManual(entry.entryId)"
+              (keydown)="jumpManualKey($event, entry.entryId)"
+            >
+              <span class="material-icons queue-priority">priority_high</span>
+              <span class="queue-item-title">{{ entry.song.title || entry.song.fileName }}</span>
+              <span class="queue-item-sub">{{ entry.song.artist || '—' }}</span>
+              <button
+                class="queue-remove"
+                type="button"
+                (click)="removeManual(entry.entryId, $event)"
+                [title]="i18n.t('queue.remove')"
+                [attr.aria-label]="i18n.t('queue.remove')"
+              >
+                <span class="material-icons">close</span>
+              </button>
+            </div>
+          }
+        </div>
+      }
+      @if (upcomingAuto(queue) > 0) {
+        <div class="queue-section">
+          <span class="queue-section-label">{{ i18n.t('queue.auto') }}</span>
+          @for (entry of queue.auto; track entry.entryId; let i = $index) {
+            @if (i > queue.currentAutoIndex) {
+              <div
+                class="queue-item"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="entry.song.title || entry.song.fileName"
+                (click)="jumpAuto(i)"
+                (keydown)="jumpAutoKey($event, i)"
+              >
+                <span class="queue-index">{{ i - queue.currentAutoIndex }}</span>
+                <span class="queue-item-title">{{ entry.song.title || entry.song.fileName }}</span>
+                <span class="queue-item-sub">{{ entry.song.artist || '—' }}</span>
+                <button
+                  class="queue-remove"
+                  type="button"
+                  (click)="removeAuto(i, $event)"
+                  [title]="i18n.t('queue.remove')"
+                  [attr.aria-label]="i18n.t('queue.remove')"
+                >
+                  <span class="material-icons">close</span>
+                </button>
+              </div>
+            }
+          }
+        </div>
+      }
+      @if (!queue.current && queue.manual.length === 0 && upcomingAuto(queue) === 0) {
+        <p class="queue-empty">{{ i18n.t('queue.empty') }}</p>
+      }
+    </div>
+  }
+</div>

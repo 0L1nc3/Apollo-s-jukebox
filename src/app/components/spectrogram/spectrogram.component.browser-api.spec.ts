@@ -1,9 +1,8 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { BehaviorSubject } from 'rxjs';
 import { SpectrogramComponent } from './spectrogram.component';
-import { AUDIO_ANALYZER, AUDIO_PLAYER, PREFERENCES_SERVICE, UI_I18N } from '../../interfaces/tokens';
+import { AUDIO_ANALYZER, AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, PREFERENCES_SERVICE, UI_I18N } from '../../interfaces/tokens';
 import { MetadataCacheService } from '../../services/metadata-cache.service';
-import { TagEmbeddingService } from '../../services/tag-embedding.service';
 import { BrowserApiMock, makeMatchMedia, FakeImage, FakeFileReader } from '../../testing/browser-api.mock';
 
 class FakeResizeObserver {
@@ -30,7 +29,6 @@ describe('SpectrogramComponent (browser-api)', () => {
   let isPlaying$: BehaviorSubject<boolean>;
   let freq$: BehaviorSubject<Uint8Array>;
   let metaCache: any;
-  let tagEmbed: any;
   let prefs: any;
   let originalRO: any;
   let originalIO: any;
@@ -64,17 +62,26 @@ describe('SpectrogramComponent (browser-api)', () => {
       loadCoverPercent: () => 30, saveCoverPercent: jasmine.createSpy('saveCoverPercent'),
     };
     metaCache = { refreshCover: jasmine.createSpy('refreshCover').and.resolveTo(null), setCustomCover: jasmine.createSpy('setCustomCover').and.resolveTo() };
-    tagEmbed = { embedCover: jasmine.createSpy('embedCover').and.resolveTo({ status: 'written' }) };
 
     await TestBed.configureTestingModule({
       imports: [SpectrogramComponent],
       providers: [
         { provide: AUDIO_ANALYZER, useValue: { frequencyData$: freq$, frequencyDataValue: new Uint8Array(64).fill(10), setAnalyzerActive: jasmine.createSpy('setAnalyzerActive') } },
         { provide: AUDIO_PLAYER, useValue: { currentSong$: currentSong$, isPlaying$: isPlaying$, isPlayingValue: false } },
+        {
+          provide: PLAYBACK_ORCHESTRATOR,
+          useValue: {
+            queue$: new BehaviorSubject({ current: null, currentAutoIndex: -1, manual: [], auto: [] }),
+            jumpTo: jasmine.createSpy('jumpTo'),
+            jumpToAuto: jasmine.createSpy('jumpToAuto'),
+            removeFromQueue: jasmine.createSpy('removeFromQueue'),
+            removeUpcoming: jasmine.createSpy('removeUpcoming'),
+            clearManualQueue: jasmine.createSpy('clearManualQueue'),
+          },
+        },
         { provide: PREFERENCES_SERVICE, useValue: prefs },
         { provide: UI_I18N, useValue: { t: (k: string) => k } },
         { provide: MetadataCacheService, useValue: metaCache },
-        { provide: TagEmbeddingService, useValue: tagEmbed },
       ],
     }).compileComponents();
 
@@ -255,85 +262,6 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(component.coverError).toBe('viz.coverInvalid');
   });
 
-  it('onEmbedCoverClick pulsa el input', () => {
-    const click = jasmine.createSpy('click');
-    (component as any).coverEmbedInputRef = { nativeElement: { click } };
-    component.onEmbedCoverClick();
-    expect(click).toHaveBeenCalled();
-  });
-
-  it('onCoverEmbedSelected ignora sin archivo o sin canción', async () => {
-    await component.onCoverEmbedSelected({ target: { files: [] } } as any);
-    expect(tagEmbed.embedCover).not.toHaveBeenCalled();
-    await component.onCoverEmbedSelected({ target: { files: [new File(['x'], 'a.png')] } } as any);
-    expect(tagEmbed.embedCover).not.toHaveBeenCalled();
-  });
-
-  it('onCoverEmbedSelected respeta confirmación negativa', async () => {
-    (component as any).currentSong = { id: '1', processed: true };
-    mock.stub('confirm', () => false);
-    await component.onCoverEmbedSelected({ target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } } as any);
-    expect(tagEmbed.embedCover).not.toHaveBeenCalled();
-  });
-
-  it('onCoverEmbedSelected embebe y refresca cover (written)', async () => {
-    stubCanvasContexts();
-    fixture.detectChanges();
-    stubImagePipeline();
-    (component as any).currentSong = { id: '1', processed: true, fileHandle: { requestPermission: async () => 'granted' } };
-    mock.stub('confirm', () => true);
-    const updated = { id: '1', processed: true, coverUrl: 'blob:new' };
-    metaCache.refreshCover.and.resolveTo(updated);
-    const file = new File(['x'], 'a.png', { type: 'image/png' });
-    await component.onCoverEmbedSelected({ target: { files: [file], value: '' } } as any);
-    expect(tagEmbed.embedCover).toHaveBeenCalled();
-    expect(component.coverOk).toBe('viz.embedCoverDone');
-  });
-
-  it('onCoverEmbedSelected status downloaded', async () => {
-    stubCanvasContexts();
-    fixture.detectChanges();
-    stubImagePipeline();
-    (component as any).currentSong = { id: '1', processed: true };
-    mock.stub('confirm', () => true);
-    tagEmbed.embedCover.and.resolveTo({ status: 'downloaded' });
-    await component.onCoverEmbedSelected({ target: { files: [new File(['x'], 'a.png', { type: 'image/png' })], value: '' } } as any);
-    expect(component.coverOk).toBe('viz.embedCoverDownloaded');
-  });
-
-  it('onCoverEmbedSelected status error', async () => {
-    stubCanvasContexts();
-    fixture.detectChanges();
-    stubImagePipeline();
-    (component as any).currentSong = { id: '1', processed: true };
-    mock.stub('confirm', () => true);
-    tagEmbed.embedCover.and.resolveTo({ status: 'error' });
-    await component.onCoverEmbedSelected({ target: { files: [new File(['x'], 'a.png', { type: 'image/png' })], value: '' } } as any);
-    expect(component.coverError).toBe('viz.embedCoverFail');
-  });
-
-  it('onCoverEmbedSelected captura too-large e inválido', async () => {
-    stubCanvasContexts();
-    fixture.detectChanges();
-    (component as any).currentSong = { id: '1', processed: true };
-    mock.stub('confirm', () => true);
-    const big = new File(['x'], 'a.png', { type: 'image/png' });
-    Object.defineProperty(big, 'size', { value: 13 * 1024 * 1024 });
-    await component.onCoverEmbedSelected({ target: { files: [big], value: '' } } as any);
-    expect(component.coverError).toBe('viz.coverTooLarge');
-    const bad = new File(['x'], 'a.txt', { type: 'text/plain' });
-    await component.onCoverEmbedSelected({ target: { files: [bad], value: '' } } as any);
-    expect(component.coverError).toBe('viz.coverInvalid');
-  });
-
-  it('requestWritePermission maneja ausencia, concesión y rechazo', async () => {
-    expect(await (component as any).requestWritePermission()).toBeFalse();
-    (component as any).currentSong = { id: '1', fileHandle: { requestPermission: async () => 'granted' } };
-    expect(await (component as any).requestWritePermission()).toBeTrue();
-    (component as any).currentSong = { id: '1', fileHandle: { requestPermission: async () => { throw new Error('x'); } } };
-    expect(await (component as any).requestWritePermission()).toBeFalse();
-  });
-
   it('renderCover sin url limpia cover y dibuja placeholder', () => {
     stubCanvasContexts();
     fixture.detectChanges();
@@ -439,7 +367,6 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(component.vizDisabledLabel).toBe('viz.disabledLabel');
     expect(component.retryCoverTitle).toBe('viz.retryCover');
     expect(component.coverUploadTitle).toBeTruthy();
-    expect(component.coverEmbedTitle).toBe('viz.embedCover');
     expect(component.hasCover()).toBeFalse();
   });
 
