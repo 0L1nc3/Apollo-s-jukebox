@@ -4,6 +4,7 @@ import {
   ViewChild,
   AfterViewInit,
   OnDestroy,
+  HostListener,
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -11,13 +12,16 @@ import { IAudioAnalyzer } from '../../interfaces/audio-analyzer.interface';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { IUiI18nService } from '../../i18n/i18n.interface';
-import { AUDIO_ANALYZER, AUDIO_PLAYER, PREFERENCES_SERVICE, UI_I18N } from '../../interfaces/tokens';
+import {
+  AUDIO_ANALYZER,
+  AUDIO_PLAYER,
+  PREFERENCES_SERVICE,
+  UI_I18N,
+} from '../../interfaces/tokens';
 import { Song, VizMode } from '../../models/song.model';
 import { VizRenderer } from '../../services/spectrogram/viz-renderer';
 import type { VizPalette } from '../../services/spectrogram/viz-renderer';
 import { MetadataCacheService } from '../../services/metadata-cache.service';
-import { TagEmbeddingService } from '../../services/tag-embedding.service';
-import { readImageFile } from '../../utils/image.util';
 import {
   clampCoverHeight,
   COVER_DEFAULT_PERCENT,
@@ -49,15 +53,12 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   canvasRef!: ElementRef<HTMLCanvasElement>;
   @ViewChild('coverCanvas', { static: true })
   coverCanvasRef!: ElementRef<HTMLCanvasElement>;
-  @ViewChild('coverEmbedInput')
-  coverEmbedInputRef?: ElementRef<HTMLInputElement>;
 
   private analyzer = inject<IAudioAnalyzer>(AUDIO_ANALYZER);
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
   private prefs = inject<IPreferencesService>(PREFERENCES_SERVICE);
-  private i18n = inject<IUiI18nService>(UI_I18N);
+  protected i18n = inject<IUiI18nService>(UI_I18N);
   private metaCache = inject(MetadataCacheService);
-  private tagEmbed = inject(TagEmbeddingService);
 
   vizMode: VizMode = this.prefs.loadVizMode() ?? 'bars';
   vizEnabled = this.prefs.loadVizEnabled() ?? true;
@@ -106,22 +107,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   }
 
   get coverUploadTitle(): string {
-    return this.i18n.t(this.hasCover() ? 'viz.changeCover' : 'viz.addCover');
-  }
-
-  get coverEmbedTitle(): string {
-    return this.i18n.t('viz.embedCover');
-  }
-
-  private async requestWritePermission(): Promise<boolean> {
-    const song = this.currentSong;
-    if (!song?.fileHandle) return false;
-    try {
-      const res = await (song.fileHandle as any).requestPermission({ mode: 'readwrite' });
-      return res === 'granted';
-    } catch {
-      return false;
-    }
+    return this.i18n.t(this.hasCover() ? 'viz.replaceCover' : 'viz.addCover');
   }
 
   get currentSong$() {
@@ -134,7 +120,6 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   coverLoaded = false;
   coverRetrying = false;
   coverUploading = false;
-  coverEmbedding = false;
   coverError: string | null = null;
   coverOk: string | null = null;
   private coverTimer: ReturnType<typeof setTimeout> | null = null;
@@ -344,51 +329,6 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
       );
     } finally {
       this.coverUploading = false;
-    }
-  }
-
-  onEmbedCoverClick(): void {
-    this.coverEmbedInputRef?.nativeElement.click();
-  }
-
-  async onCoverEmbedSelected(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file || !this.currentSong) return;
-    const canWriteDisk = await this.requestWritePermission();
-    if (!window.confirm(this.i18n.t('viz.embedCoverConfirm'))) {
-      return;
-    }
-    this.coverEmbedding = true;
-    this.flashCover();
-    try {
-      const image = await readImageFile(file);
-      const result = await this.tagEmbed.embedCover(this.currentSong, image, canWriteDisk);
-      if (result.status === 'error') {
-        this.flashCover(undefined, this.i18n.t('viz.embedCoverFail'));
-        return;
-      }
-      const updated = await this.metaCache.refreshCover(this.currentSong);
-      if (updated) {
-        this.currentSong = updated;
-        this.renderCover(updated);
-      }
-      this.flashCover(
-        this.i18n.t(
-          result.status === 'downloaded' ? 'viz.embedCoverDownloaded' : 'viz.embedCoverDone',
-        ),
-      );
-    } catch (err) {
-      const code = (err as { code?: string })?.code;
-      this.flashCover(
-        undefined,
-        code === 'too-large'
-          ? this.i18n.t('viz.coverTooLarge')
-          : this.i18n.t('viz.coverInvalid'),
-      );
-    } finally {
-      this.coverEmbedding = false;
     }
   }
 

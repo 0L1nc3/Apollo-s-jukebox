@@ -43,18 +43,7 @@
         >
           <span class="material-icons">{{ coverUploading ? 'hourglass_top' : (hasCover() ? 'edit' : 'add_photo_alternate') }}</span>
         </button>
-        <button
-          class="cover-action"
-          type="button"
-          (click)="onEmbedCoverClick()"
-          [disabled]="coverEmbedding"
-          [title]="coverEmbedTitle"
-          [attr.aria-label]="coverEmbedTitle"
-        >
-          <span class="material-icons">{{ coverEmbedding ? 'hourglass_top' : 'save' }}</span>
-        </button>
         <input #coverInput type="file" accept="image/*" (change)="onCoverFileSelected($event)" hidden />
-        <input #coverEmbedInput type="file" accept="image/*" (change)="onCoverEmbedSelected($event)" hidden />
       </div>
     }
     @if (coverError) {

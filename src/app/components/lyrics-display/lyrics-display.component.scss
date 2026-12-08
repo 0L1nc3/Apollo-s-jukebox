@@ -1,7 +1,12 @@
+:host {
+  height: 100%;
+  min-height: 0;
+}
 .lyrics-panel {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
   padding: 1rem;
   background: var(--bg-panel);
   overflow: hidden;
@@ -189,8 +194,7 @@
   flex-direction: column;
   gap: 0.75rem;
   padding: 0.5rem 0;
-  max-width: var(--lyric-max-width);
-  margin-inline: auto;
+  width: 100%;
 }
 
 .lyric-line {
@@ -372,8 +376,7 @@
   line-height: 1.7;
   white-space: pre-wrap;
   padding: 0.5rem;
-  max-width: var(--lyric-max-width);
-  margin-inline: auto;
+  width: 100%;
 }
 
 @media (max-height: 720px) {

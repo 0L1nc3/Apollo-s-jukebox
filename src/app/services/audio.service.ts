@@ -1,6 +1,7 @@
 import { Injectable, OnDestroy, inject } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { Song, PlayMode } from '../models/song.model';
+import { PlaybackQueueState, QueueEntry } from '../models/queue.model';
 import { IAudioPlayer } from '../interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from '../interfaces/playback-orchestrator.interface';
 import { IAudioAnalyzer } from '../interfaces/audio-analyzer.interface';
@@ -10,6 +11,25 @@ import { IPersistenceStore } from '../interfaces/persistence-store.interface';
 import { METADATA_SERVICE, SONG_REPOSITORY, PERSISTENCE_STORE } from '../interfaces/tokens';
 import { formatTime } from '../utils/lrc-utils';
 
+let entrySeq = 0;
+
+function nextEntryId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    entrySeq += 1;
+    return `queue-${entrySeq}`;
+  }
+}
+
+function shuffleInPlace<T>(items: T[]): T[] {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
+
 @Injectable({ providedIn: 'root' })
 export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestrator, IAudioAnalyzer {
   private audioCtx: AudioContext | null = null;
@@ -18,6 +38,12 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   private _currentSong = new BehaviorSubject<Song | null>(null);
   private _isPlaying = new BehaviorSubject<boolean>(false);
   private _playMode = new BehaviorSubject<PlayMode>('sequential');
+  private _queue = new BehaviorSubject<PlaybackQueueState>({
+    current: null,
+    currentAutoIndex: -1,
+    manual: [],
+    auto: [],
+  });
   private _frequencyData = new BehaviorSubject<Uint8Array>(new Uint8Array(0));
   private _currentTime = new BehaviorSubject<number>(0);
   private _duration = new BehaviorSubject<number>(0);
@@ -25,7 +51,10 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
 
   private audioEl: HTMLAudioElement | null = null;
   private sourceNode: MediaElementAudioSourceNode | null = null;
-  private songs: Song[] = [];
+  private sourceSongs: Song[] = [];
+  private autoQueue: QueueEntry[] = [];
+  private manualQueue: QueueEntry[] = [];
+  private currentManualEntry: QueueEntry | null = null;
   private currentIndex = -1;
   private rafId: number | null = null;
   private freqOut = new Uint8Array(0);
@@ -39,6 +68,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   readonly currentSong$: Observable<Song | null> = this._currentSong.asObservable();
   readonly isPlaying$: Observable<boolean> = this._isPlaying.asObservable();
   readonly playMode$: Observable<PlayMode> = this._playMode.asObservable();
+  readonly queue$: Observable<PlaybackQueueState> = this._queue.asObservable();
   readonly frequencyData$: Observable<Uint8Array> = this._frequencyData.asObservable();
   readonly currentTime$: Observable<number> = this._currentTime.asObservable();
   readonly duration$: Observable<number> = this._duration.asObservable();
@@ -51,15 +81,70 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
 
   get playModeValue(): PlayMode { return this._playMode.value; }
   get volumeValue(): number { return this._volume.value; }
+  get queueValue(): PlaybackQueueState { return this._queue.value; }
 
   play(song: Song, allSongs: Song[]): void {
-    this.songs = allSongs.slice();
-    this.currentIndex = this.songs.findIndex((s) => s.id === song.id);
-    if (this.currentIndex === -1) {
-      this.songs.unshift({ ...song });
-      this.currentIndex = 0;
+    this.sourceSongs = allSongs.slice();
+    this.manualQueue = [];
+    this.currentManualEntry = null;
+    this.autoQueue = this.buildAutoQueue(song, this.sourceSongs, this._playMode.value);
+    this.currentIndex = this.autoQueue.findIndex((entry) => entry.song.id === song.id);
+    if (this.currentIndex === -1) this.currentIndex = 0;
+    this.syncQueue();
+    const entry = this.autoQueue[this.currentIndex];
+    void this.load(entry ? entry.song : song);
+  }
+
+  private buildAutoQueue(
+    selected: Song,
+    list: Song[],
+    mode: PlayMode,
+  ): QueueEntry[] {
+    if (list.length === 0) {
+      return [{ entryId: nextEntryId(), song: selected, source: 'auto' }];
     }
-    void this.load(this.songs[this.currentIndex]);
+    let ordered: Song[];
+    if (mode === 'loop-one') {
+      ordered = [selected];
+    } else if (mode === 'random') {
+      const index = list.findIndex((s) => s.id === selected.id);
+      const pool = list.slice();
+      if (index >= 0) pool.splice(index, 1);
+      ordered = [selected, ...shuffleInPlace(pool)];
+    } else {
+      ordered = list.slice();
+      if (!ordered.some((s) => s.id === selected.id)) ordered.unshift(selected);
+    }
+    return ordered.map((song) => ({
+      entryId: nextEntryId(),
+      song,
+      source: 'auto' as const,
+    }));
+  }
+
+  private syncQueue(): void {
+    this._queue.next({
+      current: this._currentSong.value,
+      currentAutoIndex: this.currentIndex,
+      manual: this.manualQueue.slice(),
+      auto: this.autoQueue.slice(),
+    });
+  }
+
+  private playAutoAt(index: number): void {
+    if (index < 0 || index >= this.autoQueue.length) return;
+    this.currentIndex = index;
+    this.currentManualEntry = null;
+    this.syncQueue();
+    void this.load(this.autoQueue[index].song);
+  }
+
+  private playManualHead(): void {
+    const entry = this.manualQueue.shift();
+    if (!entry) return;
+    this.currentManualEntry = entry;
+    this.syncQueue();
+    void this.load(entry.song);
   }
 
   private async load(song: Song): Promise<void> {
@@ -113,6 +198,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     this.audioEl.play().then(() => {
       this._isPlaying.next(true);
       this._currentSong.next(song);
+      this.syncQueue();
       this.startAnalysis();
       this.setupMediaSession(song);
       void this.enrich(song, file);
@@ -167,6 +253,10 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   }
 
   private onEnded(): void {
+    if (this.manualQueue.length > 0) {
+      this.playManualHead();
+      return;
+    }
     const mode = this._playMode.value;
     if (mode === 'loop-one') {
       if (this.audioEl) {
@@ -175,20 +265,21 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
       }
       return;
     }
-    if (this.songs.length === 0) return;
-    if (mode === 'random') {
-      this.currentIndex = Math.floor(Math.random() * this.songs.length);
-    } else if (mode === 'loop') {
-      this.currentIndex = (this.currentIndex + 1) % this.songs.length;
-    } else {
-      if (this.currentIndex < this.songs.length - 1) {
-        this.currentIndex++;
+    if (this.autoQueue.length === 0) return;
+    if (mode === 'sequential') {
+      if (this.currentIndex < this.autoQueue.length - 1) {
+        this.playAutoAt(this.currentIndex + 1);
       } else {
         this._isPlaying.next(false);
-        return;
       }
+      return;
     }
-    void this.load(this.songs[this.currentIndex]);
+    let nextIndex = (this.currentIndex + 1) % this.autoQueue.length;
+    if (mode === 'random' && nextIndex === 0 && this.autoQueue.length > 1) {
+      this.autoQueue = shuffleInPlace(this.autoQueue.slice());
+      nextIndex = 0;
+    }
+    this.playAutoAt(nextIndex);
   }
 
   togglePlay(): void {
@@ -207,28 +298,82 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   }
 
   next(): void {
-    if (this.songs.length === 0) return;
-    const mode = this._playMode.value;
-    if (mode === 'random') {
-      this.currentIndex = Math.floor(Math.random() * this.songs.length);
-    } else {
-      this.currentIndex = (this.currentIndex + 1) % this.songs.length;
+    if (this.manualQueue.length > 0) {
+      this.playManualHead();
+      return;
     }
-    void this.load(this.songs[this.currentIndex]);
+    if (this.autoQueue.length === 0) return;
+    const mode = this._playMode.value;
+    const nextIndex = this.currentIndex + 1;
+    if (mode === 'sequential' && nextIndex >= this.autoQueue.length) return;
+    this.playAutoAt(nextIndex % this.autoQueue.length);
   }
 
   prev(): void {
-    if (this.songs.length === 0) return;
-    if (this._playMode.value === 'random') {
-      this.currentIndex = Math.floor(Math.random() * this.songs.length);
-    } else {
-      this.currentIndex = (this.currentIndex - 1 + this.songs.length) % this.songs.length;
+    if (this.autoQueue.length === 0 && this.manualQueue.length === 0) return;
+    if (this.currentManualEntry) {
+      this.playAutoAt(Math.max(0, this.currentIndex));
+      return;
     }
-    void this.load(this.songs[this.currentIndex]);
+    if (this.autoQueue.length === 0) return;
+    const prevIndex =
+      (this.currentIndex - 1 + this.autoQueue.length) % this.autoQueue.length;
+    this.playAutoAt(prevIndex);
   }
 
   setPlayMode(mode: PlayMode): void {
     this._playMode.next(mode);
+    if (mode === 'random' && this.autoQueue.length > 1) {
+      const head = this.autoQueue.slice(0, this.currentIndex + 1);
+      const tail = this.autoQueue.slice(this.currentIndex + 1);
+      this.autoQueue = [...head, ...shuffleInPlace(tail)];
+      this.syncQueue();
+    }
+  }
+
+  addToQueue(song: Song): void {
+    if (this.autoQueue.length === 0) {
+      this.play(song, this.sourceSongs.length > 0 ? this.sourceSongs : [song]);
+      return;
+    }
+    this.manualQueue.push({
+      entryId: nextEntryId(),
+      song,
+      source: 'manual',
+    });
+    this.syncQueue();
+  }
+
+  removeFromQueue(entryId: string): void {
+    const next = this.manualQueue.filter((entry) => entry.entryId !== entryId);
+    if (next.length === this.manualQueue.length) return;
+    this.manualQueue = next;
+    this.syncQueue();
+  }
+
+  removeUpcoming(index: number): void {
+    if (index <= this.currentIndex || index >= this.autoQueue.length) return;
+    this.autoQueue = this.autoQueue.filter((_, i) => i !== index);
+    this.syncQueue();
+  }
+
+  jumpTo(entryId: string): void {
+    const index = this.manualQueue.findIndex((entry) => entry.entryId === entryId);
+    if (index === -1) return;
+    const [entry] = this.manualQueue.splice(index, 1);
+    this.currentManualEntry = entry;
+    this.syncQueue();
+    void this.load(entry.song);
+  }
+
+  jumpToAuto(index: number): void {
+    this.playAutoAt(index);
+  }
+
+  clearManualQueue(): void {
+    if (this.manualQueue.length === 0) return;
+    this.manualQueue = [];
+    this.syncQueue();
   }
 
   setVolume(v: number): void {

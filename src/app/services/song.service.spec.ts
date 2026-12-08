@@ -103,6 +103,48 @@ describe('SongService', () => {
     expect(songs.map(s => s.title)).toEqual(['B', 'A']);
   });
 
+  it('ordena por trackNumber numérico y coloca sin pista al final', async () => {
+    service.setSongs([
+      entry('a', 'A', { trackNumber: 3 }),
+      entry('b', 'B', { trackNumber: undefined }),
+      entry('c', 'C', { trackNumber: 1 }),
+    ]);
+    service.toggleSort('track');
+    const songs = await firstValueFrom(service.songs$);
+    expect(songs.map(s => s.id)).toEqual(['c', 'a', 'b']);
+    service.toggleSort('track'); // desc
+    const songs2 = await firstValueFrom(service.songs$);
+    expect(songs2.map(s => s.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('ordena por número extraído del nombre de archivo cuando no hay trackNumber', async () => {
+    service.setSongs([
+      entry('03', '03. Skillbea - Atracción.flac', { trackNumber: undefined }),
+      entry('01', '01. Skillbea - Estoy Viviendo.flac', { trackNumber: undefined }),
+      entry('02', '02. Skillbea - A_B.flac', { trackNumber: undefined }),
+    ]);
+    service.toggleSort('track');
+    const songs = await firstValueFrom(service.songs$);
+    expect(songs.map(s => s.id)).toEqual(['01', '02', '03']);
+    service.toggleSort('track'); // desc
+    const songs2 = await firstValueFrom(service.songs$);
+    expect(songs2.map(s => s.id)).toEqual(['03', '02', '01']);
+  });
+
+  it('coloca canciones con número antes que sin número al ordenar por track', async () => {
+    service.setSongs([
+      entry('a', 'SinNumero.flac', { trackNumber: undefined }),
+      entry('b', '02. Segundo.flac', { trackNumber: undefined }),
+      entry('c', '01. Primero.flac', { trackNumber: undefined }),
+    ]);
+    service.toggleSort('track');
+    const songs = await firstValueFrom(service.songs$);
+    const ids = songs.map(s => s.id);
+    // las dos con número van primero, sin número al final
+    expect(ids.slice(0, 2).sort()).toEqual(['b', 'c']);
+    expect(ids[2]).toBe('a');
+  });
+
   it('setSongs revoca blob urls previas', () => {
     const revoke = spyOn(URL, 'revokeObjectURL').and.stub();
     if (!(URL as any).revokeObjectURL) (URL as any).revokeObjectURL = () => {};

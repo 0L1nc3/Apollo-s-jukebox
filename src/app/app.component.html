@@ -149,103 +149,85 @@
     </div>
   </div>
 
-  <main class="main">
-    @if (isMobile()) {
-      <div class="mobile-tabs" role="tablist" aria-label="Vista">
-        <button
-          role="tab"
-          class="mob-tab"
-          [class.active]="mobilePanel() === 'list'"
-          (click)="setMobilePanel('list')"
-        >
-          <span class="material-icons">queue_music</span>
-          <span class="mob-tab-label">{{ t('tabs.list') }}</span>
-        </button>
-        <button
-          role="tab"
-          class="mob-tab"
-          [class.active]="mobilePanel() === 'lyrics'"
-          (click)="setMobilePanel('lyrics')"
-        >
-          <span class="material-icons">lyrics</span>
-          <span class="mob-tab-label">{{ t('tabs.lyrics') }}</span>
-        </button>
-        <button
-          role="tab"
-          class="mob-tab"
-          [class.active]="mobilePanel() === 'viz'"
-          (click)="setMobilePanel('viz')"
-        >
-          <span class="material-icons">graphic_eq</span>
-          <span class="mob-tab-label">{{ t('tabs.viz') }}</span>
-        </button>
-      </div>
-    }
-
-    @if (isMobile() || !listCollapsed()) {
-      <section
-        class="panel panel-list"
-        [class.hidden]="isMobile() && mobilePanel() !== 'list'"
-        [style.flex-basis.%]="isMobile() ? null : listWidth()"
-      >
-        <app-song-list (collapse)="collapsePanel('list')" />
-      </section>
-    } @else {
+  <main class="main" [class.is-mobile]="isMobile()">
+    <div class="view-switch" role="tablist" [attr.aria-label]="t('tabs.list')">
       <button
-        type="button"
-        class="collapse-tab"
-        (click)="expandPanel('list')"
-        [title]="t('tabs.list')"
-        [attr.aria-label]="t('tabs.list')"
+        role="tab"
+        class="view-tab"
+        [class.active]="mainView() === 'library'"
+        [attr.aria-selected]="mainView() === 'library'"
+        (click)="setMainView('library')"
       >
         <span class="material-icons">queue_music</span>
+        <span class="view-tab-label">{{ t('tabs.list') }}</span>
       </button>
-    }
-
-    @if (!isMobile() && !listCollapsed() && !lyricsCollapsed()) {
-      <div
-        class="resize-handle"
-        role="separator"
-        (pointerdown)="startResize(0, $event)"
-        (dblclick)="resetPanels($event)"
-      ></div>
-    }
-
-    @if (isMobile() || !lyricsCollapsed()) {
-      <section
-        class="panel panel-lyrics"
-        [class.hidden]="isMobile() && mobilePanel() !== 'lyrics'"
-        [style.flex-basis.%]="isMobile() ? null : lyricsWidth()"
-      >
-        <app-lyrics-display (collapse)="collapsePanel('lyrics')" />
-      </section>
-    } @else {
       <button
-        type="button"
-        class="collapse-tab"
-        (click)="expandPanel('lyrics')"
-        [title]="t('tabs.lyrics')"
-        [attr.aria-label]="t('tabs.lyrics')"
+        role="tab"
+        class="view-tab"
+        [class.active]="mainView() === 'player'"
+        [attr.aria-selected]="mainView() === 'player'"
+        (click)="setMainView('player')"
       >
-        <span class="material-icons">lyrics</span>
+        <span class="material-icons">album</span>
+        <span class="view-tab-label">{{ t('tabs.player') }}</span>
       </button>
-    }
+    </div>
 
-    @if (!isMobile() && !lyricsCollapsed()) {
-      <div
-        class="resize-handle"
-        role="separator"
-        (pointerdown)="startResize(1, $event)"
-        (dblclick)="resetPanels($event)"
-      ></div>
-    }
+    <div class="view-track" [class.show-player]="mainView() === 'player'">
+      <section
+        class="view-page library-page"
+        role="tabpanel"
+        [attr.aria-hidden]="mainView() !== 'library'"
+        [attr.inert]="mainView() !== 'library' ? '' : null"
+      >
+        <app-song-list (collapse)="setMainView('player')" />
+      </section>
 
-    <aside
-      class="panel panel-viz"
-      [class.hidden]="isMobile() && mobilePanel() !== 'viz'"
-    >
-      <app-spectrogram />
-    </aside>
+      <section
+        class="view-page player-page"
+        role="tabpanel"
+        [attr.aria-hidden]="mainView() !== 'player'"
+        [attr.inert]="mainView() !== 'player' ? '' : null"
+      >
+        <section
+          class="panel panel-queue"
+          [style.flex-basis.%]="isMobile() ? null : listWidth()"
+        >
+          <app-queue-panel />
+        </section>
+
+        @if (!isMobile()) {
+          <div
+            class="resize-handle"
+            role="separator"
+            [attr.aria-label]="t('queue.title')"
+            (pointerdown)="startResize(0, $event)"
+            (dblclick)="resetPanels($event)"
+          ></div>
+        }
+
+        <section
+          class="panel panel-lyrics"
+          [style.flex-basis.%]="isMobile() ? null : lyricsWidth()"
+        >
+          <app-lyrics-display (collapse)="setMainView('library')" />
+        </section>
+
+        @if (!isMobile()) {
+          <div
+            class="resize-handle"
+            role="separator"
+            [attr.aria-label]="t('lyrics.title')"
+            (pointerdown)="startResize(1, $event)"
+            (dblclick)="resetPanels($event)"
+          ></div>
+        }
+
+        <section class="panel panel-viz">
+          <app-spectrogram />
+        </section>
+      </section>
+    </div>
   </main>
 
   @if (updateAvailable$ | async) {

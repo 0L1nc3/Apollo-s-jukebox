@@ -5,14 +5,18 @@ import { SpectrogramComponent } from './spectrogram.component';
 import {
   AUDIO_ANALYZER,
   AUDIO_PLAYER,
+  PLAYBACK_ORCHESTRATOR,
   PREFERENCES_SERVICE,
   UI_I18N,
 } from '../../interfaces/tokens';
 import { IAudioAnalyzer } from '../../interfaces/audio-analyzer.interface';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
+import { IPlaybackOrchestrator } from '../../interfaces/playback-orchestrator.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { IUiI18nService } from '../../i18n/i18n.interface';
 import { Song } from '../../models/song.model';
+import { PlaybackQueueState } from '../../models/queue.model';
+import { makeSong, q } from '../../testing/test-helpers';
 import { MetadataCacheService } from '../../services/metadata-cache.service';
 import { COVER_DEFAULT_PERCENT } from '../../cover-layout.util';
 
@@ -24,6 +28,20 @@ describe('SpectrogramComponent', () => {
   let saveModeSpy: jasmine.Spy;
   let saveCoverSpy: jasmine.Spy;
   let enabledValue: boolean | null = null;
+  let currentSong$: BehaviorSubject<Song | null>;
+  let queue$: BehaviorSubject<PlaybackQueueState>;
+  let jumpToSpy: jasmine.Spy;
+  let jumpAutoSpy: jasmine.Spy;
+  let removeFromQueueSpy: jasmine.Spy;
+  let removeUpcomingSpy: jasmine.Spy;
+  let clearManualSpy: jasmine.Spy;
+
+  const emptyQueue: PlaybackQueueState = {
+    current: null,
+    currentAutoIndex: -1,
+    manual: [],
+    auto: [],
+  };
 
   const originalTransfer = Object.getOwnPropertyDescriptor(
     HTMLCanvasElement.prototype,
@@ -36,6 +54,13 @@ describe('SpectrogramComponent', () => {
     saveEnabledSpy = jasmine.createSpy('saveVizEnabled');
     saveModeSpy = jasmine.createSpy('saveVizMode');
     saveCoverSpy = jasmine.createSpy('saveCoverPercent');
+    currentSong$ = new BehaviorSubject<Song | null>(null);
+    queue$ = new BehaviorSubject<PlaybackQueueState>(emptyQueue);
+    jumpToSpy = jasmine.createSpy('jumpTo');
+    jumpAutoSpy = jasmine.createSpy('jumpToAuto');
+    removeFromQueueSpy = jasmine.createSpy('removeFromQueue');
+    removeUpcomingSpy = jasmine.createSpy('removeUpcoming');
+    clearManualSpy = jasmine.createSpy('clearManualQueue');
 
     Object.defineProperty(HTMLCanvasElement.prototype, 'transferControlToOffscreen', {
       value: undefined,
@@ -56,9 +81,20 @@ describe('SpectrogramComponent', () => {
         {
           provide: AUDIO_PLAYER,
           useValue: {
-            currentSong$: new BehaviorSubject<Song | null>(null),
+            currentSong$,
             isPlaying$: new BehaviorSubject<boolean>(false),
           } as unknown as IAudioPlayer,
+        },
+        {
+          provide: PLAYBACK_ORCHESTRATOR,
+          useValue: {
+            queue$,
+            jumpTo: jumpToSpy,
+            jumpToAuto: jumpAutoSpy,
+            removeFromQueue: removeFromQueueSpy,
+            removeUpcoming: removeUpcomingSpy,
+            clearManualQueue: clearManualSpy,
+          } as unknown as IPlaybackOrchestrator,
         },
         {
           provide: PREFERENCES_SERVICE,

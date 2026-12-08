@@ -353,4 +353,152 @@ describe('AudioService (browser-api)', () => {
   it('togglePlay sin audioElement no rompe', () => {
     expect(() => service.togglePlay()).not.toThrow();
   });
+
+  it('play construye la cola secuencial con el índice de la canción', async () => {
+    const a = song('a');
+    const b = song('b');
+    service.play(a, [a, b]);
+    await flush();
+    const queue = service.queueValue;
+    expect(queue.auto.map((e) => e.song.id)).toEqual(['a', 'b']);
+    expect(queue.currentAutoIndex).toBe(0);
+    expect(queue.manual).toEqual([]);
+  });
+
+  it('play en aleatorio coloca la elegida primero y no duplica', async () => {
+    spyOn(Math, 'random').and.returnValue(0.5);
+    const a = song('a');
+    const b = song('b');
+    const c = song('c');
+    service.setPlayMode('random');
+    service.play(b, [a, b, c]);
+    await flush();
+    const ids = service.queueValue.auto.map((e) => e.song.id);
+    expect(ids[0]).toBe('b');
+    expect(ids.length).toBe(3);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('play en loop-one deja solo la canción elegida', async () => {
+    const a = song('a');
+    const b = song('b');
+    service.setPlayMode('loop-one');
+    service.play(a, [a, b]);
+    await flush();
+    expect(service.queueValue.auto.map((e) => e.song.id)).toEqual(['a']);
+  });
+
+  it('addToQueue agrega a la cola manual y se puede quitar', async () => {
+    const a = song('a');
+    const b = song('b');
+    const c = song('c');
+    service.play(a, [a, b]);
+    await flush();
+    service.addToQueue(c);
+    expect(service.queueValue.manual.length).toBe(1);
+    expect(service.queueValue.manual[0].song.id).toBe('c');
+    expect(service.queueValue.auto.length).toBe(2);
+    service.removeFromQueue(service.queueValue.manual[0].entryId);
+    expect(service.queueValue.manual.length).toBe(0);
+  });
+
+  it('la cola manual tiene prioridad al terminar la canción actual', async () => {
+    const a = song('a');
+    const b = song('b');
+    const c = song('c');
+    service.play(a, [a, b]);
+    await flush();
+    lastAudio.dispatch('loadedmetadata');
+    await flush();
+    service.addToQueue(c);
+    lastAudio.dispatch('ended');
+    await flush();
+    let current = await firstValueFrom(service.currentSong$.pipe(take(1)));
+    expect(current?.id).toBe('c');
+    expect(service.queueValue.manual.length).toBe(0);
+
+    lastAudio.dispatch('ended');
+    await flush();
+    current = await firstValueFrom(service.currentSong$.pipe(take(1)));
+    expect(current?.id).toBe('b');
+  });
+
+  it('addToQueue sin reproducción activa inicia la reproducción', async () => {
+    const a = song('a');
+    service.addToQueue(a);
+    await flush();
+    expect(service.queueValue.auto.map((e) => e.song.id)).toEqual(['a']);
+  });
+
+  it('removeUpcoming quita solo canciones futuras de la cola automática', async () => {
+    const a = song('a');
+    const b = song('b');
+    const c = song('c');
+    service.play(a, [a, b, c]);
+    await flush();
+    service.removeUpcoming(2);
+    expect(service.queueValue.auto.map((e) => e.song.id)).toEqual(['a', 'b']);
+    service.removeUpcoming(0);
+    expect(service.queueValue.auto.length).toBe(2);
+  });
+
+  it('jumpTo reproduce una entrada manual de inmediato', async () => {
+    const a = song('a');
+    const b = song('b');
+    const c = song('c');
+    service.play(a, [a, b]);
+    await flush();
+    service.addToQueue(c);
+    service.jumpTo(service.queueValue.manual[0].entryId);
+    await flush();
+    const current = await firstValueFrom(service.currentSong$.pipe(take(1)));
+    expect(current?.id).toBe('c');
+    expect(service.queueValue.manual.length).toBe(0);
+  });
+
+  it('jumpToAuto reproduce una pista de la cola automática', async () => {
+    const a = song('a');
+    const b = song('b');
+    service.play(a, [a, b]);
+    await flush();
+    service.jumpToAuto(1);
+    await flush();
+    const current = await firstValueFrom(service.currentSong$.pipe(take(1)));
+    expect(current?.id).toBe('b');
+  });
+
+  it('setPlayMode random conserva la actual y mezcla las futuras', async () => {
+    const a = song('a');
+    const b = song('b');
+    const c = song('c');
+    service.play(a, [a, b, c]);
+    await flush();
+    service.setPlayMode('random');
+    const ids = service.queueValue.auto.map((e) => e.song.id);
+    expect(ids[0]).toBe('a');
+    expect(ids.length).toBe(3);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it('clearManualQueue vacía la cola manual', async () => {
+    const a = song('a');
+    const b = song('b');
+    service.play(a, [a]);
+    await flush();
+    service.addToQueue(b);
+    service.clearManualQueue();
+    expect(service.queueValue.manual.length).toBe(0);
+  });
+
+  it('next en secuencial al final no avanza', async () => {
+    const a = song('a');
+    service.play(a, [a]);
+    await flush();
+    lastAudio.dispatch('loadedmetadata');
+    await flush();
+    service.next();
+    await flush();
+    const current = await firstValueFrom(service.currentSong$.pipe(take(1)));
+    expect(current?.id).toBe('a');
+  });
 });

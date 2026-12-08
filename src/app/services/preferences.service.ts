@@ -17,14 +17,17 @@ import {
   normalizeBackgroundConfig,
 } from '../models/background.model';
 import { IPreferencesService } from '../interfaces/preferences.interface';
+import { GroupMode, GroupView } from '../models/group.model';
 import { PanelLayout, sanitizePanelLayout } from '../panel-layout.util';
 import { clampCoverHeight } from '../cover-layout.util';
 
 const THEMES: ThemeName[] = ['dark', 'light', 'dynamic', 'custom'];
 const PLAY_MODES: PlayMode[] = ['sequential', 'random', 'loop', 'loop-one'];
-const SORT_FIELDS: SortField[] = ['title', 'artist', 'album', 'year', 'genre', 'duration', 'lastModified'];
+const SORT_FIELDS: SortField[] = ['title', 'artist', 'album', 'track', 'year', 'genre', 'duration', 'lastModified'];
 const SORT_DIRECTIONS: SortDirection[] = ['asc', 'desc'];
 const VIZ_MODES: VizMode[] = ['bars', 'line', 'radial', 'blocks'];
+const GROUP_MODES: GroupMode[] = ['none', 'album', 'artist', 'folder'];
+const GROUP_VIEWS: GroupView[] = ['list', 'grid'];
 const DEFAULT_COLUMNS: SortField[] = ['title', 'artist', 'album'];
 
 const KEYS = {
@@ -38,6 +41,8 @@ const KEYS = {
   sortDirection: 'apollo.sort.direction',
   sortColumns: 'apollo.sort.columns',
   search: 'apollo.search',
+  groupMode: 'apollo.groupMode',
+  groupView: 'apollo.groupView',
   vizMode: 'apollo.vizMode',
   vizEnabled: 'apollo.vizEnabled',
   panelLayout: 'apollo.panelLayout',
@@ -173,6 +178,24 @@ export class PreferencesService implements IPreferencesService {
 
   saveSearch(s: string): void {
     this.safeSet(KEYS.search, s);
+  }
+
+  loadGroupMode(): GroupMode | null {
+    const raw = this.safeGet(KEYS.groupMode) as GroupMode | null;
+    return raw && GROUP_MODES.includes(raw) ? raw : null;
+  }
+
+  saveGroupMode(m: GroupMode): void {
+    if (GROUP_MODES.includes(m)) this.safeSet(KEYS.groupMode, m);
+  }
+
+  loadGroupView(): GroupView | null {
+    const raw = this.safeGet(KEYS.groupView) as GroupView | null;
+    return raw && GROUP_VIEWS.includes(raw) ? raw : null;
+  }
+
+  saveGroupView(v: GroupView): void {
+    if (GROUP_VIEWS.includes(v)) this.safeSet(KEYS.groupView, v);
   }
 
   loadVizMode(): VizMode | null {

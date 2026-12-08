@@ -1,4 +1,5 @@
 import { LanguageCode, PlayMode, SortField, SortDirection, ThemeName, VizMode } from '../models/song.model';
+import { GroupMode, GroupView } from '../models/group.model';
 import { CustomTheme } from '../models/custom-theme.model';
 import { BackgroundConfig } from '../models/background.model';
 import { PanelLayout } from '../panel-layout.util';
@@ -22,6 +23,10 @@ export interface IPreferencesService {
   saveSortColumns(columns: SortField[]): void;
   loadSearch(): string;
   saveSearch(s: string): void;
+  loadGroupMode(): GroupMode | null;
+  saveGroupMode(m: GroupMode): void;
+  loadGroupView(): GroupView | null;
+  saveGroupView(v: GroupView): void;
   loadVizMode(): VizMode | null;
   saveVizMode(m: VizMode): void;
   loadVizEnabled(): boolean | null;

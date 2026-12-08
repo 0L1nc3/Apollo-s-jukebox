@@ -56,7 +56,7 @@
 
 .modal-head h4 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--font-2xl);
 }
 
 .modal-close {
@@ -130,7 +130,7 @@
   display: inline-flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 11px;
+  font-size: var(--font-2xs);
   color: var(--text-muted);
 }
 
@@ -202,7 +202,7 @@
 
 .fetch-state {
   margin: 0 0 10px;
-  font-size: 0.85rem;
+  font-size: var(--font-base);
   color: var(--text);
   opacity: 0.85;
 }
@@ -274,7 +274,7 @@
   overflow: auto;
   white-space: pre-wrap;
   font-family: ui-monospace, monospace;
-  font-size: 0.82rem;
+  font-size: var(--font-base);
   opacity: 0.9;
   background: var(--surface);
   padding: 8px;
@@ -306,7 +306,7 @@
 
 .row-nolyrics {
   opacity: 0.7;
-  font-size: 0.85rem;
+  font-size: var(--font-base);
 }
 
 .picker {
@@ -342,7 +342,7 @@
 }
 
 .cand-meta {
-  font-size: 0.85rem;
+  font-size: var(--font-base);
   opacity: 0.9;
 }
 
@@ -372,7 +372,7 @@
 .row-status {
   display: inline-block;
   margin-top: 6px;
-  font-size: 0.82rem;
+  font-size: var(--font-base);
   padding: 2px 8px;
   border-radius: 999px;
   font-weight: 600;
@@ -454,7 +454,7 @@
 
 .material-icons.spin {
   animation: batch-spin 1s linear infinite;
-  font-size: 1.1rem;
+  font-size: var(--font-3xl);
 }
 
 @keyframes batch-spin {

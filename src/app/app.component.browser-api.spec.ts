@@ -108,6 +108,13 @@ describe('AppComponent (browser-api)', () => {
     expect((component as any).mobilePanel()).toBe('lyrics');
   });
 
+  it('setMainView alterna la vista principal', () => {
+    component.setMainView('library');
+    expect((component as any).mainView()).toBe('library');
+    component.setMainView('player');
+    expect((component as any).mainView()).toBe('player');
+  });
+
   it('collapsePanel y expandPanel funcionan', () => {
     component.collapsePanel('list');
     expect((component as any).listCollapsed()).toBeTrue();

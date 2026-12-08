@@ -5,6 +5,13 @@ import { ISongRepository } from '../interfaces/song-repository.interface';
 import { IPreferencesService } from '../interfaces/preferences.interface';
 import { PREFERENCES_SERVICE } from '../interfaces/tokens';
 
+const TRACK_PREFIX_RE = /^(\d{1,3})[.\s\-]/;
+
+function extractTrackFromName(name: string): number | undefined {
+  const m = name.match(TRACK_PREFIX_RE);
+  return m ? parseInt(m[1], 10) : undefined;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SongService implements ISongRepository {
   private prefs = inject<IPreferencesService>(PREFERENCES_SERVICE);
@@ -68,11 +75,17 @@ export class SongService implements ISongRepository {
   private applySort(): void {
     const field = this._sortField;
     const dir = this._sortDirection;
-    const isNumField = field === 'lastModified';
+    const isNumField = field === 'lastModified' || field === 'track';
     const sorted = [...this.songs.value].sort((a, b) => {
       if (isNumField) {
-        const va = (a as any)[field] as number | undefined;
-        const vb = (b as any)[field] as number | undefined;
+        const va =
+          field === 'track'
+            ? (a as any).trackNumber ?? extractTrackFromName((a as any).fileName ?? (a as any).title ?? '')
+            : ((a as any)[field] as number | undefined);
+        const vb =
+          field === 'track'
+            ? (b as any).trackNumber ?? extractTrackFromName((b as any).fileName ?? (b as any).title ?? '')
+            : ((b as any)[field] as number | undefined);
         if (va == null && vb == null) return 0;
         if (va == null) return 1;
         if (vb == null) return -1;
