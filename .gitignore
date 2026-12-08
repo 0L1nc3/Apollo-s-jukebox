@@ -48,5 +48,8 @@ testem.log
 .DS_Store
 Thumbs.db
 
+# Opencode config
+.opencode/
+
 
 #vsCode
