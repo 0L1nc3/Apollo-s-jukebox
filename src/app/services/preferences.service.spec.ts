@@ -251,6 +251,36 @@ describe('PreferencesService', () => {
     expect(service.loadSearch()).toBe('hola');
   });
 
+  it('load/save group mode', () => {
+    expect(service.loadGroupMode()).toBeNull();
+    service.saveGroupMode('album');
+    expect(service.loadGroupMode()).toBe('album');
+    service.saveGroupMode('folder');
+    expect(service.loadGroupMode()).toBe('folder');
+  });
+
+  it('rechaza group mode inválido', () => {
+    service.saveGroupMode('fake' as any);
+    expect(service.loadGroupMode()).toBeNull();
+    localStorage.setItem('apollo.groupMode', 'nope');
+    expect(service.loadGroupMode()).toBeNull();
+  });
+
+  it('load/save group view', () => {
+    expect(service.loadGroupView()).toBeNull();
+    service.saveGroupView('grid');
+    expect(service.loadGroupView()).toBe('grid');
+    service.saveGroupView('list');
+    expect(service.loadGroupView()).toBe('list');
+  });
+
+  it('rechaza group view inválida', () => {
+    service.saveGroupView('fake' as any);
+    expect(service.loadGroupView()).toBeNull();
+    localStorage.setItem('apollo.groupView', 'nope');
+    expect(service.loadGroupView()).toBeNull();
+  });
+
   it('load/save viz mode and enabled', () => {
     expect(service.loadVizMode()).toBeNull();
     service.saveVizMode('line');

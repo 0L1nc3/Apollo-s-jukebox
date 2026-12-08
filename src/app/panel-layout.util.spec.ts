@@ -3,12 +3,17 @@ import {
   PANEL_COLLAPSE,
   PANEL_DEFAULTS,
   PANEL_MIN,
+  PANEL_VIZ_MIN,
   sanitizePanelLayout,
 } from './panel-layout.util';
 
 describe('PanelLayout util', () => {
   it('define el umbral de auto-colapso al 25%', () => {
     expect(PANEL_COLLAPSE).toBe(25);
+  });
+
+  it('define el mínimo del panel de portada en 15%', () => {
+    expect(PANEL_VIZ_MIN).toBe(15);
   });
 
   describe('adjustPanelWidths', () => {
@@ -42,9 +47,9 @@ describe('PanelLayout util', () => {
       expect(next.list).toBe(30);
     });
 
-    it('limita las letras si se acerca al máximo dejando el visor al 5%', () => {
+    it('limita las letras para proteger el mínimo del visor (15%)', () => {
       const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 1, 50);
-      expect(next.lyrics).toBe(65);
+      expect(next.lyrics).toBe(55);
       expect(next.list).toBe(30);
     });
   });

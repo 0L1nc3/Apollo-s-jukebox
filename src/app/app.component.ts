@@ -1,10 +1,11 @@
-import { Component, inject, OnInit, OnDestroy, HostListener, signal, ViewChild } from '@angular/core';
+import { Component, computed, inject, OnInit, OnDestroy, HostListener, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FileLoaderComponent } from './components/file-loader/file-loader.component';
 import { SongListComponent } from './components/song-list/song-list.component';
 import { SpectrogramComponent } from './components/spectrogram/spectrogram.component';
 import { LyricsDisplayComponent } from './components/lyrics-display/lyrics-display.component';
+import { QueuePanelComponent } from './components/queue-panel/queue-panel.component';
 import { LyricsBatchEmbedComponent } from './components/lyrics-batch-embed/lyrics-batch-embed.component';
 import { NowPlayingDirective } from './directives/now-playing.directive';
 import { IAudioPlayer } from './interfaces/audio-player.interface';
@@ -22,7 +23,7 @@ import { LANGUAGES } from './models/language.model';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
 import { ThemeCustomizerComponent } from './components/theme-customizer/theme-customizer.component';
-import { adjustPanelWidths, PANEL_COLLAPSE, PANEL_DEFAULTS } from './panel-layout.util';
+import { adjustPanelWidths, PANEL_COLLAPSE, PANEL_DEFAULTS, PANEL_VIZ_MIN } from './panel-layout.util';
 import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
@@ -46,6 +47,7 @@ import {
     SongListComponent,
     SpectrogramComponent,
     LyricsDisplayComponent,
+    QueuePanelComponent,
     ThemeCustomizerComponent,
     LyricsBatchEmbedComponent,
     NowPlayingDirective,
@@ -70,9 +72,11 @@ export class AppComponent implements OnInit, OnDestroy {
   @ViewChild(ThemeCustomizerComponent) private themeCustomizer?: ThemeCustomizerComponent;
 
   protected isMobile = signal(false);
+  protected mainView = signal<'player' | 'library'>('library');
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
   protected listWidth = signal(PANEL_DEFAULTS.list);
   protected lyricsWidth = signal(PANEL_DEFAULTS.lyrics);
+  protected vizWidth = computed(() => 100 - this.listWidth() - this.lyricsWidth());
   protected listCollapsed = signal(false);
   protected lyricsCollapsed = signal(false);
   private collapsedWidths = { list: PANEL_DEFAULTS.list, lyrics: PANEL_DEFAULTS.lyrics };
@@ -124,6 +128,10 @@ export class AppComponent implements OnInit, OnDestroy {
 
   setMobilePanel(panel: 'list' | 'lyrics' | 'viz'): void {
     this.mobilePanel.set(panel);
+  }
+
+  setMainView(view: 'player' | 'library'): void {
+    this.mainView.set(view);
   }
 
   startResize(divider: 0 | 1, e: PointerEvent): void {

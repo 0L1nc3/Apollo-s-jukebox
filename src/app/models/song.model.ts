@@ -15,6 +15,7 @@ export interface Song {
   title?: string;
   artist?: string;
   album?: string;
+  trackNumber?: number;
   year?: number;
   genre?: string;
   duration?: number;
@@ -27,7 +28,7 @@ export interface Song {
   embeddedLyrics?: boolean;
 }
 
-export type SortField = 'title' | 'artist' | 'album' | 'year' | 'genre' | 'duration' | 'lastModified';
+export type SortField = 'title' | 'artist' | 'album' | 'track' | 'year' | 'genre' | 'duration' | 'lastModified';
 export type SortDirection = 'asc' | 'desc';
 export type PlayMode = 'sequential' | 'random' | 'loop' | 'loop-one';
 export type ThemeName = 'dark' | 'light' | 'dynamic' | 'custom';

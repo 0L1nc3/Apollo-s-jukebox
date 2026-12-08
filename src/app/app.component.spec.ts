@@ -129,6 +129,7 @@ describe('AppComponent', () => {
     expect(orchestrator.setPlayMode).toHaveBeenCalledWith('loop');
     expect(component.listWidth()).toBe(40);
     expect(component.lyricsWidth()).toBe(30);
+    expect(component.vizWidth()).toBe(30);
     expect(songRepo.setSongs).toHaveBeenCalledWith(songs);
     expect(bg.apply).toHaveBeenCalled();
   });
@@ -150,6 +151,14 @@ describe('AppComponent', () => {
     expect(component.mobilePanel()).toBe('list');
     component.setMobilePanel('viz');
     expect(component.mobilePanel()).toBe('viz');
+  });
+
+  it('setMainView alterna entre portada y lista', () => {
+    expect(component.mainView()).toBe('library');
+    component.setMainView('player');
+    expect(component.mainView()).toBe('player');
+    component.setMainView('library');
+    expect(component.mainView()).toBe('library');
   });
 
   it('setTheme guarda y aplica según tema', () => {
@@ -190,6 +199,16 @@ describe('AppComponent', () => {
     expect(component.listWidth()).toBeGreaterThan(10);
     expect(component.lyricsWidth()).toBeGreaterThan(10);
     expect(prefs.savePanelLayout).toHaveBeenCalled();
+  });
+
+  it('vizWidth es el complemento de list y lyrics al 100%', () => {
+    component.listWidth.set(25);
+    component.lyricsWidth.set(35);
+    expect(component.vizWidth()).toBe(40);
+
+    component.listWidth.set(40);
+    component.lyricsWidth.set(40);
+    expect(component.vizWidth()).toBe(20);
   });
 
   it('controles delegan en player/orchestrator', () => {

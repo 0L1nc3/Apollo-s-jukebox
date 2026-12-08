@@ -1,5 +1,7 @@
 export const PANEL_MIN = 5;
 
+export const PANEL_VIZ_MIN = 15;
+
 export const PANEL_COLLAPSE = 25;
 
 export interface PanelLayout {
@@ -30,7 +32,7 @@ export function adjustPanelWidths(
     return { list: round1(newList), lyrics: round1(list + lyrics - newList) };
   }
 
-  const maxLyrics = MAX - list - PANEL_MIN;
+  const maxLyrics = MAX - list - PANEL_VIZ_MIN;
   const newLyrics = clampValue(lyrics + deltaPct, PANEL_MIN, maxLyrics);
   return { list: round1(list), lyrics: round1(newLyrics) };
 }
