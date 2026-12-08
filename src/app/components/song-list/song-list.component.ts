@@ -1,25 +1,54 @@
-import { Component, ChangeDetectionStrategy, inject, OnInit, signal, Output, EventEmitter, HostListener } from '@angular/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  inject,
+  OnInit,
+  OnDestroy,
+  signal,
+  Output,
+  EventEmitter,
+  HostListener,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IAudioPlayer } from '../../interfaces/audio-player.interface';
+import { IPlaybackOrchestrator } from '../../interfaces/playback-orchestrator.interface';
 import { IUiI18nService } from '../../i18n/i18n.interface';
-import { AUDIO_PLAYER, SONG_REPOSITORY, PREFERENCES_SERVICE, UI_I18N } from '../../interfaces/tokens';
+import {
+  AUDIO_PLAYER,
+  PLAYBACK_ORCHESTRATOR,
+  SONG_REPOSITORY,
+  PREFERENCES_SERVICE,
+  UI_I18N,
+} from '../../interfaces/tokens';
 import { ISongRepository } from '../../interfaces/song-repository.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { Song, SortField, SortDirection } from '../../models/song.model';
-import { map, tap } from 'rxjs/operators';
-import { Observable } from 'rxjs';
+import { GroupMode, GroupView, SongGroup } from '../../models/group.model';
+import { groupSongs } from '../../utils/group-songs.util';
+import { BehaviorSubject, combineLatest, Observable } from 'rxjs';
+import { map, shareReplay, tap } from 'rxjs/operators';
 
-const ALL_COLUMNS: SortField[] = ['title', 'artist', 'album', 'year', 'genre', 'duration', 'lastModified'];
+const ALL_COLUMNS: SortField[] = ['title', 'artist', 'album', 'track', 'year', 'genre', 'duration', 'lastModified'];
 
 const COL_LABELS: Record<SortField, string> = {
   title: 'songlist.colTitle',
   artist: 'songlist.colArtist',
   album: 'songlist.colAlbum',
+  track: 'songlist.colTrack',
   year: 'songlist.colYear',
   genre: 'songlist.colGenre',
   duration: 'songlist.colDuration',
   lastModified: 'songlist.colLastAdded',
+};
+
+const GROUP_MODES: GroupMode[] = ['none', 'album', 'artist', 'folder'];
+
+const GROUP_MODE_LABELS: Record<GroupMode, string> = {
+  none: 'songlist.groupNone',
+  album: 'songlist.groupAlbum',
+  artist: 'songlist.groupArtist',
+  folder: 'songlist.groupFolder',
 };
 
 @Component({
@@ -30,9 +59,10 @@ const COL_LABELS: Record<SortField, string> = {
   templateUrl: 'song-list.component.html',
   styleUrls: ['song-list.component.scss'],
 })
-export class SongListComponent implements OnInit {
+export class SongListComponent implements OnInit, OnDestroy {
   private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private player = inject<IAudioPlayer>(AUDIO_PLAYER);
+  private orchestrator = inject<IPlaybackOrchestrator>(PLAYBACK_ORCHESTRATOR);
   private prefs = inject<IPreferencesService>(PREFERENCES_SERVICE);
   protected i18n = inject<IUiI18nService>(UI_I18N);
   currentSong$ = this.player.currentSong$;
@@ -42,34 +72,138 @@ export class SongListComponent implements OnInit {
   protected visibleColumns = signal<SortField[]>(['title', 'artist', 'album']);
   protected allColumns = ALL_COLUMNS;
   protected colLabels = COL_LABELS;
+  protected groupModes = GROUP_MODES;
+  protected groupModeLabels = GROUP_MODE_LABELS;
+  protected groupViews: GroupView[] = ['list', 'grid'];
+  protected groupMode = signal<GroupMode>(this.prefs.loadGroupMode() ?? 'none');
+  protected groupView = signal<GroupView>(this.prefs.loadGroupView() ?? 'list');
+  protected isMobile = signal(false);
+  protected activeGroupId = signal<string | null>(null);
+  protected collapsedGroups = signal<ReadonlySet<string>>(new Set());
   @Output() readonly collapse = new EventEmitter<void>();
 
   private allSongs$ = this.songRepo.songs$;
-  filteredSongs$: Observable<Song[]> = this.allSongs$;
+  private search$ = new BehaviorSubject<string>(this.prefs.loadSearch());
+  private groupMode$ = new BehaviorSubject<GroupMode>(this.groupMode());
+
+  private filteredSongsRaw$: Observable<Song[]> = combineLatest([
+    this.allSongs$,
+    this.search$,
+  ]).pipe(
+    map(([songs, term]) => this.filterSongs(songs, term)),
+    tap((songs) => (this.visibleSongs = songs)),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  filteredSongs$: Observable<Song[]> = this.filteredSongsRaw$;
+
+  groupedSongs$: Observable<SongGroup[]> = combineLatest([
+    this.filteredSongsRaw$,
+    this.groupMode$,
+  ]).pipe(
+    map(([songs, mode]) =>
+      groupSongs(
+        songs,
+        mode,
+        {
+          singles: this.i18n.t('songlist.groupSingles'),
+          unknownArtist: this.i18n.t('songlist.unknownArtist'),
+          noFolder: this.i18n.t('songlist.noFolder'),
+          all: this.i18n.t('songlist.groupAll'),
+        },
+        this.songRepo.currentSort,
+      ),
+    ),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
   private visibleSongs: Song[] = [];
+  private mqMobile: MediaQueryList | null = null;
+  private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
   ngOnInit(): void {
     this.searchTerm = this.prefs.loadSearch();
     this.visibleColumns.set(this.prefs.loadSortColumns());
     this.onSearch();
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      this.mqMobile = window.matchMedia('(max-width: 767px)');
+      this.isMobile.set(this.mqMobile.matches);
+      this.mqMobileHandler = (e: MediaQueryListEvent) => {
+        this.isMobile.set(e.matches);
+        if (!e.matches) this.activeGroupId.set(null);
+      };
+      this.mqMobile.addEventListener('change', this.mqMobileHandler);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (this.mqMobile && this.mqMobileHandler) {
+      this.mqMobile.removeEventListener('change', this.mqMobileHandler);
+    }
+  }
+
+  private filterSongs(songs: Song[], term: string): Song[] {
+    const t = term.toLowerCase().trim();
+    if (!t) return songs;
+    return songs.filter(
+      (s) =>
+        s.title?.toLowerCase().includes(t) ||
+        s.artist?.toLowerCase().includes(t) ||
+        s.album?.toLowerCase().includes(t) ||
+        s.genre?.toLowerCase().includes(t),
+    );
   }
 
   onSearch(): void {
     this.prefs.saveSearch(this.searchTerm);
-    const term = this.searchTerm.toLowerCase().trim();
-    this.filteredSongs$ = this.allSongs$.pipe(
-      map((songs) => {
-        if (!term) return songs;
-        return songs.filter(
-          (s) =>
-            s.title?.toLowerCase().includes(term) ||
-            s.artist?.toLowerCase().includes(term) ||
-            s.album?.toLowerCase().includes(term) ||
-            s.genre?.toLowerCase().includes(term),
-        );
-      }),
-      tap((songs) => (this.visibleSongs = songs)),
-    );
+    this.search$.next(this.searchTerm);
+  }
+
+  setGroupModeFromEvent(event: Event): void {
+    this.setGroupMode((event.target as HTMLSelectElement).value as GroupMode);
+  }
+
+  setGroupMode(mode: GroupMode): void {
+    this.groupMode.set(mode);
+    this.groupMode$.next(mode);
+    this.prefs.saveGroupMode(mode);
+    this.activeGroupId.set(null);
+  }
+
+  setGroupView(view: GroupView): void {
+    this.groupView.set(view);
+    this.prefs.saveGroupView(view);
+    this.activeGroupId.set(null);
+  }
+
+  isGroupCollapsed(id: string): boolean {
+    return this.collapsedGroups().has(id);
+  }
+
+  toggleGroup(id: string): void {
+    const next = new Set(this.collapsedGroups());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.collapsedGroups.set(next);
+  }
+
+  onGroupClick(group: SongGroup): void {
+    if (this.isMobile() || this.groupView() === 'grid') this.enterGroup(group.id);
+    else this.toggleGroup(group.id);
+  }
+
+  onGroupKeydown(event: KeyboardEvent, group: SongGroup): void {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    this.onGroupClick(group);
+  }
+
+  enterGroup(id: string): void {
+    this.activeGroupId.set(id);
+  }
+
+  backToGroups(): void {
+    this.activeGroupId.set(null);
   }
 
   sort(field: SortField): void {
@@ -130,11 +264,34 @@ export class SongListComponent implements OnInit {
     }
   }
 
-  play(song: Song): void {
-    this.player.play(
-      song,
-      this.visibleSongs.length > 0 ? this.visibleSongs : this.songRepo.songsValue,
-    );
+  playSong(song: Song, event?: Event, context?: Song[]): void {
+    event?.stopPropagation();
+    this.play(song, context);
+  }
+
+  play(song: Song, context?: Song[]): void {
+    const list =
+      context && context.length > 0
+        ? context
+        : this.visibleSongs.length > 0
+          ? this.visibleSongs
+          : this.songRepo.songsValue;
+    this.player.play(song, list);
+  }
+
+  playGroup(group: SongGroup): void {
+    if (group.songs.length === 0) return;
+    this.player.play(group.songs[0], group.songs);
+  }
+
+  addToQueueGroup(group: SongGroup): void {
+    if (group.songs.length === 0) return;
+    for (const song of group.songs) this.orchestrator.addToQueue(song);
+  }
+
+  addToQueue(song: Song, event?: Event): void {
+    event?.stopPropagation();
+    this.orchestrator.addToQueue(song);
   }
 
   formatDur(sec: number): string {

@@ -7,9 +7,49 @@
       [title]="i18n.t('songlist.title')"
     >
       {{ i18n.t('songlist.title') }}
-      <span class="material-icons collapse-hint" aria-hidden="true">keyboard_double_arrow_left</span>
+      <span class="material-icons collapse-hint" aria-hidden="true">keyboard_double_arrow_right</span>
     </button>
     <div class="header-actions">
+      <div class="group-control">
+        <span class="material-icons group-icon" aria-hidden="true">category</span>
+        <select
+          class="group-select"
+          [value]="groupMode()"
+          (change)="setGroupModeFromEvent($event)"
+          [title]="i18n.t('songlist.groupBy')"
+          [attr.aria-label]="i18n.t('songlist.groupBy')"
+        >
+          @for (mode of groupModes; track mode) {
+            <option [value]="mode">{{ i18n.t(groupModeLabels[mode]) }}</option>
+          }
+        </select>
+        @if (groupMode() !== 'none') {
+          <div class="group-view-toggle" role="group" [attr.aria-label]="i18n.t('songlist.groupView')">
+            <button
+              type="button"
+              class="view-opt"
+              [class.active]="groupView() === 'list'"
+              (click)="setGroupView('list')"
+              [title]="i18n.t('songlist.viewList')"
+              [attr.aria-label]="i18n.t('songlist.viewList')"
+              [attr.aria-pressed]="groupView() === 'list'"
+            >
+              <span class="material-icons">view_list</span>
+            </button>
+            <button
+              type="button"
+              class="view-opt"
+              [class.active]="groupView() === 'grid'"
+              (click)="setGroupView('grid')"
+              [title]="i18n.t('songlist.viewGrid')"
+              [attr.aria-label]="i18n.t('songlist.viewGrid')"
+              [attr.aria-pressed]="groupView() === 'grid'"
+            >
+              <span class="material-icons">grid_view</span>
+            </button>
+          </div>
+        }
+      </div>
       <div class="sort-panel">
         <button class="sort-toggle" (click)="toggleSortOpen()" [title]="i18n.t('songlist.sortBy')">
           <span class="material-icons">sort</span>
@@ -60,56 +100,260 @@
       </div>
     </div>
   </div>
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th class="num">#</th>
-          @for (col of visibleColumns(); track col) {
-            <th
-              class="sortable"
-              [class.col-title]="col === 'title'"
-              (click)="sort(col)"
-            >
-              {{ i18n.t(colLabels[col]) }} <span class="sort-icon">{{ sortIcon(col) }}</span>
-            </th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @let activeId = (currentSong$ | async)?.id;
-        @for (song of filteredSongs$ | async; track song.id; let i = $index) {
-          <tr
-            (dblclick)="play(song)"
-            [class.active]="activeId === song.id"
+
+  @let activeId = (currentSong$ | async)?.id;
+  @let groups = (groupedSongs$ | async) ?? [];
+  @let showGrid = groupMode() !== 'none' && groupView() === 'grid' && !activeGroupId();
+
+  @if (activeGroupId()) {
+    <div class="group-back">
+      <button type="button" class="group-back-btn" (click)="backToGroups()">
+        <span class="material-icons">arrow_back</span>
+        {{ i18n.t(groupView() === 'grid' ? 'songlist.backToAlbums' : 'songlist.backToGroups') }}
+      </button>
+    </div>
+  }
+
+  @if (showGrid) {
+    <div class="group-grid-wrap">
+      <div class="group-grid" role="list">
+        @for (group of groups; track group.id) {
+          <div
+            class="group-card"
+            role="button"
+            tabindex="0"
+            (click)="enterGroup(group.id)"
+            (keydown)="onGroupKeydown($event, group)"
+            [attr.aria-label]="group.title"
           >
-            <td class="num">{{ i + 1 }}</td>
-            @for (col of visibleColumns(); track col) {
-              <td [class.col-title]="col === 'title'">
-                @switch (col) {
-                  @case ('title') { {{ song.title || song.fileName }} }
-                  @case ('artist') { {{ song.artist || '—' }} }
-                  @case ('album') { {{ song.album || '—' }} }
-                  @case ('year') { {{ song.year || '—' }} }
-                  @case ('genre') { {{ song.genre || '—' }} }
-                  @case ('duration') { {{ song.duration ? formatDur(song.duration) : '—' }} }
-                  @case ('lastModified') { {{ song.lastModified ? (song.lastModified | date:'short') : '—' }} }
-                }
-              </td>
-            }
-          </tr>
-        } @empty {
-          <tr>
-            <td [attr.colspan]="1 + visibleColumns().length" class="empty">
-              @if (searchTerm) {
-                {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
+            <span class="card-cover">
+              @if (group.coverUrl) {
+                <img [src]="group.coverUrl" alt="" loading="lazy" decoding="async" />
               } @else {
-                {{ i18n.t('songlist.emptyNoSongs') }}
+                <span class="material-icons card-cover-placeholder">album</span>
               }
-            </td>
-          </tr>
+              <button
+                type="button"
+                class="card-play"
+                (click)="playGroup(group); $event.stopPropagation()"
+                [title]="i18n.t('songlist.playGroup')"
+                [attr.aria-label]="i18n.t('songlist.playGroup')"
+              >
+                <span class="material-icons">play_arrow</span>
+              </button>
+              <button
+                type="button"
+                class="card-queue"
+                (click)="addToQueueGroup(group); $event.stopPropagation()"
+                [title]="i18n.t('songlist.addQueueGroup')"
+                [attr.aria-label]="i18n.t('songlist.addQueueGroup')"
+              >
+                <span class="material-icons">queue_play_next</span>
+              </button>
+            </span>
+            <span class="card-info">
+              <span class="card-title">{{ group.title }}</span>
+              @if (group.subtitle) {
+                <span class="card-subtitle">{{ group.subtitle }}</span>
+              }
+              <span class="card-count">{{ group.songs.length }} {{ i18n.t('common.songs') }}</span>
+            </span>
+          </div>
+        } @empty {
+          <p class="grid-empty">
+            @if (searchTerm) {
+              {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
+            } @else {
+              {{ i18n.t('songlist.emptyNoSongs') }}
+            }
+          </p>
         }
-      </tbody>
-    </table>
-  </div>
+      </div>
+    </div>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="num">#</th>
+            @for (col of visibleColumns(); track col) {
+              <th
+                class="sortable"
+                [class.col-title]="col === 'title'"
+                (click)="sort(col)"
+              >
+                {{ i18n.t(colLabels[col]) }} <span class="sort-icon">{{ sortIcon(col) }}</span>
+              </th>
+            }
+            <th class="actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (groupMode() === 'none') {
+            @for (song of filteredSongs$ | async; track song.id; let i = $index) {
+              <tr
+                (dblclick)="play(song)"
+                [class.active]="activeId === song.id"
+              >
+                <td class="num">{{ i + 1 }}</td>
+                @for (col of visibleColumns(); track col) {
+                  <td [class.col-title]="col === 'title'">
+                    @switch (col) {
+                      @case ('title') { {{ song.title || song.fileName }} }
+                      @case ('artist') { {{ song.artist || '—' }} }
+                      @case ('album') { {{ song.album || '—' }} }
+                      @case ('track') { {{ song.trackNumber ?? '—' }} }
+                      @case ('year') { {{ song.year || '—' }} }
+                      @case ('genre') { {{ song.genre || '—' }} }
+                      @case ('duration') { {{ song.duration ? formatDur(song.duration) : '—' }} }
+                      @case ('lastModified') { {{ song.lastModified ? (song.lastModified | date:'short') : '—' }} }
+                    }
+                  </td>
+                }
+                <td class="actions">
+                  <button
+                    type="button"
+                    class="row-play"
+                    (click)="playSong(song, $event)"
+                    [title]="i18n.t('songlist.playSong')"
+                    [attr.aria-label]="i18n.t('songlist.playSong')"
+                  >
+                    <span class="material-icons">play_arrow</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="row-queue"
+                    (click)="addToQueue(song, $event)"
+                    [title]="i18n.t('songlist.addQueue')"
+                    [attr.aria-label]="i18n.t('songlist.addQueue')"
+                  >
+                    <span class="material-icons">queue_play_next</span>
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="2 + visibleColumns().length" class="empty">
+                  @if (searchTerm) {
+                    {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
+                  } @else {
+                    {{ i18n.t('songlist.emptyNoSongs') }}
+                  }
+                </td>
+              </tr>
+            }
+          } @else {
+            @for (group of groups; track group.id) {
+              @if (!activeGroupId() || activeGroupId() === group.id) {
+                @if (!activeGroupId()) {
+                  <tr
+                    class="group-row"
+                    role="button"
+                    tabindex="0"
+                    [class.collapsed]="!isMobile() && isGroupCollapsed(group.id)"
+                    [attr.aria-expanded]="isMobile() ? null : !isGroupCollapsed(group.id)"
+                    [attr.aria-label]="group.title"
+                    (click)="onGroupClick(group)"
+                    (keydown)="onGroupKeydown($event, group)"
+                  >
+                    <td [attr.colspan]="2 + visibleColumns().length">
+                      <div class="group-head">
+                        <span class="material-icons group-chevron" aria-hidden="true">
+                          {{ isMobile() ? 'chevron_right' : (isGroupCollapsed(group.id) ? 'chevron_right' : 'expand_more') }}
+                        </span>
+                        @if (group.coverUrl) {
+                          <img class="group-cover" [src]="group.coverUrl" alt="" loading="lazy" decoding="async" />
+                        } @else {
+                          <span class="material-icons group-cover-placeholder">album</span>
+                        }
+                        <span class="group-info">
+                          <span class="group-title">{{ group.title }}</span>
+                          @if (group.subtitle) {
+                            <span class="group-subtitle">{{ group.subtitle }}</span>
+                          }
+                        </span>
+                        <span class="group-count">{{ group.songs.length }}</span>
+                        <button
+                          type="button"
+                          class="group-play"
+                          (click)="playGroup(group); $event.stopPropagation()"
+                          [title]="i18n.t('songlist.playGroup')"
+                          [attr.aria-label]="i18n.t('songlist.playGroup')"
+                        >
+                          <span class="material-icons">play_arrow</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="group-queue"
+                          (click)="addToQueueGroup(group); $event.stopPropagation()"
+                          [title]="i18n.t('songlist.addQueueGroup')"
+                          [attr.aria-label]="i18n.t('songlist.addQueueGroup')"
+                        >
+                          <span class="material-icons">queue_play_next</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+                @if (activeGroupId() === group.id || (!activeGroupId() && !isMobile() && !isGroupCollapsed(group.id))) {
+                  @for (song of group.songs; track song.id; let i = $index) {
+                    <tr
+                      (dblclick)="play(song, group.songs)"
+                      [class.active]="activeId === song.id"
+                    >
+                      <td class="num">{{ i + 1 }}</td>
+                      @for (col of visibleColumns(); track col) {
+                        <td [class.col-title]="col === 'title'">
+                          @switch (col) {
+                            @case ('title') { {{ song.title || song.fileName }} }
+                            @case ('artist') { {{ song.artist || '—' }} }
+                            @case ('album') { {{ song.album || '—' }} }
+                            @case ('track') { {{ song.trackNumber ?? '—' }} }
+                            @case ('year') { {{ song.year || '—' }} }
+                            @case ('genre') { {{ song.genre || '—' }} }
+                            @case ('duration') { {{ song.duration ? formatDur(song.duration) : '—' }} }
+                            @case ('lastModified') { {{ song.lastModified ? (song.lastModified | date:'short') : '—' }} }
+                          }
+                        </td>
+                      }
+                      <td class="actions">
+                        <button
+                          type="button"
+                          class="row-play"
+                          (click)="playSong(song, $event, group.songs)"
+                          [title]="i18n.t('songlist.playSong')"
+                          [attr.aria-label]="i18n.t('songlist.playSong')"
+                        >
+                          <span class="material-icons">play_arrow</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="row-queue"
+                          (click)="addToQueue(song, $event)"
+                          [title]="i18n.t('songlist.addQueue')"
+                          [attr.aria-label]="i18n.t('songlist.addQueue')"
+                        >
+                          <span class="material-icons">queue_play_next</span>
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                }
+              }
+            } @empty {
+              <tr>
+                <td [attr.colspan]="2 + visibleColumns().length" class="empty">
+                  @if (searchTerm) {
+                    {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
+                  } @else {
+                    {{ i18n.t('songlist.emptyNoSongs') }}
+                  }
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  }
 </div>
