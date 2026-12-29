@@ -44,7 +44,7 @@ When a spec is finished, it is kept in English and a confirmation commit is made
 | Spec | Deliverable | Depends on | Status |
 |---|---|---|---|
 | 00 | Playback clock | - | [x] |
-| 01 | Line windows | - | [ ] |
+| 01 | Line windows | - | [x] |
 | 02 | Voice detector | - | [ ] |
 | 03 | Scoring | 01 | [ ] |
 | 04 | Microphone | - | [ ] |

@@ -10,15 +10,21 @@ export function buildLineWindows(lines: LyricLine[], duration: number): LineWind
 ```
 
 ## Rules
-- Sort by `time` without mutating the input.
+- Sort by `time` without mutating the input; entries with non-finite `time` are ignored.
 - `LyricLine` is `{ time: number; text: string }`, `time` in seconds.
-- `end` = time of the next entry; the last one ends at `duration`.
+- `end` = min(start + 8 s, time of the next entry, known duration). The last one ends at
+  the known duration, capped at 8 s.
 - No window lasts longer than 8 s. `parseLRC` drops empty lines, so this cap is what
   prevents an interlude from extending the previous line.
-- Lines with `time >= duration` (known duration) do not generate a window.
-- Entries without text or only `♪` do not generate a window.
-- If `duration` is non-finite or 0, the last line lasts 8 s.
-- Discard windows with `end <= start`.
+- Lines with `time >= duration` (known duration) do not generate a window. A duration is
+  known only when it is finite and `> 0`.
+- Entries with empty text (after trimming) or only `♪` do not generate a window, but the
+  next entry boundary still closes the previous window.
+- If `duration` is non-finite or 0, the last line lasts 8 s and no line is filtered by
+  duration.
+- Discard windows with `end <= start`. With entries at the same time only the last one
+  survives; earlier ones have zero duration and are discarded.
+- `index` is the 0-based position in the returned window array.
 
 ## Required tests
 | Case | Expected |
