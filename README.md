@@ -12,7 +12,7 @@ A Progressive Web App (PWA) for local music playback and karaoke. It loads local
 - **Multi-format audio support**: MP3, FLAC, AAC/M4A, OGG, WAV (browser-dependent playback support)
 - **Automatic metadata extraction**: title, artist, album, year, genre, duration, and embedded cover art
 - **Synchronized LRC lyrics** with active-line highlighting, auto-scroll, and smooth transitions
-- **Online lyrics search** with provider fallback (LRCLIB → lyrics.ovh) and manual `.lrc` file loading
+- **Online lyrics search** with provider fallback (LRCLIB → lyrics.ovh) and lyrics embedded in the audio tags
 - **Lyrics and cover embedding** into audio files using TagLib WASM (including batch lyrics embedding)
 - **Real-time spectrogram** (FFT) with 4 visualization modes: bars, line, radial, and blocks
 - **Playback controls**: play/pause, previous/next, seek, volume, and play modes (sequential, random, loop list, loop one)
@@ -20,7 +20,7 @@ A Progressive Web App (PWA) for local music playback and karaoke. It loads local
 - **Media Session API support** for system media keys and lockscreen controls
 - **Themes and customization**: dark, light, dynamic (palette generated from cover art), and custom theme/background settings
 - **Multi-language UI**: English, Spanish, Portuguese, French, Japanese, and Korean
-- **Offline-ready PWA**: service worker caching and IndexedDB persistence for songs and metadata
+- **Offline-ready PWA**: service worker caching and IndexedDB persistence for the chosen folder and song metadata (audio is never copied)
 
 ---
 
@@ -32,7 +32,6 @@ Heavy work is offloaded to Web Workers to keep the main thread responsive:
 |---|---|---|
 | `metadata-worker` | Parses audio metadata and cover art with `music-metadata-browser` | Main-thread extractor chain |
 | `spectrogram-worker` | Renders FFT visualization on an `OffscreenCanvas` | Main-thread renderer when `OffscreenCanvas` transfer is unavailable |
-| `cache-worker` | Reads file buffers and writes IndexedDB cache in batches | Main-thread IndexedDB writes |
 
 Additional optimizations include cached spectrogram palette refresh via `MutationObserver` (no per-frame computed-style reads), paused animation when hidden or not playing, and a smaller initial bundle by lazy-loading metadata parsing.
 
@@ -117,6 +116,7 @@ docker compose up --build
 
 ## Project Notes
 
-- Song metadata and cache are persisted in IndexedDB for faster reloads across sessions.
+- The folder handle and song metadata are persisted in IndexedDB; audio bytes are not.
+- Karaoke mode is planned: see `specs/karaoke/`.
 - The app is installable as a PWA (`ngsw-config.json` / Angular service worker).
 - Lyrics API responses are cached by service worker data groups.
