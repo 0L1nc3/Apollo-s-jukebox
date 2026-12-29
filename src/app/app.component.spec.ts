@@ -1,4 +1,6 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, Input, Output, NO_ERRORS_SCHEMA } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { AppComponent } from './app.component';
 import {
@@ -12,10 +14,59 @@ import {
   PREFERENCES_SERVICE,
   PWA_SERVICE,
   UI_I18N,
+  KARAOKE_SESSION,
 } from './interfaces/tokens';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
 import { makeSong } from './testing/test-helpers';
+
+@Component({ selector: 'app-file-loader', standalone: true, template: '' })
+class StubFileLoaderComponent {}
+
+@Component({ selector: 'app-theme-customizer', standalone: true, template: '' })
+class StubThemeCustomizerComponent {
+  @Input() activeTheme: unknown = null;
+}
+
+@Component({ selector: 'app-lyrics-batch-embed', standalone: true, template: '' })
+class StubLyricsBatchEmbedComponent {}
+
+@Component({ selector: 'app-song-list', standalone: true, template: '' })
+class StubSongListComponent {
+  @Output() collapse = new EventEmitter<void>();
+}
+
+@Component({ selector: 'app-queue-panel', standalone: true, template: '' })
+class StubQueuePanelComponent {}
+
+@Component({ selector: 'app-lyrics-display', standalone: true, template: '' })
+class StubLyricsDisplayComponent {
+  @Output() collapse = new EventEmitter<void>();
+}
+
+@Component({ selector: 'app-spectrogram', standalone: true, template: '' })
+class StubSpectrogramComponent {
+  static created = 0;
+  static destroyed = 0;
+  static last: StubSpectrogramComponent | null = null;
+  refreshCalls = 0;
+
+  constructor() {
+    StubSpectrogramComponent.created++;
+    StubSpectrogramComponent.last = this;
+  }
+
+  refresh(): void {
+    this.refreshCalls++;
+  }
+
+  ngOnDestroy(): void {
+    StubSpectrogramComponent.destroyed++;
+  }
+}
+
+@Component({ selector: 'app-karaoke-panel', standalone: true, template: '' })
+class StubKaraokePanelComponent {}
 
 describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -31,10 +82,14 @@ describe('AppComponent', () => {
   let ui: any;
   let catalog: any;
   let metaCache: any;
+  let karaoke: any;
   let currentSong$: BehaviorSubject<any>;
 
   beforeEach(async () => {
     currentSong$ = new BehaviorSubject<any>(null);
+    StubSpectrogramComponent.created = 0;
+    StubSpectrogramComponent.destroyed = 0;
+    StubSpectrogramComponent.last = null;
     player = {
       currentSong$,
       isPlaying$: new BehaviorSubject(false),
@@ -92,6 +147,19 @@ describe('AppComponent', () => {
     ui = { lang: () => 'en', t: (k: string) => k, setLang: jasmine.createSpy('setLang') };
     catalog = { restoreSongs: jasmine.createSpy('restoreSongs').and.resolveTo([]) };
     metaCache = { hydrateSongs: jasmine.createSpy('hydrateSongs').and.callFake(async (s: any[]) => s) };
+    karaoke = {
+      state: () => 'idle',
+      error: () => null,
+      level: () => 0,
+      voice: () => false,
+      progress: () => ({ sung: 0, total: 0 }),
+      result: () => null,
+      canStart: () => false,
+      start: jasmine.createSpy('start').and.resolveTo(),
+      finish: jasmine.createSpy('finish'),
+      cancel: jasmine.createSpy('cancel'),
+      dismiss: jasmine.createSpy('dismiss'),
+    };
 
     await TestBed.configureTestingModule({
       imports: [AppComponent],
@@ -108,9 +176,25 @@ describe('AppComponent', () => {
         { provide: UI_I18N, useValue: ui },
         { provide: CatalogService, useValue: catalog },
         { provide: MetadataCacheService, useValue: metaCache },
+        { provide: KARAOKE_SESSION, useValue: karaoke },
       ],
     })
-      .overrideComponent(AppComponent, { set: { imports: [], template: '<div></div>' } })
+      .overrideComponent(AppComponent, {
+        set: {
+          imports: [
+            CommonModule,
+            StubFileLoaderComponent,
+            StubThemeCustomizerComponent,
+            StubLyricsBatchEmbedComponent,
+            StubSongListComponent,
+            StubQueuePanelComponent,
+            StubLyricsDisplayComponent,
+            StubSpectrogramComponent,
+            StubKaraokePanelComponent,
+          ],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
       .compileComponents();
 
     fixture = TestBed.createComponent(AppComponent);
@@ -159,6 +243,52 @@ describe('AppComponent', () => {
     expect(component.mainView()).toBe('player');
     component.setMainView('library');
     expect(component.mainView()).toBe('library');
+  });
+
+  it('setRightPanel switches panels without cancelling karaoke', () => {
+    const refreshSpy = jasmine.createSpy('refresh');
+    (component as any).spectrogram = { refresh: refreshSpy };
+    expect(component.rightPanel()).toBe('viz');
+    component.setRightPanel('karaoke');
+    expect(component.rightPanel()).toBe('karaoke');
+    expect(refreshSpy).not.toHaveBeenCalled();
+    component.setMainView('player');
+    component.setRightPanel('viz');
+    expect(component.rightPanel()).toBe('viz');
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+    expect(karaoke.cancel).not.toHaveBeenCalled();
+  });
+
+  it('switches to karaoke without destroying the visualizer and refreshes it on return', () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const spectrogramEl = host.querySelector('app-spectrogram') as HTMLElement;
+    const karaokeEl = host.querySelector('app-karaoke-panel') as HTMLElement;
+    const tabs = Array.from(host.querySelectorAll('.right-tab')) as HTMLButtonElement[];
+    const spectrogram = StubSpectrogramComponent.last!;
+
+    expect(tabs).toHaveSize(2);
+    expect(spectrogramEl.hidden).toBeFalse();
+    expect(karaokeEl.hidden).toBeTrue();
+    expect(StubSpectrogramComponent.created).toBe(1);
+
+    tabs[1].click();
+    fixture.detectChanges();
+    expect(spectrogramEl.hidden).toBeTrue();
+    expect(karaokeEl.hidden).toBeFalse();
+    expect(StubSpectrogramComponent.created).toBe(1);
+    expect(StubSpectrogramComponent.destroyed).toBe(0);
+    expect(karaoke.cancel).not.toHaveBeenCalled();
+
+    (component as any).spectrogram = spectrogram;
+    tabs[0].click();
+    fixture.detectChanges();
+    expect(spectrogramEl.hidden).toBeFalse();
+    expect(karaokeEl.hidden).toBeTrue();
+    expect(spectrogram.refreshCalls).toBe(1);
+    expect(StubSpectrogramComponent.created).toBe(1);
+    expect(StubSpectrogramComponent.destroyed).toBe(0);
+    expect(karaoke.cancel).not.toHaveBeenCalled();
   });
 
   it('setTheme saves and applies per theme', () => {

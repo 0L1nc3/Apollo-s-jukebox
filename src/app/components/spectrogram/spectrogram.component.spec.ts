@@ -189,4 +189,14 @@ describe('SpectrogramComponent', () => {
     component.cycleMode();
     expect(saveModeSpy).toHaveBeenCalled();
   });
+
+  it('refresh resizes, redraws the cover, and requests a render', () => {
+    const resizeSpy = spyOn<any>(component, 'resize');
+    const resizeCoverSpy = spyOn<any>(component, 'resizeCover');
+    const requestRenderSpy = spyOn<any>(component, 'requestRender');
+    component.refresh();
+    expect(resizeSpy).toHaveBeenCalled();
+    expect(resizeCoverSpy).toHaveBeenCalled();
+    expect(requestRenderSpy).toHaveBeenCalled();
+  });
 });

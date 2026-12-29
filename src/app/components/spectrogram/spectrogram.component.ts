@@ -385,6 +385,12 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     if (!document.hidden && this.isPlayingValue) this.requestRender();
   };
 
+  refresh(): void {
+    this.resize();
+    this.resizeCover();
+    this.requestRender();
+  }
+
   private resize(): void {
     if (!this.vizInitialized || !this.vizEnabled) return;
     const canvas = this.canvasRef.nativeElement;

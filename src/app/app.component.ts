@@ -7,6 +7,7 @@ import { SpectrogramComponent } from './components/spectrogram/spectrogram.compo
 import { LyricsDisplayComponent } from './components/lyrics-display/lyrics-display.component';
 import { QueuePanelComponent } from './components/queue-panel/queue-panel.component';
 import { LyricsBatchEmbedComponent } from './components/lyrics-batch-embed/lyrics-batch-embed.component';
+import { KaraokePanelComponent } from './components/karaoke-panel/karaoke-panel.component';
 import { NowPlayingDirective } from './directives/now-playing.directive';
 import { IAudioPlayer } from './interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from './interfaces/playback-orchestrator.interface';
@@ -18,6 +19,7 @@ import { IPwaService } from './interfaces/pwa.interface';
 import { ICustomThemeService } from './interfaces/custom-theme.interface';
 import { IBackgroundService } from './interfaces/background.interface';
 import { IUiI18nService } from './i18n/i18n.interface';
+import { IKaraokeSession } from './interfaces/karaoke-session.interface';
 import { Song, PlayMode, ThemeName, LanguageCode } from './models/song.model';
 import { LANGUAGES } from './models/language.model';
 import { CatalogService } from './services/catalog.service';
@@ -35,6 +37,7 @@ import {
   PREFERENCES_SERVICE,
   PWA_SERVICE,
   UI_I18N,
+  KARAOKE_SESSION,
 } from './interfaces/tokens';
 
 @Component({
@@ -50,6 +53,7 @@ import {
     QueuePanelComponent,
     ThemeCustomizerComponent,
     LyricsBatchEmbedComponent,
+    KaraokePanelComponent,
     NowPlayingDirective,
   ],
   templateUrl: 'app.component.html',
@@ -66,13 +70,16 @@ export class AppComponent implements OnInit, OnDestroy {
   private preferences = inject<IPreferencesService>(PREFERENCES_SERVICE);
   private pwa = inject<IPwaService>(PWA_SERVICE);
   private ui = inject<IUiI18nService>(UI_I18N);
+  protected karaoke = inject<IKaraokeSession>(KARAOKE_SESSION);
   private catalogService = inject(CatalogService);
   private metaCache = inject(MetadataCacheService);
 
   @ViewChild(ThemeCustomizerComponent) private themeCustomizer?: ThemeCustomizerComponent;
+  @ViewChild(SpectrogramComponent) private spectrogram?: SpectrogramComponent;
 
   protected isMobile = signal(false);
   protected mainView = signal<'player' | 'library'>('library');
+  protected rightPanel = signal<'viz' | 'karaoke'>('viz');
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
   protected listWidth = signal(PANEL_DEFAULTS.list);
   protected lyricsWidth = signal(PANEL_DEFAULTS.lyrics);
@@ -132,6 +139,11 @@ export class AppComponent implements OnInit, OnDestroy {
 
   setMainView(view: 'player' | 'library'): void {
     this.mainView.set(view);
+  }
+
+  setRightPanel(panel: 'viz' | 'karaoke'): void {
+    this.rightPanel.set(panel);
+    if (panel === 'viz') this.spectrogram?.refresh();
   }
 
   startResize(divider: 0 | 1, e: PointerEvent): void {

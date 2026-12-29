@@ -4,7 +4,7 @@ import { AppComponent } from './app.component';
 import {
   AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, PERSISTENCE_STORE,
   COLOR_PALETTE_SERVICE, CUSTOM_THEME_SERVICE, BACKGROUND_SERVICE,
-  PREFERENCES_SERVICE, PWA_SERVICE, UI_I18N,
+  PREFERENCES_SERVICE, PWA_SERVICE, UI_I18N, KARAOKE_SESSION,
 } from './interfaces/tokens';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
@@ -52,6 +52,7 @@ describe('AppComponent (browser-api)', () => {
         { provide: UI_I18N, useValue: { lang: () => 'en', t: (k: string) => k, setLang: jasmine.createSpy('setLang') } },
         { provide: CatalogService, useValue: { restoreSongs: () => Promise.resolve([]) } },
         { provide: MetadataCacheService, useValue: { hydrateSongs: async (s: any[]) => s } },
+        { provide: KARAOKE_SESSION, useValue: { state: () => 'idle', error: () => null, level: () => 0, voice: () => false, progress: () => ({ sung: 0, total: 0 }), result: () => null, canStart: () => false, start: () => Promise.resolve(), finish: () => {}, cancel: () => {}, dismiss: () => {} } },
       ],
     }).overrideComponent(AppComponent, { set: { imports: [], template: '<div class="main"></div>' } }).compileComponents();
 
