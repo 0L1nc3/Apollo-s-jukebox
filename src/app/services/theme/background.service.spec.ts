@@ -23,19 +23,19 @@ describe('BackgroundService', () => {
     service = TestBed.inject(BackgroundService);
   });
 
-  it('apply sin imagen no rompe', () => {
+  it('apply without an image does not break', () => {
     service.apply('dark');
     expect(prefs.loadBackgroundConfig).toHaveBeenCalled();
   });
 
-  it('apply con imagen establece variables', () => {
+  it('apply with an image sets variables', () => {
     prefs.loadBackgroundConfig.and.returnValue({ enabled: true, image: 'data:image/png;base64,abc', opacity: 0.5 });
     service.apply('dark');
     expect(document.documentElement.style.getPropertyValue('--bg-image')).toContain('url(');
     service.apply('dark', { enabled: false, opacity: 1 } as any);
   });
 
-  it('removeOverlays con tema custom reaplica custom theme', () => {
+  it('removeOverlays with custom theme reapplies the custom theme', () => {
     prefs.loadBackgroundConfig.and.returnValue({ enabled: true, image: 'data:image/png;base64,abc', opacity: 0.5 });
     service.apply('custom');
     prefs.loadBackgroundConfig.and.returnValue({ enabled: false, opacity: 1 });
@@ -43,7 +43,7 @@ describe('BackgroundService', () => {
     expect(customTheme.apply).toHaveBeenCalled();
   });
 
-  it('apply usa config pasada por parámetro', () => {
+  it('apply uses config passed as a parameter', () => {
     service.apply('dark', { enabled: true, image: 'data:image/png;base64,abc', opacity: 0.2 } as any);
     expect(document.documentElement.style.getPropertyValue('--bg-image')).toContain('url(');
   });

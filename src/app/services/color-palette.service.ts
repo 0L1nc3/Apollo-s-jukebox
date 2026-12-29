@@ -83,7 +83,7 @@ export class ColorPaletteService implements IColorPaletteService {
           reject(e);
         }
       };
-      img.onerror = () => reject(new Error('No se pudo cargar la portada'));
+      img.onerror = () => reject(new Error('Could not load cover art'));
       img.src = url;
     });
   }

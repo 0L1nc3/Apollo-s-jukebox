@@ -16,7 +16,7 @@ Angular 19 standalone karaoke PWA. No NgModules. TypeScript strict. UI strings g
 
 ## Working rules
 - Read the code before asserting how it works. When docs and code conflict, the code wins: fix the doc in the same PR.
-- Features are built from `specs/<feature>/`, one spec per PR, following `.claude/skills/implementar-spec/SKILL.md`.
+- Feature specs live under `specs/<feature>/`.
 - Don't expand scope. If a spec is ambiguous or wrong, ask and update the spec first.
 - Test user-visible behavior, including the negative case (silence scores 0), not only that a method was called.
 - Never report a gate as passed unless you ran it.
@@ -34,6 +34,8 @@ Angular 19 standalone karaoke PWA. No NgModules. TypeScript strict. UI strings g
 - The `buffer` polyfill is needed wherever `music-metadata-browser` runs: lazily inside `metadata-import.ts` (dynamic `import('buffer')` sets `globalThis.Buffer` just-in-time, keeping it out of the initial bundle) and in `metadata.worker.ts`. `src/polyfills.ts` no longer exists.
 
 ## Conventions
+- All code, comments, documentation, specs, and commit messages are written in English. Localized UI strings in `src/app/i18n/dictionaries.ts` are the only exception.
+- Commits use `verb: action` and are atomic: one per feature or cohesive set of related functionality.
 - All colors come from CSS custom properties in `src/theme/_tokens.scss`. Themes apply via `data-theme` on `<html>`: `dark` (default), `light`, `dynamic` (cover-derived palette). No color literals outside the tokens file. The spectrogram canvas reads `--rgb-*` via `getComputedStyle`, but cached and refreshed with a `MutationObserver` — never per-frame.
 - TypeScript is strict and uses `noPropertyAccessFromIndexSignature` + `isolatedModules`. `.editorconfig`: 2-space indent, single quotes for TS.
 

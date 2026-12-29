@@ -38,7 +38,7 @@ export class MetadataService implements IMetadataService {
         const result = await this.extractViaWorker(file);
         if (!isEmptyResult(result)) return result;
       } catch {
-        /* fallback al chain */
+        /* fall back to the chain */
       }
     }
 
@@ -106,7 +106,7 @@ export class MetadataService implements IMetadataService {
       const result = await this.requestWorker(buffer, file.name);
       if (!isEmptyResult(result)) return result;
     } catch {
-      /* reintento con archivo completo */
+      /* retry with the full file */
     }
     const full = await file.arrayBuffer();
     return this.requestWorker(full, file.name);

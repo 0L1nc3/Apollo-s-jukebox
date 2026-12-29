@@ -39,7 +39,7 @@ function makeCtx() {
 describe('VizRenderer', () => {
   const palette = { accent: '255,0,0', primary: '0,255,0', dark: '0,0,0', dimmer: '10,10,10', dot: '255,255,255' };
 
-  it('renderiza bars', () => {
+  it('renders bars', () => {
     const { ctx } = makeCtx();
     const r = new VizRenderer();
     r.setMode('bars');
@@ -48,7 +48,7 @@ describe('VizRenderer', () => {
     expect((ctx as any).fillRect).toHaveBeenCalled();
   });
 
-  it('renderiza line', () => {
+  it('renders line', () => {
     const { ctx } = makeCtx();
     const r = new VizRenderer();
     r.setMode('line');
@@ -57,7 +57,7 @@ describe('VizRenderer', () => {
     expect((ctx as any).beginPath).toHaveBeenCalled();
   });
 
-  it('renderiza radial', () => {
+  it('renders radial', () => {
     const { ctx } = makeCtx();
     const r = new VizRenderer();
     r.setMode('radial');
@@ -66,7 +66,7 @@ describe('VizRenderer', () => {
     expect((ctx as any).arc).toHaveBeenCalled();
   });
 
-  it('renderiza blocks', () => {
+  it('renders blocks', () => {
     const { ctx } = makeCtx();
     const r = new VizRenderer();
     r.setMode('blocks');
@@ -75,7 +75,7 @@ describe('VizRenderer', () => {
     expect((ctx as any).fillRect).toHaveBeenCalled();
   });
 
-  it('modo reduced dibuja solo una vez', () => {
+  it('reduced mode draws only once', () => {
     const { ctx } = makeCtx();
     const r = new VizRenderer();
     r.setMode('bars');
@@ -85,7 +85,7 @@ describe('VizRenderer', () => {
     expect((ctx as any).clearRect).toHaveBeenCalledTimes(1);
   });
 
-  it('maneja buffer vacío', () => {
+  it('handles an empty buffer', () => {
     const { ctx } = makeCtx();
     const r = new VizRenderer();
     expect(() => r.render(ctx as any, 200, 100, new Uint8Array(0), false)).not.toThrow();

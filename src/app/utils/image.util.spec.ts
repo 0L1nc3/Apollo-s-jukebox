@@ -27,17 +27,17 @@ describe('image.util (browser-api)', () => {
     return canvas;
   }
 
-  it('rechaza tipo inválido', async () => {
+  it('rejects an invalid type', async () => {
     const file = new File(['x'], 'a.gif', { type: 'image/gif' });
     await expectAsync(readImageFile(file)).toBeRejectedWithError(ImageError, 'invalid-type');
   });
 
-  it('rechaza archivo demasiado grande', async () => {
+  it('rejects a file that is too large', async () => {
     const big = new File([new Uint8Array(13 * 1024 * 1024)], 'a.png', { type: 'image/png' });
     await expectAsync(readImageFile(big)).toBeRejectedWithError(ImageError, 'too-large');
   });
 
-  it('lee y escala imagen válida', async () => {
+  it('reads and scales a valid image', async () => {
     mock.define(window as any, 'FileReader', FakeFileReader);
     mock.define(window as any, 'Image', FakeImage);
     stubCanvas();
@@ -48,7 +48,7 @@ describe('image.util (browser-api)', () => {
     expect(res.data.length).toBeGreaterThan(0);
   });
 
-  it('falla si no hay contexto 2d', async () => {
+  it('fails when there is no 2d context', async () => {
     mock.define(window as any, 'FileReader', FakeFileReader);
     mock.define(window as any, 'Image', FakeImage);
     const canvas: any = { width: 0, height: 0, getContext: () => null, toDataURL: () => '' };
@@ -57,7 +57,7 @@ describe('image.util (browser-api)', () => {
     await expectAsync(readImageFile(file)).toBeRejectedWithError(ImageError, 'read-failed');
   });
 
-  it('falla cuando FileReader falla', async () => {
+  it('fails when FileReader fails', async () => {
     class BadReader {
       onload: any; onerror: any; result: any;
       readAsDataURL() { Promise.resolve().then(() => this.onerror?.(new Error('x'))); }
@@ -69,7 +69,7 @@ describe('image.util (browser-api)', () => {
     await expectAsync(readImageFile(file)).toBeRejectedWithError(ImageError, 'read-failed');
   });
 
-  it('falla cuando Image falla', async () => {
+  it('fails when Image fails', async () => {
     class BadImage {
       onload: any; onerror: any;
       set src(_v: string) { Promise.resolve().then(() => this.onerror?.(new Error('x'))); }

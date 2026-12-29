@@ -9,28 +9,28 @@ describe('PreferencesService', () => {
     service = new PreferencesService();
   });
 
-  it('persiste y recupera el modo de visualización', () => {
+  it('persists and restores the visualization mode', () => {
     expect(service.loadVizMode()).toBeNull();
     service.saveVizMode('radial');
     expect(service.loadVizMode()).toBe('radial');
   });
 
-  it('rechaza modos de visualización no válidos', () => {
+  it('rejects invalid visualization modes', () => {
     service.saveVizMode('fake' as any);
     expect(service.loadVizMode()).toBeNull();
   });
 
-  it('rechaza valores corruptos almacenados', () => {
+  it('rejects stored corrupted values', () => {
     localStorage.setItem('apollo.vizMode', 'no-existe');
     expect(service.loadVizMode()).toBeNull();
   });
 
-  it('rechaza un valor numérico almacenado', () => {
+  it('rejects a stored numeric value', () => {
     localStorage.setItem('apollo.vizMode', '42');
     expect(service.loadVizMode()).toBeNull();
   });
 
-  it('persiste y recupera el estado del visualizador', () => {
+  it('persists and restores the visualizer enabled state', () => {
     expect(service.loadVizEnabled()).toBeNull();
     service.saveVizEnabled(false);
     expect(service.loadVizEnabled()).toBeFalse();
@@ -38,34 +38,34 @@ describe('PreferencesService', () => {
     expect(service.loadVizEnabled()).toBeTrue();
   });
 
-  it('rechaza un valor corrupto de estado del visualizador', () => {
+  it('rejects a corrupted visualizer state value', () => {
     localStorage.setItem('apollo.vizEnabled', 'quizás');
     expect(service.loadVizEnabled()).toBeNull();
   });
 
-  it('persiste y recupera el layout de paneles', () => {
+  it('persists and restores the panel layout', () => {
     expect(service.loadPanelLayout()).toBeNull();
     service.savePanelLayout({ list: 40, lyrics: 30 });
     expect(service.loadPanelLayout()).toEqual({ list: 40, lyrics: 30 });
   });
 
-  it('rechaza un layout de paneles no válido', () => {
+  it('rejects an invalid panel layout', () => {
     localStorage.setItem('apollo.panelLayout', '{"list":80,"lyrics":40}');
     expect(service.loadPanelLayout()).toBeNull();
   });
 
-  it('rechaza JSON corrupto de layout de paneles', () => {
+  it('rejects corrupted panel layout JSON', () => {
     localStorage.setItem('apollo.panelLayout', '{no-es-json');
     expect(service.loadPanelLayout()).toBeNull();
   });
 
-  it('persiste y recupera el alto de la portada', () => {
+  it('persists and restores the cover height', () => {
     expect(service.loadCoverPercent()).toBeNull();
     service.saveCoverPercent(40);
     expect(service.loadCoverPercent()).toBe(40);
   });
 
-  it('rechaza altos de portada fuera de rango', () => {
+  it('rejects out-of-range cover heights', () => {
     localStorage.setItem('apollo.coverPercent', '10');
     expect(service.loadCoverPercent()).toBeNull();
     localStorage.setItem('apollo.coverPercent', '80');
@@ -74,14 +74,14 @@ describe('PreferencesService', () => {
     expect(service.loadCoverPercent()).toBeNull();
   });
 
-  it('cluye el alto de portada al guardar', () => {
+  it('clamps cover height on save', () => {
     service.saveCoverPercent(5);
     expect(service.loadCoverPercent()).toBe(25);
     service.saveCoverPercent(100);
     expect(service.loadCoverPercent()).toBe(75);
   });
 
-  it('persiste y recupera el tema personalizado', () => {
+  it('persists and restores the custom theme', () => {
     expect(service.loadCustomTheme()).toBeNull();
     const theme = {
       ...DEFAULT_CUSTOM_THEME,
@@ -92,12 +92,12 @@ describe('PreferencesService', () => {
     expect(service.loadCustomTheme()).toEqual(theme);
   });
 
-  it('rechaza JSON corrupto de tema personalizado', () => {
+  it('rejects corrupted custom theme JSON', () => {
     localStorage.setItem('apollo.customTheme', '{no-es-json');
     expect(service.loadCustomTheme()).toBeNull();
   });
 
-  it('rechaza un tema personalizado sin colores válidos', () => {
+  it('rejects a custom theme without valid colors', () => {
     localStorage.setItem(
       'apollo.customTheme',
       JSON.stringify({
@@ -112,25 +112,25 @@ describe('PreferencesService', () => {
     expect(service.loadCustomTheme()).toBeNull();
   });
 
-  it('persiste y recupera las columnas visibles del listado', () => {
+  it('persists and restores the visible list columns', () => {
     expect(service.loadSortColumns()).toEqual(['title', 'artist', 'album']);
     service.saveSortColumns(['title', 'year', 'lastModified']);
     expect(service.loadSortColumns()).toEqual(['title', 'year', 'lastModified']);
   });
 
-  it('descarta columnas no válidas al guardar', () => {
+  it('discards invalid columns on save', () => {
     service.saveSortColumns(['title', 'bogus' as any]);
     expect(service.loadSortColumns()).toEqual(['title']);
   });
 
-  it('vuelve al default con columnas corruptas', () => {
+  it('falls back to default with corrupted columns', () => {
     localStorage.setItem('apollo.sort.columns', '{no-es-json');
     expect(service.loadSortColumns()).toEqual(['title', 'artist', 'album']);
     localStorage.setItem('apollo.sort.columns', '42');
     expect(service.loadSortColumns()).toEqual(['title', 'artist', 'album']);
   });
 
-  it('sanea valores de gradiente no válidos al default', () => {
+  it('sanitizes invalid gradient values to default', () => {
     localStorage.setItem(
       'apollo.customTheme',
       JSON.stringify({
@@ -147,7 +147,7 @@ describe('PreferencesService', () => {
     expect(theme?.gradientKind).toBe('solid');
   });
 
-  it('persiste y recupera la configuración de fondo', () => {
+  it('persists and restores the background configuration', () => {
     const config = {
       enabled: true,
       image: 'data:image/jpeg;base64,AAAA',
@@ -157,16 +157,16 @@ describe('PreferencesService', () => {
     expect(service.loadBackgroundConfig()).toEqual(config);
   });
 
-  it('devuelve la configuración de fondo por defecto cuando no hay nada', () => {
+  it('returns default background configuration when there is nothing stored', () => {
     expect(service.loadBackgroundConfig()).toEqual({ enabled: false, opacity: 1 });
   });
 
-  it('rechaza configuraciones de fondo corruptas', () => {
+  it('rejects corrupted background configurations', () => {
     localStorage.setItem('apollo.background', '{no-es-json');
     expect(service.loadBackgroundConfig()).toEqual({ enabled: false, opacity: 1 });
   });
 
-  it('cluye la opacidad de fondo fuera de rango', () => {
+  it('clamps out-of-range background opacity', () => {
     service.saveBackgroundConfig({ enabled: true, image: 'data:image/jpeg;base64,AAAA', opacity: 3 });
     expect(service.loadBackgroundConfig()).toEqual({
       enabled: true,
@@ -175,12 +175,12 @@ describe('PreferencesService', () => {
     });
   });
 
-  it('no habilita el fondo sin imagen válida', () => {
+  it('does not enable the background without a valid image', () => {
     service.saveBackgroundConfig({ enabled: true, opacity: 0.5 });
     expect(service.loadBackgroundConfig()).toEqual({ enabled: false, opacity: 0.5 });
   });
 
-  it('migra la imagen de fondo del tema custom al config global', () => {
+  it('migrates background image from the custom theme to global config', () => {
     localStorage.setItem(
       'apollo.customTheme',
       JSON.stringify({
@@ -198,7 +198,7 @@ describe('PreferencesService', () => {
     expect(service.loadCustomTheme()).toEqual(DEFAULT_CUSTOM_THEME);
   });
 
-  it('no migra cuando el tema custom no tiene imagen', () => {
+  it('does not migrate when the custom theme has no image', () => {
     localStorage.setItem('apollo.customTheme', JSON.stringify(DEFAULT_CUSTOM_THEME));
     expect(service.loadBackgroundConfig()).toEqual({ enabled: false, opacity: 1 });
   });
@@ -259,7 +259,7 @@ describe('PreferencesService', () => {
     expect(service.loadGroupMode()).toBe('folder');
   });
 
-  it('rechaza group mode inválido', () => {
+  it('rejects invalid group mode', () => {
     service.saveGroupMode('fake' as any);
     expect(service.loadGroupMode()).toBeNull();
     localStorage.setItem('apollo.groupMode', 'nope');
@@ -274,7 +274,7 @@ describe('PreferencesService', () => {
     expect(service.loadGroupView()).toBe('list');
   });
 
-  it('rechaza group view inválida', () => {
+  it('rejects invalid group view', () => {
     service.saveGroupView('fake' as any);
     expect(service.loadGroupView()).toBeNull();
     localStorage.setItem('apollo.groupView', 'nope');

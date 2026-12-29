@@ -117,6 +117,6 @@ docker compose up --build
 ## Project Notes
 
 - The folder handle and song metadata are persisted in IndexedDB; audio bytes are not.
-- Karaoke mode is planned: see `specs/karaoke/`.
+- Feature specs live under `specs/<feature>/`.
 - The app is installable as a PWA (`ngsw-config.json` / Angular service worker).
 - Lyrics API responses are cached by service worker data groups.

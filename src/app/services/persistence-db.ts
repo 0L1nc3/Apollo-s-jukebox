@@ -51,8 +51,8 @@ export const DB_VERSION = 2;
 export async function openPersistenceDB(): Promise<IDBPDatabase<PersistenceDB>> {
   return openDB<PersistenceDB>(DB_NAME, DB_VERSION, {
     upgrade(db, oldVersion) {
-      // v1 almacenaba el audio completo (store "songs" con fileData).
-      // Se elimina: el catálogo ahora es ligero y el audio nunca se persiste.
+      // v1 stored the full audio (store "songs" with fileData).
+      // Removed: the catalog is now lightweight and audio is never persisted.
       const names = db.objectStoreNames as unknown as { contains(name: string): boolean };
       if (oldVersion < 2 && names.contains('songs')) {
         (db as unknown as { deleteObjectStore(name: string): void }).deleteObjectStore('songs');

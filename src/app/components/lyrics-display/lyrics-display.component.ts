@@ -374,7 +374,7 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
 
   private persistLyrics(id: string, raw: string, timings: LyricLine[]): void {
     void this.persistence.updateSongMeta(id, { lyricsRaw: raw, lrcTimings: timings }).catch(() => {
-      /* la persistencia es best-effort */
+      /* persistence is best-effort */
     });
   }
 

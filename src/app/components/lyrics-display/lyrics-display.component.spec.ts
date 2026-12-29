@@ -99,7 +99,7 @@ describe('LyricsDisplayComponent', () => {
     fixture.detectChanges();
   };
 
-it('traduce según el modo y el idioma actuales', async () => {
+it('translates according to current mode and language', async () => {
     currentSong$.next(entry('s1', 'one\ntwo'));
     await setMode('translated');
 
@@ -107,7 +107,7 @@ it('traduce según el modo y el idioma actuales', async () => {
     expect(component.translatedTexts).toEqual(['one [en]', 'two [en]']);
   });
 
-  it('cambia qué idioma se usa al cambiar la lengua de la UI mientras está en modo traducido', async () => {
+  it('changes which language is used when the UI language changes while in translated mode', async () => {
     currentSong$.next(entry('s1', 'one\ntwo'));
     await setMode('translated');
     translateSpy.calls.reset();
@@ -119,7 +119,7 @@ it('traduce según el modo y el idioma actuales', async () => {
     expect(component.translatedTexts).toEqual(['one [es]', 'two [es]']);
   });
 
-  it('no traduce de nuevo si el idioma ya está en caché para esa canción', async () => {
+  it('does not translate again if the language is already cached for that song', async () => {
     currentSong$.next(entry('s1', 'one\ntwo'));
     await setMode('translated');
     translateSpy.calls.reset();
@@ -135,7 +135,7 @@ it('traduce según el modo y el idioma actuales', async () => {
     expect(component.translatedTexts).toEqual(['one [en]', 'two [en]']);
   });
 
-  it('descarta un resultado obsoleto cuando el idioma cambia a mitad de la traducción', async () => {
+  it('discards a stale result when the language changes mid-translation', async () => {
     const resolvers = new Map<string, (t: (string | null)[]) => void>();
     translateSpy.and.callFake(
       (lines: string[], target: string) =>
@@ -162,13 +162,13 @@ it('traduce según el modo y el idioma actuales', async () => {
     expect(component.translatedTexts).toEqual(['uno [es]', 'dos [es]']);
   });
 
-  it('muestra estado sin letra cuando no hay letra local', async () => {
+  it('shows no-lyrics state when there are no local lyrics', async () => {
     currentSong$.next(entry('s2', ''));
     await flush();
     expect(component.searchError() || component.activeRaw === '').toBeTruthy();
   });
 
-  it('cambia a modo original sin disparar traducción', async () => {
+  it('switches to original mode without triggering translation', async () => {
     currentSong$.next(entry('s1', 'one'));
     await setMode('original');
     expect(translateSpy).not.toHaveBeenCalled();

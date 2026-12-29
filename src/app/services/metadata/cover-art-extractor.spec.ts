@@ -20,14 +20,14 @@ describe('CoverArtExtractor', () => {
     extractor = new CoverArtExtractor();
   });
 
-  it('solo atiende extensiones de audio', () => {
+  it('only handles audio extensions', () => {
     expect(extractor.canHandle(audioFile('a.mp3'))).toBe(true);
     expect(extractor.canHandle(audioFile('a.flac'))).toBe(true);
     expect(extractor.canHandle(audioFile('notas.txt'))).toBe(false);
     expect(extractor.canHandle(audioFile('imagen.png'))).toBe(false);
   });
 
-  it('devuelve coverUrl blob cuando hay portada', async () => {
+  it('returns a blob coverUrl when there is cover art', async () => {
     const lib = libWith({
       parseBuffer: jasmine.createSpy('parseBuffer').and.resolveTo({
         common: { picture: [{ data: new Uint8Array([137, 80, 78, 71]) }] },
@@ -39,7 +39,7 @@ describe('CoverArtExtractor', () => {
     expect(result.coverUrl).toMatch(/^blob:/);
   });
 
-  it('devuelve vacío cuando no hay picture', async () => {
+  it('returns empty when there is no picture', async () => {
     const lib = libWith({
       parseBuffer: jasmine.createSpy('parseBuffer').and.resolveTo({
         common: {},
@@ -50,7 +50,7 @@ describe('CoverArtExtractor', () => {
     expect(await extractor.extract(audioFile())).toEqual({});
   });
 
-  it('reintenta con parseBlob cuando slice y archivo completo fallan', async () => {
+  it('retries with parseBlob when slice and full file both fail', async () => {
     const lib = libWith({
       parseBuffer: jasmine.createSpy('parseBuffer').and.throwError('parse failed'),
       parseBlob: jasmine.createSpy('parseBlob').and.resolveTo({
@@ -65,7 +65,7 @@ describe('CoverArtExtractor', () => {
     expect(lib.parseBlob).toHaveBeenCalled();
   });
 
-  it('vuelve vacío si ninguna estrategia da portada', async () => {
+  it('returns empty if no strategy yields cover art', async () => {
     const lib = libWith({
       parseBuffer: jasmine.createSpy('parseBuffer').and.throwError('unparsable'),
       parseBlob: jasmine

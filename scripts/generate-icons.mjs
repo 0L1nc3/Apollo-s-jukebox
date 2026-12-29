@@ -55,10 +55,10 @@ async function main() {
   for (const [file, data] of writes) {
     await writeFile(file, data);
   }
-  console.log('Iconos generados desde', SOURCE);
+  console.log('Icons generated from', SOURCE);
 }
 
 main().catch((err) => {
-  console.error('Error generando iconos:', err?.message ?? err);
+  console.error('Error generating icons:', err?.message ?? err);
   process.exit(1);
 });

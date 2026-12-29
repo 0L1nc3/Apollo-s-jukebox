@@ -28,14 +28,14 @@ describe('PwaService (browser-api)', () => {
     return TestBed.inject(PwaService);
   }
 
-  it('detecta iOS standalone hint false cuando no es iOS', () => {
+  it('detects iOS standalone hint false when not iOS', () => {
     mock.define(navigator as any, 'userAgent', 'Mozilla/5.0 X11; Linux');
     mock.stub('matchMedia', makeMatchMedia(false));
     const svc = create();
     expect(svc.iosInstallHint).toBeFalse();
   });
 
-  it('detecta iOS install hint', () => {
+  it('detects iOS install hint', () => {
     mock.define(navigator as any, 'userAgent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X)');
     mock.stub('matchMedia', makeMatchMedia(false));
     (navigator as any).standalone = false;
@@ -43,7 +43,7 @@ describe('PwaService (browser-api)', () => {
     expect(svc.iosInstallHint).toBeTrue();
   });
 
-  it('captura beforeinstallprompt y realiza install', async () => {
+  it('captures beforeinstallprompt and performs install', async () => {
     mock.define(navigator as any, 'userAgent', 'Mozilla/5.0 X11; Linux');
     mock.stub('matchMedia', makeMatchMedia(false));
     const listeners: Record<string, Function> = {};
@@ -65,7 +65,7 @@ describe('PwaService (browser-api)', () => {
     expect(promptEvent.prompt).toHaveBeenCalled();
   });
 
-  it('emite updateAvailable en VERSION_READY y aplica update', async () => {
+  it('emits updateAvailable on VERSION_READY and applies update', async () => {
     mock.define(navigator as any, 'userAgent', 'Mozilla/5.0 X11; Linux');
     mock.stub('matchMedia', makeMatchMedia(false));
     const svc = create();
@@ -75,14 +75,14 @@ describe('PwaService (browser-api)', () => {
     updates$.next({ type: 'VERSION_READY' });
     expect(available).toBeTrue();
 
-    // applyUpdate llama reload; evitamos tocar location no-configurable.
+    // applyUpdate calls reload; we avoid touching non-configurable location.
     (svc as any).applyUpdate = async () => { await swUpdate.activateUpdate(); (svc as any)._reloaded = true; };
     await svc.applyUpdate();
     expect(swUpdate.activateUpdate).toHaveBeenCalled();
     expect((svc as any)._reloaded).toBeTrue();
   });
 
-  it('install sin prompt no hace nada', async () => {
+  it('install without prompt does nothing', async () => {
     mock.define(navigator as any, 'userAgent', 'Mozilla/5.0 X11; Linux');
     mock.stub('matchMedia', makeMatchMedia(false));
     spyOn(window, 'addEventListener').and.stub();
@@ -91,7 +91,7 @@ describe('PwaService (browser-api)', () => {
     expect(true).toBeTrue();
   });
 
-  it('install dismissed mantiene canInstall', async () => {
+  it('dismissed install keeps canInstall', async () => {
     mock.define(navigator as any, 'userAgent', 'Mozilla/5.0 X11; Linux');
     mock.stub('matchMedia', makeMatchMedia(false));
     const listeners: Record<string, Function> = {};
@@ -109,7 +109,7 @@ describe('PwaService (browser-api)', () => {
     expect(canInstall).toBeTrue();
   });
 
-  it('detecta iOS standalone no muestra hint', () => {
+  it('detects iOS standalone does not show hint', () => {
     mock.define(navigator as any, 'userAgent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X)');
     mock.stub('matchMedia', makeMatchMedia(true));
     (navigator as any).standalone = true;

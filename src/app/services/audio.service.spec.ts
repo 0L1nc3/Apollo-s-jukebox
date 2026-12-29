@@ -70,7 +70,7 @@ describe('AudioService (browser-api)', () => {
 
   async function flush() { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); }
 
-  it('play reproduce y actualiza estado', async () => {
+  it('play plays and updates state', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush();
@@ -82,7 +82,7 @@ describe('AudioService (browser-api)', () => {
     expect(service.durationValue).toBe(120);
   });
 
-  it('togglePlay pausa y reanuda', async () => {
+  it('togglePlay pauses and resumes', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush();
@@ -95,7 +95,7 @@ describe('AudioService (browser-api)', () => {
     expect(service.isPlayingValue).toBeTrue();
   });
 
-  it('seek y volume', async () => {
+  it('seek and volume', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush();
@@ -105,7 +105,7 @@ describe('AudioService (browser-api)', () => {
     expect(service.volumeValue).toBeCloseTo(0.3);
   });
 
-  it('next en sequential avanza', async () => {
+  it('next advances in sequential mode', async () => {
     const a = song('a');
     const b = song('b');
     service.play(a, [a, b]);
@@ -120,7 +120,7 @@ describe('AudioService (browser-api)', () => {
     expect(current?.id).toBe('b');
   });
 
-  it('ended en loop reinicia', async () => {
+  it('ended in loop restarts', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush();
@@ -132,20 +132,20 @@ describe('AudioService (browser-api)', () => {
     expect(lastAudio.play).toHaveBeenCalled();
   });
 
-  it('formatTime delega', () => {
+  it('formatTime delegates', () => {
     expect(service.formatTime(65)).toBe('1:05');
   });
 
-  it('togglePlay sin audio no hace nada', () => {
+  it('togglePlay without audio does nothing', () => {
     service.togglePlay();
     expect(service.isPlayingValue).toBeFalse();
   });
 
-  it('seek sin audio no rompe', () => {
+  it('seek without audio does not throw', () => {
     expect(() => service.seek(10)).not.toThrow();
   });
 
-  it('next en random elige canción', async () => {
+  it('next in random picks a song', async () => {
     const a = song('a'); const b = song('b');
     spyOn(Math, 'random').and.returnValue(0);
     service.play(a, [a, b]);
@@ -157,11 +157,11 @@ describe('AudioService (browser-api)', () => {
     expect(current).toBeTruthy();
   });
 
-  it('prev sin canciones no rompe', () => {
+  it('prev without songs does not throw', () => {
     expect(() => service.prev()).not.toThrow();
   });
 
-  it('onEnded sequential al final para', async () => {
+  it('onEnded stops at the end of sequential mode', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush(); lastAudio.dispatch('loadedmetadata'); await flush();
@@ -170,21 +170,21 @@ describe('AudioService (browser-api)', () => {
     expect(service.isPlayingValue).toBeFalse();
   });
 
-  it('setVolume actualiza aunque no haya audio cargado', () => {
+  it('setVolume updates even when no audio is loaded', () => {
     service.setVolume(0.3);
     expect(service.volumeValue).toBeCloseTo(0.3);
     service.setVolume(0.7);
     expect(service.volumeValue).toBeCloseTo(0.7);
   });
 
-  it('play sin archivo no reproduce', async () => {
+  it('play without a file does not play', async () => {
     const a = { id: 'x', fileName: 'x.mp3', processed: false } as any;
     service.play(a, [a]);
     await flush();
     expect(service.isPlayingValue).toBeFalse();
   });
 
-  it('error de audio pone isPlaying false', async () => {
+  it('audio error sets isPlaying to false', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush();
@@ -192,7 +192,7 @@ describe('AudioService (browser-api)', () => {
     expect(service.isPlayingValue).toBeFalse();
   });
 
-  it('prev al inicio de lista va al final', async () => {
+  it('prev at the start of the list goes to the end', async () => {
     const a = song('a'); const b = song('b');
     service.play(a, [a, b]);
     await flush(); lastAudio.dispatch('loadedmetadata'); await flush();
@@ -203,7 +203,7 @@ describe('AudioService (browser-api)', () => {
     expect(current?.id).toBe('b');
   });
 
-  it('play añade la canción cuando no está en la lista', async () => {
+  it('play adds the song when it is not in the list', async () => {
     const a = song('a'); const b = song('b');
     service.play(a, [b]);
     await flush(); lastAudio.dispatch('loadedmetadata'); await flush();
@@ -211,7 +211,7 @@ describe('AudioService (browser-api)', () => {
     expect(current?.id).toBe('a');
   });
 
-  it('play reutiliza url existente y contexto de audio', async () => {
+  it('play reuses existing url and audio context', async () => {
     const a = song('a', { url: 'blob:given' });
     service.play(a, [a]);
     await flush();
@@ -222,7 +222,7 @@ describe('AudioService (browser-api)', () => {
     expect(lastAudio.src).toBe('blob:b');
   });
 
-  it('reanuda audioContext suspendido', async () => {
+  it('resumes suspended audioContext', async () => {
     let resumed = false;
     class SuspendedCtx extends FakeAudioContext {
       override state = 'suspended';
@@ -235,7 +235,7 @@ describe('AudioService (browser-api)', () => {
     expect(resumed).toBeTrue();
   });
 
-  it('onEnded loop-one reinicia la misma canción', async () => {
+  it('onEnded loop-one restarts the same song', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush(); lastAudio.dispatch('loadedmetadata'); await flush();
@@ -246,7 +246,7 @@ describe('AudioService (browser-api)', () => {
     expect(lastAudio.play).toHaveBeenCalled();
   });
 
-  it('onEnded random elige canción', async () => {
+  it('onEnded random picks a song', async () => {
     const a = song('a'); const b = song('b');
     spyOn(Math, 'random').and.returnValue(0.9);
     service.play(a, [a, b]);
@@ -257,7 +257,7 @@ describe('AudioService (browser-api)', () => {
     expect(lastAudio.play).toHaveBeenCalled();
   });
 
-  it('onEnded loop avanza circularmente', async () => {
+  it('onEnded loop advances circularly', async () => {
     const a = song('a'); const b = song('b');
     service.play(b, [a, b]);
     await flush(); lastAudio.dispatch('loadedmetadata'); await flush();
@@ -268,7 +268,7 @@ describe('AudioService (browser-api)', () => {
     expect(current?.id).toBe('a');
   });
 
-  it('onEnded sequential avanza si no es la última', async () => {
+  it('onEnded sequential advances when not the last song', async () => {
     const a = song('a'); const b = song('b');
     service.play(a, [a, b]);
     await flush(); lastAudio.dispatch('loadedmetadata'); await flush();
@@ -278,7 +278,7 @@ describe('AudioService (browser-api)', () => {
     expect(current?.id).toBe('b');
   });
 
-  it('next y prev en random no rompen', async () => {
+  it('next and prev in random do not throw', async () => {
     const a = song('a'); const b = song('b');
     spyOn(Math, 'random').and.returnValue(0);
     service.play(a, [a, b]);
@@ -290,7 +290,7 @@ describe('AudioService (browser-api)', () => {
     expect(true).toBeTrue();
   });
 
-  it('enrich aplica metadata y persiste', async () => {
+  it('enrich applies metadata and persists', async () => {
     const a = song('a', { processed: false });
     const metadata = TestBed.inject(METADATA_SERVICE) as any;
     metadata.extractMetadata.and.resolveTo({ title: 'T', artist: 'A', album: 'Al', genre: 'G', year: 2000, duration: 50, coverUrl: 'blob:c' });
@@ -301,7 +301,7 @@ describe('AudioService (browser-api)', () => {
     expect(metadata.extractMetadata).toHaveBeenCalled();
   });
 
-  it('enrich no corre si ya procesada con cover', async () => {
+  it('enrich does not run if already processed with cover', async () => {
     const a = song('a', { processed: true, coverUrl: 'blob:c' });
     const metadata = TestBed.inject(METADATA_SERVICE) as any;
     service.play(a, [a]);
@@ -309,7 +309,7 @@ describe('AudioService (browser-api)', () => {
     expect(metadata.extractMetadata).not.toHaveBeenCalled();
   });
 
-  it('enrich captura errores de metadata', async () => {
+  it('enrich captures metadata errors', async () => {
     const a = song('a', { processed: false });
     const metadata = TestBed.inject(METADATA_SERVICE) as any;
     metadata.extractMetadata.and.rejectWith(new Error('boom'));
@@ -318,7 +318,7 @@ describe('AudioService (browser-api)', () => {
     expect(a.processed).toBeTrue();
   });
 
-  it('setAnalyzerActive arranca y para análisis', async () => {
+  it('setAnalyzerActive starts and stops analysis', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush(); lastAudio.dispatch('loadedmetadata'); await flush();
@@ -327,7 +327,7 @@ describe('AudioService (browser-api)', () => {
     expect(true).toBeTrue();
   });
 
-  it('resolveFile usa fileHandle y tolera error', async () => {
+  it('resolveFile uses fileHandle and tolerates errors', async () => {
     expect(await service.resolveFile(song('a'))).toBeTruthy();
     const ok = { id: 'b', fileName: 'b.mp3', processed: false, fileHandle: { getFile: async () => new File(['x'], 'b.mp3') } } as any;
     expect(await service.resolveFile(ok)).toBeTruthy();
@@ -335,14 +335,14 @@ describe('AudioService (browser-api)', () => {
     expect(await service.resolveFile(bad)).toBeNull();
   });
 
-  it('destroy limpia análisis y contexto', async () => {
+  it('destroy clears analysis and context', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush(); lastAudio.dispatch('loadedmetadata'); await flush();
     expect(() => service.destroy()).not.toThrow();
   });
 
-  it('setupMediaSession sin mediaSession no falla', async () => {
+  it('setupMediaSession without mediaSession does not fail', async () => {
     mock.define(navigator as any, 'mediaSession', undefined);
     const a = song('a');
     service.play(a, [a]);
@@ -350,11 +350,11 @@ describe('AudioService (browser-api)', () => {
     expect(true).toBeTrue();
   });
 
-  it('togglePlay sin audioElement no rompe', () => {
+  it('togglePlay without audioElement does not throw', () => {
     expect(() => service.togglePlay()).not.toThrow();
   });
 
-  it('play construye la cola secuencial con el índice de la canción', async () => {
+  it('play builds the sequential queue with the song index', async () => {
     const a = song('a');
     const b = song('b');
     service.play(a, [a, b]);
@@ -365,7 +365,7 @@ describe('AudioService (browser-api)', () => {
     expect(queue.manual).toEqual([]);
   });
 
-  it('play en aleatorio coloca la elegida primero y no duplica', async () => {
+  it('play in random places the chosen song first and does not duplicate', async () => {
     spyOn(Math, 'random').and.returnValue(0.5);
     const a = song('a');
     const b = song('b');
@@ -379,7 +379,7 @@ describe('AudioService (browser-api)', () => {
     expect(new Set(ids).size).toBe(3);
   });
 
-  it('play en loop-one deja solo la canción elegida', async () => {
+  it('play in loop-one leaves only the chosen song', async () => {
     const a = song('a');
     const b = song('b');
     service.setPlayMode('loop-one');
@@ -388,7 +388,7 @@ describe('AudioService (browser-api)', () => {
     expect(service.queueValue.auto.map((e) => e.song.id)).toEqual(['a']);
   });
 
-  it('addToQueue agrega a la cola manual y se puede quitar', async () => {
+  it('addToQueue adds to the manual queue and can be removed', async () => {
     const a = song('a');
     const b = song('b');
     const c = song('c');
@@ -402,7 +402,7 @@ describe('AudioService (browser-api)', () => {
     expect(service.queueValue.manual.length).toBe(0);
   });
 
-  it('la cola manual tiene prioridad al terminar la canción actual', async () => {
+  it('the manual queue takes priority when the current song ends', async () => {
     const a = song('a');
     const b = song('b');
     const c = song('c');
@@ -423,14 +423,14 @@ describe('AudioService (browser-api)', () => {
     expect(current?.id).toBe('b');
   });
 
-  it('addToQueue sin reproducción activa inicia la reproducción', async () => {
+  it('addToQueue starts playback when nothing is playing', async () => {
     const a = song('a');
     service.addToQueue(a);
     await flush();
     expect(service.queueValue.auto.map((e) => e.song.id)).toEqual(['a']);
   });
 
-  it('removeUpcoming quita solo canciones futuras de la cola automática', async () => {
+  it('removeUpcoming removes only future songs from the auto queue', async () => {
     const a = song('a');
     const b = song('b');
     const c = song('c');
@@ -442,7 +442,7 @@ describe('AudioService (browser-api)', () => {
     expect(service.queueValue.auto.length).toBe(2);
   });
 
-  it('jumpTo reproduce una entrada manual de inmediato', async () => {
+  it('jumpTo plays a manual entry immediately', async () => {
     const a = song('a');
     const b = song('b');
     const c = song('c');
@@ -456,7 +456,7 @@ describe('AudioService (browser-api)', () => {
     expect(service.queueValue.manual.length).toBe(0);
   });
 
-  it('jumpToAuto reproduce una pista de la cola automática', async () => {
+  it('jumpToAuto plays a track from the auto queue', async () => {
     const a = song('a');
     const b = song('b');
     service.play(a, [a, b]);
@@ -467,7 +467,7 @@ describe('AudioService (browser-api)', () => {
     expect(current?.id).toBe('b');
   });
 
-  it('setPlayMode random conserva la actual y mezcla las futuras', async () => {
+  it('setPlayMode random keeps the current song and shuffles upcoming ones', async () => {
     const a = song('a');
     const b = song('b');
     const c = song('c');
@@ -480,7 +480,7 @@ describe('AudioService (browser-api)', () => {
     expect(new Set(ids).size).toBe(3);
   });
 
-  it('clearManualQueue vacía la cola manual', async () => {
+  it('clearManualQueue empties the manual queue', async () => {
     const a = song('a');
     const b = song('b');
     service.play(a, [a]);
@@ -490,7 +490,7 @@ describe('AudioService (browser-api)', () => {
     expect(service.queueValue.manual.length).toBe(0);
   });
 
-  it('next en secuencial al final no avanza', async () => {
+  it('next in sequential at the end does not advance', async () => {
     const a = song('a');
     service.play(a, [a]);
     await flush();

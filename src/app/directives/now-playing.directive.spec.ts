@@ -10,7 +10,7 @@ import { NowPlayingDirective } from './now-playing.directive';
 class HostComponent {}
 
 describe('NowPlayingDirective', () => {
-  it('crea el host con la directiva sin errores', async () => {
+  it('creates the host with the directive without errors', async () => {
     await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();

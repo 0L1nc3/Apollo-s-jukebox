@@ -117,7 +117,7 @@ describe('AppComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('ngOnInit restaura preferencias, layout y carpeta', async () => {
+  it('ngOnInit restores preferences, layout and folder', async () => {
     const songs = [makeSong({ id: '1' })];
     persistence.loadFolder.and.resolveTo({ id: 'default', catalog: [] });
     catalog.restoreSongs.and.resolveTo(songs);
@@ -134,26 +134,26 @@ describe('AppComponent', () => {
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('ngOnInit sin carpeta guardada no restaura canciones', async () => {
+  it('ngOnInit without saved folder does not restore songs', async () => {
     persistence.loadFolder.and.resolveTo(null);
     await component.ngOnInit();
     expect(songRepo.setSongs).not.toHaveBeenCalled();
   });
 
-  it('ngOnInit aplica tema guardado', async () => {
+  it('ngOnInit applies saved theme', async () => {
     prefs.loadTheme.and.returnValue('light');
     await component.ngOnInit();
     expect(prefs.saveTheme).toHaveBeenCalledWith('light');
   });
 
-  it('setMobilePanel cambia panel activo', () => {
+  it('setMobilePanel changes active panel', () => {
     component.setMobilePanel('list');
     expect(component.mobilePanel()).toBe('list');
     component.setMobilePanel('viz');
     expect(component.mobilePanel()).toBe('viz');
   });
 
-  it('setMainView alterna entre portada y lista', () => {
+  it('setMainView toggles between cover and list', () => {
     expect(component.mainView()).toBe('library');
     component.setMainView('player');
     expect(component.mainView()).toBe('player');
@@ -161,7 +161,7 @@ describe('AppComponent', () => {
     expect(component.mainView()).toBe('library');
   });
 
-  it('setTheme guarda y aplica según tema', () => {
+  it('setTheme saves and applies per theme', () => {
     component.setTheme('dark');
     expect(prefs.saveTheme).toHaveBeenCalledWith('dark');
     expect(customTheme.clear).toHaveBeenCalled();
@@ -171,12 +171,12 @@ describe('AppComponent', () => {
     expect(customTheme.apply).toHaveBeenCalled();
   });
 
-  it('setLanguage delega en UI i18n', () => {
+  it('setLanguage delegates to UI i18n', () => {
     component.setLanguage({ target: { value: 'es' } } as unknown as Event);
     expect(ui.setLang).toHaveBeenCalledWith('es');
   });
 
-  it('collapsePanel y expandPanel actualizan estado y persisten layout', () => {
+  it('collapsePanel and expandPanel update state and persist layout', () => {
     component.listWidth.set(35);
     component.lyricsWidth.set(35);
     component.collapsePanel('list');
@@ -192,7 +192,7 @@ describe('AppComponent', () => {
     expect(component.lyricsCollapsed()).toBeFalse();
   });
 
-  it('resetPanels restaura defaults y persiste', () => {
+  it('resetPanels restores defaults and persists', () => {
     component.listWidth.set(10);
     component.lyricsWidth.set(10);
     component.resetPanels(new Event('dblclick'));
@@ -201,7 +201,7 @@ describe('AppComponent', () => {
     expect(prefs.savePanelLayout).toHaveBeenCalled();
   });
 
-  it('vizWidth es el complemento de list y lyrics al 100%', () => {
+  it('vizWidth is the complement of list and lyrics to 100%', () => {
     component.listWidth.set(25);
     component.lyricsWidth.set(35);
     expect(component.vizWidth()).toBe(40);
@@ -211,7 +211,7 @@ describe('AppComponent', () => {
     expect(component.vizWidth()).toBe(20);
   });
 
-  it('controles delegan en player/orchestrator', () => {
+  it('controls delegate to player/orchestrator', () => {
     component.togglePlay();
     component.next();
     component.prev();
@@ -222,55 +222,55 @@ describe('AppComponent', () => {
     expect(orchestrator.setPlayMode).toHaveBeenCalled();
   });
 
-  it('setVolume guarda y aplica volumen', () => {
+  it('setVolume saves and applies volume', () => {
     component.setVolume({ target: { value: '0.3' } } as unknown as Event);
     expect(player.setVolume).toHaveBeenCalledWith(0.3);
     expect(prefs.saveVolume).toHaveBeenCalledWith(0.3);
   });
 
-  it('installApp y applyUpdate delegan en pwa', async () => {
+  it('installApp and applyUpdate delegate to pwa', async () => {
     component.installApp();
     component.applyUpdate();
     expect(pwa.install).toHaveBeenCalled();
     expect(pwa.applyUpdate).toHaveBeenCalled();
   });
 
-  it('formatTime y progress funcionan', () => {
+  it('formatTime and progress work', () => {
     expect(component.formatTime(12)).toBe('12s');
     expect(component.progress()).toBe(10);
   });
 
-  it('onSongChanged maneja tema no dinámico sin error', () => {
+  it('onSongChanged handles non-dynamic theme without error', () => {
     component.setTheme('dark');
     (component as any).onSongChanged(makeSong());
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('seek calcula posición y delega', () => {
+  it('seek computes position and delegates', () => {
     const bar = { getBoundingClientRect: () => ({ left: 0, width: 100 }) } as any;
     component.seek({ currentTarget: bar, clientX: 25 } as any);
     expect(player.seek).toHaveBeenCalledWith(25);
   });
 
-  it('isDarkTheme y resolveTheme', () => {
+  it('isDarkTheme and resolveTheme', () => {
     component.setTheme('dark');
     expect(component.isDarkTheme()).toBeTrue();
     expect(component.resolveTheme()).toBe('dark');
   });
 
-  it('progress devuelve 0 cuando no hay duración', () => {
+  it('progress returns 0 when there is no duration', () => {
     player.durationValue = 0;
     player.currentTimeValue = 10;
     expect(component.progress()).toBe(0);
   });
 
-  it('setMode alterna a sequential si mismo modo', () => {
+  it('setMode toggles to sequential on same mode', () => {
     orchestrator.playModeValue = 'random';
     component.setMode('random' as any);
     expect(orchestrator.setPlayMode).toHaveBeenCalledWith('sequential');
   });
 
-  it('collapsePanel no repite si ya colapsado', () => {
+  it('collapsePanel does not repeat if already collapsed', () => {
     component.collapsePanel('list');
     prefs.savePanelLayout.calls.reset();
     component.collapsePanel('list');

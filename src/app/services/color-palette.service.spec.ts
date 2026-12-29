@@ -54,7 +54,7 @@ describe('ColorPaletteService', () => {
     service = new ColorPaletteService();
   });
 
-  it('extrae una paleta completa con todos los campos', () => {
+  it('extracts a complete palette with all fields', () => {
     const img = makeImage((ctx, w, h) => {
       ctx.fillStyle = '#123456';
       ctx.fillRect(0, 0, w, h);
@@ -71,7 +71,7 @@ describe('ColorPaletteService', () => {
     expect(palette.textRgb).toContain(',');
   });
 
-  it('portada de color sólido: background refleja el color dominante real', () => {
+  it('solid-color cover: background reflects the real dominant color', () => {
     const img = makeImage((ctx, w, h) => {
       ctx.fillStyle = '#0a2a8c';
       ctx.fillRect(0, 0, w, h);
@@ -84,7 +84,7 @@ describe('ColorPaletteService', () => {
     expect(brand.b).toBeGreaterThan(brand.g);
   });
 
-  it('portada oscura con acento vibrante: brand = acento, background = fondo oscuro', () => {
+  it('dark cover with vibrant accent: brand = accent, background = dark background', () => {
     const img = makeImage((ctx, w, h) => {
       ctx.fillStyle = '#0d0d20';
       ctx.fillRect(0, 0, w, h);
@@ -100,7 +100,7 @@ describe('ColorPaletteService', () => {
     expect(brand.r).toBeGreaterThan(brand.b);
   });
 
-  it('portada clara: texto oscuro y contraste ≥ 4.5', () => {
+  it('light cover: dark text and contrast ≥ 4.5', () => {
     const img = makeImage((ctx, w, h) => {
       ctx.fillStyle = '#f5f5f5';
       ctx.fillRect(0, 0, w, h);
@@ -116,7 +116,7 @@ describe('ColorPaletteService', () => {
     expect(contrast(text, bg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('portada oscura: texto claro y contraste ≥ 4.5', () => {
+  it('dark cover: light text and contrast ≥ 4.5', () => {
     const img = makeImage((ctx, w, h) => {
       ctx.fillStyle = '#05050a';
       ctx.fillRect(0, 0, w, h);
@@ -132,7 +132,7 @@ describe('ColorPaletteService', () => {
     expect(contrast(text, bg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('portada monocroma: sin crash y background neutro', () => {
+  it('monochrome cover: no crash and neutral background', () => {
     const img = makeImage((ctx, w, h) => {
       ctx.fillStyle = '#808080';
       ctx.fillRect(0, 0, w, h);
@@ -145,7 +145,7 @@ describe('ColorPaletteService', () => {
     expect(palette.primary).toBeTruthy();
   });
 
-  it('portada con marco blanco: el background no queda enturbiado por el marco', () => {
+  it('cover with white border: background is not clouded by the border', () => {
     const img = makeImage((ctx, w, h) => {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, w, h);
@@ -159,7 +159,7 @@ describe('ColorPaletteService', () => {
     expect(contrast(hexToRgb(palette.text), bg)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('el texto elegido mantiene contraste frente a background y surface', () => {
+  it('the chosen text keeps contrast against background and surface', () => {
     const img = makeImage((ctx, w, h) => {
       ctx.fillStyle = '#3a6ea5';
       ctx.fillRect(0, 0, w, h);
@@ -172,7 +172,7 @@ describe('ColorPaletteService', () => {
     expect(minContrast).toBeGreaterThanOrEqual(4.5);
   });
 
-  describe('apply() expone los tokens rgb que consume el espectrograma', () => {
+  describe('apply() exposes the rgb tokens consumed by the spectrogram', () => {
     const palette: ColorPalette = {
       primary: '#e03030',
       accent: '#ff6a6a',
@@ -192,7 +192,7 @@ describe('ColorPaletteService', () => {
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
 
-    it('define los cinco tokens rgb legibles via getComputedStyle', () => {
+    it('defines the five readable rgb tokens via getComputedStyle', () => {
       service.apply(palette);
       const style = getComputedStyle(document.documentElement);
       expect(style.getPropertyValue('--rgb-brand').trim()).toBe('224, 48, 48');
@@ -202,7 +202,7 @@ describe('ColorPaletteService', () => {
       expect(style.getPropertyValue('--rgb-brand-dimmer').trim()).toMatch(/^\d+, \d+, \d+$/);
     });
 
-    it('deriva stops oscuros visibles, sin diluirlos hacia el fondo', () => {
+    it('derives visible dark stops without diluting them toward the background', () => {
       service.apply(palette);
       const style = getComputedStyle(document.documentElement);
       const brandLum = lum(style.getPropertyValue('--rgb-brand').trim());

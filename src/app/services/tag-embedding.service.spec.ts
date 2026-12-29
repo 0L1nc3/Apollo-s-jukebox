@@ -16,13 +16,13 @@ describe('TagEmbeddingService (browser-api)', () => {
     (document.createElement as any) = origCreate;
   });
 
-  it('embedCover devuelve error cuando no hay bytes de archivo', async () => {
+  it('embedCover returns error when there are no file bytes', async () => {
     const song = { id: '1', fileName: 'a.mp3', processed: true } as Song;
     const res = await service.embedCover(song, { data: new Uint8Array([1]), mime: 'image/png' }, false);
     expect(res.status).toBe('error');
   });
 
-  it('embedCover descarga cuando no se puede escribir en disco', async () => {
+  it('embedCover downloads when disk write is not possible', async () => {
     const anchor: any = origCreate('a');
     spyOn(anchor, 'click').and.stub();
     spyOn(document, 'createElement').and.callFake((tag: string) => (tag === 'a' ? anchor : origCreate(tag)));
@@ -44,13 +44,13 @@ describe('TagEmbeddingService (browser-api)', () => {
     expect(anchor.click).toHaveBeenCalled();
   });
 
-  it('embedLyrics skip cuando no hay lyricsRaw', async () => {
+  it('embedLyrics skips when there is no lyricsRaw', async () => {
     const song = { id: '1', fileName: 'a.mp3', processed: true } as Song;
     const res = await service.embedLyrics(song, false);
     expect(res.status).toBe('skip');
   });
 
-  it('embedLyrics descarga cuando hay letras y no hay disco', async () => {
+  it('embedLyrics downloads when lyrics exist and there is no disk', async () => {
     const anchor: any = origCreate('a');
     spyOn(anchor, 'click').and.stub();
     spyOn(document, 'createElement').and.callFake((tag: string) => (tag === 'a' ? anchor : origCreate(tag)));
@@ -71,7 +71,7 @@ describe('TagEmbeddingService (browser-api)', () => {
     expect(res.status).toBe('downloaded');
   });
 
-  it('writeBack escribe a disco cuando hay fileHandle', async () => {
+  it('writeBack writes to disk when there is a fileHandle', async () => {
     const writable: any = { write: jasmine.createSpy('write').and.resolveTo(), close: jasmine.createSpy('close').and.resolveTo() };
     const fileHandle: any = { createWritable: jasmine.createSpy('createWritable').and.resolveTo(writable), name: 'a.mp3' };
     const fakeTagLib: any = {

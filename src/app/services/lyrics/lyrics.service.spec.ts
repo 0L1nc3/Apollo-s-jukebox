@@ -21,11 +21,11 @@ describe('LyricsService', () => {
     service = TestBed.inject(LyricsService);
   });
 
-  it('parseLRC delega', () => {
+  it('parseLRC delegates', () => {
     expect(service.parseLRC('[00:01.00]hola').length).toBe(1);
   });
 
-  it('searchLyricsOnline usa fallback de providers y resuelve lang', async () => {
+  it('searchLyricsOnline falls back across providers and resolves lang', async () => {
     const res = await service.searchLyricsOnline({ artist: 'A', title: 'T', mode: 'original' as any });
     expect(providerA.fetchLyrics).toHaveBeenCalled();
     expect(res?.raw).toBe('ok');
@@ -33,19 +33,19 @@ describe('LyricsService', () => {
     expect(arg.lang).toBe('es');
   });
 
-  it('searchLyricsOnline devuelve null si todos fallan', async () => {
+  it('searchLyricsOnline returns null if all fail', async () => {
     providerA.fetchLyrics.and.rejectWith(new Error('x'));
     providerB.fetchLyrics.and.resolveTo(null);
     const res = await service.searchLyricsOnline({ artist: 'A', title: 'T', lang: 'en', mode: 'original' as any });
     expect(res).toBeNull();
   });
 
-  it('searchLyricsCandidates devuelve candidatos', async () => {
+  it('searchLyricsCandidates returns candidates', async () => {
     const res = await service.searchLyricsCandidates({ artist: 'A', title: 'T', mode: 'original' as any });
     expect(res.length).toBe(1);
   });
 
-  it('searchLyricsCandidates maneja error y sigue', async () => {
+  it('searchLyricsCandidates handles errors and continues', async () => {
     providerA.fetchCandidates.and.rejectWith(new Error('x'));
     const res = await service.searchLyricsCandidates({ artist: 'A', title: 'T', mode: 'original' as any });
     expect(res.length).toBe(1);

@@ -54,7 +54,7 @@ describe('FileLoaderComponent (browser-api)', () => {
 
   afterEach(() => mock.restore());
 
-  it('loadFolder usa showDirectoryPicker cuando existe', async () => {
+  it('loadFolder uses showDirectoryPicker when available', async () => {
     const handle = { name: 'Music' } as any;
     mock.define(window as any, 'showDirectoryPicker', jasmine.createSpy('showDirectoryPicker').and.resolveTo(handle));
     await (component as any).loadFolder();
@@ -62,7 +62,7 @@ describe('FileLoaderComponent (browser-api)', () => {
     expect(persistence.saveFolder).toHaveBeenCalled();
   });
 
-  it('loadFolder cae a input cuando picker no existe', async () => {
+  it('loadFolder falls back to input when picker is unavailable', async () => {
     mock.define(window as any, 'showDirectoryPicker', undefined);
     const input: any = { setAttribute: jasmine.createSpy('setAttribute'), click: jasmine.createSpy('click'), style: {}, addEventListener: () => {} };
     spyOn(document, 'createElement').and.callFake((tag: string) => (tag === 'input' ? input : origCreate(tag)));
@@ -72,7 +72,7 @@ describe('FileLoaderComponent (browser-api)', () => {
     expect(input.click).toHaveBeenCalled();
   });
 
-  it('onDrop usa webkitGetAsEntry cuando está disponible', async () => {
+  it('onDrop uses webkitGetAsEntry when available', async () => {
     const file = new File(['x'], 'a.mp3');
     const item: any = { webkitGetAsEntry: () => ({ isFile: true, isDirectory: false, file: (cb: any) => cb(file) }) };
     const dataTransfer: any = { items: [item] };
@@ -82,7 +82,7 @@ describe('FileLoaderComponent (browser-api)', () => {
     expect(catalog.buildSongsFromFiles).toHaveBeenCalled();
   });
 
-  it('onDrop con items vacíos no hace nada', async () => {
+  it('onDrop with empty items does nothing', async () => {
     const dataTransfer: any = { items: [], files: [] };
     const event: any = { preventDefault: () => {}, dataTransfer };
     component.onDrop(event);
@@ -91,7 +91,7 @@ describe('FileLoaderComponent (browser-api)', () => {
     expect(event.preventDefault).toBeDefined();
   });
 
-  it('onFilesSelected construye canciones y aplica', async () => {
+  it('onFilesSelected builds songs and applies them', async () => {
     const file = new File(['x'], 'a.mp3');
     const event: any = { target: { files: [file], value: 'x' } };
     component.onFilesSelected(event);
@@ -100,12 +100,12 @@ describe('FileLoaderComponent (browser-api)', () => {
     expect(songRepo.setSongs).toHaveBeenCalled();
   });
 
-  it('onFilesSelected ignora input vacío', () => {
+  it('onFilesSelected ignores empty input', () => {
     component.onFilesSelected({ target: { files: [] } } as any);
     expect(catalog.buildSongsFromFiles).not.toHaveBeenCalled();
   });
 
-  it('refresh sin carpeta guardada cae a loadFolder', async () => {
+  it('refresh without saved folder falls back to loadFolder', async () => {
     mock.define(window as any, 'showDirectoryPicker', undefined);
     const input: any = { setAttribute: jasmine.createSpy('setAttribute'), click: jasmine.createSpy('click'), style: {}, addEventListener: () => {} };
     spyOn(document, 'createElement').and.callFake((tag: string) => (tag === 'input' ? input : origCreate(tag)));
@@ -115,7 +115,7 @@ describe('FileLoaderComponent (browser-api)', () => {
     expect(input.click).toHaveBeenCalled();
   });
 
-  it('refresh con handle guardado recolecta y aplica', async () => {
+  it('refresh with saved handle collects and applies', async () => {
     const handle: any = { name: 'Music', requestPermission: jasmine.createSpy('rp').and.resolveTo('granted') };
     persistence.loadFolder.and.resolveTo({ id: 'default', name: 'Music', handle, catalog: [{ id: '1', fileName: 'a.mp3', relativePath: 'a.mp3' }] });
     catalog.collectFromHandle.and.resolveTo([{ entry: { id: '1', fileName: 'a.mp3', relativePath: 'a.mp3' }, handle: {} }]);

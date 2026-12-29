@@ -57,7 +57,7 @@ describe('MetadataCacheService (browser-api)', () => {
 
   afterEach(() => { mock.restore(); delete (window as any).requestIdleCallback; document.documentElement.removeAttribute('data-theme'); });
 
-  it('hydrateSongs aplica meta guardada', async () => {
+  it('hydrateSongs applies saved meta', async () => {
     const s = song();
     songRepo.songsValue = [s];
     persistence.getSongMetaBulk.and.resolveTo(new Map([['1', { title: 'T', artist: 'A', coverData: new Uint8Array([1]).buffer, coverType: 'image/png', lyricsRaw: 'x' }]]));
@@ -68,7 +68,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(res[0].processed).toBeTrue();
   });
 
-  it('refreshCover extrae portada y persiste', async () => {
+  it('refreshCover extracts cover and persists', async () => {
     const s = song({ processed: true });
     songRepo.songsValue = [s];
     metadata.extractMetadata.and.resolveTo({ coverUrl: 'blob:new', coverData: new Uint8Array([1]).buffer, coverFormat: 'image/jpeg' });
@@ -78,7 +78,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(persistence.updateSongMeta).toHaveBeenCalled();
   });
 
-  it('refreshCover devuelve null cuando no hay cover', async () => {
+  it('refreshCover returns null when there is no cover', async () => {
     const s = song({ processed: true });
     songRepo.songsValue = [s];
     metadata.extractMetadata.and.resolveTo({});
@@ -86,7 +86,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(result).toBeNull();
   });
 
-  it('refreshCover crea objectURL desde coverData', async () => {
+  it('refreshCover creates objectURL from coverData', async () => {
     const s = song({ processed: true });
     songRepo.songsValue = [s];
     metadata.extractMetadata.and.resolveTo({ coverData: new Uint8Array([1, 2]).buffer, coverFormat: 'image/jpeg' });
@@ -95,7 +95,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(s.coverUrl).toBe('blob:cover');
   });
 
-  it('setCustomCover guarda y actualiza canción', async () => {
+  it('setCustomCover saves and updates the song', async () => {
     const s = song({ processed: true, coverUrl: 'blob:old' });
     songRepo.songsValue = [s];
     const png = new File([new Uint8Array([137,80,78,71])], 'c.png', { type: 'image/png' });
@@ -112,7 +112,7 @@ describe('MetadataCacheService (browser-api)', () => {
     (window as any).FileReader = origFR;
   });
 
-  it('setCustomCover aplica paleta en tema dynamic', async () => {
+  it('setCustomCover applies palette in dynamic theme', async () => {
     document.documentElement.setAttribute('data-theme', 'dynamic');
     const s = song({ processed: true });
     songRepo.songsValue = [s];
@@ -129,7 +129,7 @@ describe('MetadataCacheService (browser-api)', () => {
     (window as any).FileReader = origFR;
   });
 
-  it('processAllPending procesa canciones no procesadas', async () => {
+  it('processAllPending processes unprocessed songs', async () => {
     const s = song({ processed: false, file: new File(['x'], 'Artist - Title.mp3') });
     songRepo.songsValue = [s];
     metadata.extractMetadata.and.resolveTo({ title: 'T', artist: 'A', coverUrl: 'blob:x' });
@@ -141,7 +141,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(persistence.saveSongMeta).toHaveBeenCalled();
   });
 
-  it('processSong usa fallback de filename cuando no hay artist', async () => {
+  it('processSong falls back to filename when there is no artist', async () => {
     const s = song({ processed: false, fileName: 'Artist - My Song.mp3', file: new File(['x'], 'Artist - My Song.mp3') });
     songRepo.songsValue = [s];
     metadata.extractMetadata.and.resolveTo({});
@@ -151,13 +151,13 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(s.title).toBe('My Song');
   });
 
-  it('refreshCover devuelve null cuando no hay archivo', async () => {
+  it('refreshCover returns null when there is no file', async () => {
     const s = song({ processed: true, file: undefined, fileHandle: undefined });
     songRepo.songsValue = [s];
     expect(await service.refreshCover(s)).toBeNull();
   });
 
-  it('hydrateSongs con lista vacía o sin metas devuelve igual', async () => {
+  it('hydrateSongs returns the same with an empty list or no metas', async () => {
     expect(await service.hydrateSongs([])).toEqual([]);
     const s = song();
     persistence.getSongMetaBulk.and.resolveTo(new Map());
@@ -165,7 +165,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(res[0]).toBe(s);
   });
 
-  it('hydrateSongs no sobreescribe coverUrl existente ni falla si createObjectURL lanza', async () => {
+  it('hydrateSongs does not overwrite existing coverUrl and does not fail if createObjectURL throws', async () => {
     const s = song({ coverUrl: 'blob:existing' });
     persistence.getSongMetaBulk.and.resolveTo(new Map([['1', { title: 'T', coverData: new ArrayBuffer(1) }]]));
     const res = await service.hydrateSongs([s]);
@@ -177,13 +177,13 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(res2[0].processed).toBeTrue();
   });
 
-  it('ensureLazyProcessor no arranca sin canciones', () => {
+  it('ensureLazyProcessor does not start without songs', () => {
     songRepo.songsValue = [];
     expect(() => (service as any).ensureLazyProcessor()).not.toThrow();
     expect((service as any).running).toBeFalse();
   });
 
-  it('processAllPending salta canciones ya procesadas durante el snapshot', async () => {
+  it('processAllPending skips songs already processed during the snapshot', async () => {
     const a = song({ id: 'a', processed: false, file: new File(['x'], 'a.mp3') });
     const b = song({ id: 'b', processed: false, file: new File(['x'], 'b.mp3') });
     songRepo.songsValue = [a, b];
@@ -196,7 +196,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(calls).toEqual(['a']);
   });
 
-  it('processSong sin archivo usa fallback de filename y persiste', async () => {
+  it('processSong without a file falls back to filename and persists', async () => {
     const s = song({ id: 'c', processed: false, file: undefined, fileHandle: undefined });
     songRepo.songsValue = [s];
     await (service as any).processSong(s);
@@ -204,7 +204,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(persistence.saveSongMeta).toHaveBeenCalled();
   });
 
-  it('processSong tolera extractMetadata que lanza', async () => {
+  it('processSong tolerates extractMetadata throwing', async () => {
     const s = song({ id: 'd', processed: false, fileName: 'Art - Tit.mp3', file: new File(['x'], 'a.mp3') });
     songRepo.songsValue = [s];
     metadata.extractMetadata.and.rejectWith(new Error('boom'));
@@ -213,7 +213,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(s.processed).toBeTrue();
   });
 
-  it('processSong resuelve fileHandle y aplica metadata', async () => {
+  it('processSong resolves fileHandle and applies metadata', async () => {
     const s = song({ id: 'e', processed: false, file: undefined, fileHandle: { getFile: async () => new File(['x'], 'a.mp3') }, artist: undefined });
     songRepo.songsValue = [s];
     metadata.extractMetadata.and.resolveTo({ title: 'T', artist: 'A', album: 'Al', genre: 'G', year: 2000, duration: 10, coverUrl: 'blob:m' });
@@ -223,12 +223,12 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(s.coverUrl).toBe('blob:m');
   });
 
-  it('resolveFile maneja getFile que lanza', async () => {
+  it('resolveFile handles getFile throwing', async () => {
     const handle = { getFile: async () => { throw new Error('x'); } };
     expect(await (service as any).resolveFile({ fileHandle: handle })).toBeNull();
   });
 
-  it('refreshCover devuelve null si está ocupado o createObjectURL falla', async () => {
+  it('refreshCover returns null if busy or createObjectURL fails', async () => {
     const s = song({ processed: true });
     (service as any).coverBusy.add(s.id);
     expect(await service.refreshCover(s)).toBeNull();
@@ -238,7 +238,7 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(await service.refreshCover(s)).toBeNull();
   });
 
-  it('refreshCover revoca cover previo distinto', async () => {
+  it('refreshCover revokes the previous different cover', async () => {
     const s = song({ processed: true, coverUrl: 'blob:old' });
     metadata.extractMetadata.and.resolveTo({ coverUrl: 'blob:new' });
     await service.refreshCover(s);
@@ -246,13 +246,13 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(s.coverUrl).toBe('blob:new');
   });
 
-  it('refreshCover captura errores de extractMetadata', async () => {
+  it('refreshCover catches extractMetadata errors', async () => {
     const s = song({ processed: true });
     metadata.extractMetadata.and.rejectWith(new Error('boom'));
     expect(await service.refreshCover(s)).toBeNull();
   });
 
-  it('setCustomCover revoca blob previo en tema no dynamic', async () => {
+  it('setCustomCover revokes the previous blob in a non-dynamic theme', async () => {
     const s = song({ processed: true, coverUrl: 'blob:old' });
     songRepo.songsValue = [s];
     const png = new File([new Uint8Array([1])], 'c.png', { type: 'image/png' });
@@ -267,7 +267,7 @@ describe('MetadataCacheService (browser-api)', () => {
     (window as any).FileReader = origFR;
   });
 
-  it('setCustomCover dynamic tolera fallo de paleta', async () => {
+  it('setCustomCover dynamic tolerates palette failure', async () => {
     document.documentElement.setAttribute('data-theme', 'dynamic');
     const s = song({ processed: true });
     songRepo.songsValue = [s];
@@ -283,7 +283,7 @@ describe('MetadataCacheService (browser-api)', () => {
     (window as any).FileReader = origFR;
   });
 
-  it('persistSong tolera errores de persistencia', async () => {
+  it('persistSong tolerates persistence errors', async () => {
     persistence.saveSongMeta.and.rejectWith(new Error('boom'));
     const s = song({ id: 'f' });
     const processedBefore = s.processed;
@@ -292,13 +292,13 @@ describe('MetadataCacheService (browser-api)', () => {
     expect(s.processed).toBe(processedBefore);
   });
 
-  it('yieldIdle usa setTimeout sin requestIdleCallback', async () => {
+  it('yieldIdle uses setTimeout without requestIdleCallback', async () => {
     delete (window as any).requestIdleCallback;
     await (service as any).yieldIdle();
     expect(true).toBeTrue();
   });
 
-  it('ngOnDestroy desuscribe', () => {
+  it('ngOnDestroy unsubscribes', () => {
     expect(() => service.ngOnDestroy()).not.toThrow();
   });
 });

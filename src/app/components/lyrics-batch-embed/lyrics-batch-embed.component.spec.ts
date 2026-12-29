@@ -57,7 +57,7 @@ describe('LyricsBatchEmbedComponent', () => {
     fixture.detectChanges();
   });
 
-  it('filtra visibleSongs por artista/album/búsqueda/embedFilter', () => {
+  it('filters visibleSongs by artist/album/search/embedFilter', () => {
     expect((component as any).visibleSongs().length).toBe(3);
 
     (component as any).setFilterMode('artist');
@@ -79,7 +79,7 @@ describe('LyricsBatchEmbedComponent', () => {
     expect((component as any).visibleSongs().map((s: Song) => s.id)).toEqual(['1', '3']);
   });
 
-  it('selección y contadores', () => {
+  it('selection and counters', () => {
     expect((component as any).eligible().map((s: Song) => s.id)).toEqual(['1', '2']);
     expect((component as any).canStart()).toBeFalse();
     (component as any).toggleSelect('1');
@@ -104,7 +104,7 @@ describe('LyricsBatchEmbedComponent', () => {
     expect(Array.from((component as any).selectedIds())).toEqual(['2']);
   });
 
-  it('openModal resetea estado y closeModal respeta processing', () => {
+  it('openModal resets state and closeModal respects processing', () => {
     (component as any).editingId.set('1');
     (component as any).results.set(new Map([['1', 'written']]));
     (component as any).started.set(true);
@@ -122,14 +122,14 @@ describe('LyricsBatchEmbedComponent', () => {
     expect((component as any).open()).toBeFalse();
   });
 
-  it('onKeydown Escape cierra cuando está abierto', () => {
+  it('onKeydown Escape closes when open', () => {
     (component as any).openModal();
     const closeSpy = spyOn<any>(component, 'closeModal').and.callThrough();
     (component as any).onKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(closeSpy).toHaveBeenCalled();
   });
 
-  it('changeLyrics carga candidatos y re-click cierra picker', async () => {
+  it('changeLyrics loads candidates and re-click closes picker', async () => {
     const candidates = [{ title: 'A', artist: 'Art1', result: { raw: 'x', timings: [] } }];
     lyricsService.searchLyricsCandidates.and.resolveTo(candidates);
     await (component as any).changeLyrics(s1);
@@ -143,23 +143,23 @@ describe('LyricsBatchEmbedComponent', () => {
     expect((component as any).candidates().length).toBe(0);
   });
 
-  it('changeLyrics maneja error', async () => {
+  it('changeLyrics handles error', async () => {
     lyricsService.searchLyricsCandidates.and.rejectWith(new Error('net'));
     await (component as any).changeLyrics(s1);
     expect((component as any).pickerError()).toBeTrue();
     expect((component as any).pickerLoading()).toBeFalse();
   });
 
-  it('pickOption actualiza canción y persiste', () => {
+  it('pickOption updates song and persists', () => {
     const opt = { title: 'A', artist: 'Art1', result: { raw: 'linea', timings: [{ time: 1, text: 'linea' }] } } as any;
     (component as any).pickOption(s1, opt);
-    expect(songRepo.updateSong).not.toHaveBeenCalled(); // pickOption no llama updateSong directamente
+    expect(songRepo.updateSong).not.toHaveBeenCalled(); // pickOption does not call updateSong directly
     expect(persistence.updateSongMeta).toHaveBeenCalled();
     expect(s1.lyricsRaw).toBe('linea');
     expect((component as any).editingId()).toBeNull();
   });
 
-  it('cancelPicker limpia estado', () => {
+  it('cancelPicker clears state', () => {
     (component as any).editingId.set('1');
     (component as any).pickerError.set(true);
     (component as any).candidates.set([{} as any]);
@@ -169,14 +169,14 @@ describe('LyricsBatchEmbedComponent', () => {
     expect((component as any).candidates().length).toBe(0);
   });
 
-  it('previewOf y queryFor exponen datos esperados', () => {
+  it('previewOf and queryFor expose expected data', () => {
     expect((component as any).previewOf(s1)).toContain('hello');
     expect((component as any).previewOf(s2)).toContain('[00:00.00]');
     const q = (component as any).queryFor(s1);
     expect(q.artist).toBe('Art1');
   });
 
-  it('statusKey mapea estados', () => {
+  it('statusKey maps statuses', () => {
     expect((component as any).statusKey('written')).toBe('Done');
     expect((component as any).statusKey('downloaded')).toBe('Downloaded');
     expect((component as any).statusKey('error')).toBe('Error');
