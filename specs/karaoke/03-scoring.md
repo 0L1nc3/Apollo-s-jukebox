@@ -11,9 +11,14 @@ export function scoreSession(windows: LineWindow[], samples: VoiceSample[]): Sco
 ```
 
 ## Rules
-- Each sample covers `[time, time + dt)`.
-- Sung line: time with voice inside the window >= 35% of its duration (D2).
+- Each sample covers `[time, time + dt)`. Only samples with `voice === true`, a finite
+  `time`, and a finite positive `dt` contribute; they are clipped to each window.
+- Sung line: time with voice inside the window >= 35% of its duration (D2). The
+  comparison uses a `1e-9` tolerance so exactly 35% counts.
 - Seeking back does not double-count: count the union of voice intervals.
+- Samples may arrive unsorted and overlap; merge their intervals before measuring.
+- `sung` preserves the input window order. A window with non-positive or non-finite
+  duration is never sung but still counts in `totalLines`.
 - `score = round(100 * sungLines / totalLines)`; with no lines, 0.
 
 ## Required tests

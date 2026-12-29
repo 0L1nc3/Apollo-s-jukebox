@@ -46,7 +46,7 @@ When a spec is finished, it is kept in English and a confirmation commit is made
 | 00 | Playback clock | - | [x] |
 | 01 | Line windows | - | [x] |
 | 02 | Voice detector | - | [x] |
-| 03 | Scoring | 01 | [ ] |
+| 03 | Scoring | 01 | [x] |
 | 04 | Microphone | - | [ ] |
 | 05 | Session | 00, 02, 03, 04 | [ ] |
 | 06 | Panel | 05 | [ ] |
