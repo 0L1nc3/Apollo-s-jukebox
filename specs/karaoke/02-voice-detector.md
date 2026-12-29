@@ -13,7 +13,10 @@ export function isVoice(level: number, threshold: number, wasVoice: boolean): bo
 ## Rules
 - `rms` of an empty buffer is 0.
 - Threshold = `max(median(calibration) * 2.5, 0.02)`; with no samples, 0.02.
-- Hysteresis: enters with `level >= threshold`, leaves with `level < threshold * 0.7`.
+- For an even number of calibration samples the median is the average of the two middle
+  sorted values; the input array is not mutated.
+- Hysteresis: enters with `level >= threshold`, remains active while
+  `level >= threshold * 0.7`, and leaves only with `level < threshold * 0.7`.
 
 ## Required tests
 | Case | Expected |
