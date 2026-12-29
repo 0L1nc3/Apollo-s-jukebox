@@ -12,8 +12,9 @@ class FakeAudio {
   duration = 120;
   currentTime = 0;
   paused = true;
+  ended = false;
   private listeners: Record<string, Function[]> = {};
-  play = jasmine.createSpy('play').and.callFake(async () => { this.paused = false; });
+  play = jasmine.createSpy('play').and.callFake(async () => { this.paused = false; this.ended = false; });
   pause = jasmine.createSpy('pause').and.callFake(() => { this.paused = true; });
   load = jasmine.createSpy('load');
   addEventListener(name: string, cb: any) { (this.listeners[name] ??= []).push(cb); }
@@ -500,5 +501,133 @@ describe('AudioService (browser-api)', () => {
     await flush();
     const current = await firstValueFrom(service.currentSong$.pipe(take(1)));
     expect(current?.id).toBe('a');
+  });
+
+  it('snapshot returns empty values when no song is loaded', () => {
+    expect(service.snapshot()).toEqual({
+      songId: null, time: 0, duration: 0, playing: false, ended: false,
+    });
+  });
+
+  it('snapshot reads live currentTime without timeupdate', async () => {
+    const a = song('a');
+    service.play(a, [a]);
+    await flush();
+    lastAudio.currentTime = 17;
+    expect(service.snapshot()).toEqual({
+      songId: 'a', time: 17, duration: 120, playing: true, ended: false,
+    });
+  });
+
+  it('snapshot reports paused playback as not playing', async () => {
+    const a = song('a');
+    service.play(a, [a]);
+    await flush();
+    service.togglePlay();
+    expect(service.snapshot().playing).toBeFalse();
+  });
+
+  it('snapshot tracks a new song id while its file is resolving', async () => {
+    let resolveA: (file: File) => void = () => {};
+    let resolveB: (file: File) => void = () => {};
+    const a = song('a', {
+      file: undefined,
+      url: undefined,
+      fileHandle: { getFile: () => new Promise<File>((resolve) => { resolveA = resolve; }) },
+    } as any);
+    const b = song('b', {
+      file: undefined,
+      url: undefined,
+      fileHandle: { getFile: () => new Promise<File>((resolve) => { resolveB = resolve; }) },
+    } as any);
+    service.play(a, [a]);
+    service.play(b, [b]);
+    expect(service.snapshot()).toEqual({
+      songId: 'b', time: 0, duration: 0, playing: false, ended: false,
+    });
+    resolveA(new File(['x'], 'a.mp3'));
+    await flush();
+    expect(service.snapshot().songId).toBe('b');
+    expect(service.snapshot().duration).toBe(0);
+    resolveB(new File(['x'], 'b.mp3'));
+    await flush();
+    expect(service.snapshot().songId).toBe('b');
+  });
+
+  it('snapshot returns zero duration for NaN duration', async () => {
+    const a = song('a');
+    service.play(a, [a]);
+    await flush();
+    lastAudio.duration = Number.NaN;
+    expect(service.snapshot().duration).toBe(0);
+  });
+
+  it('clears songId when resolving the file fails', async () => {
+    const a = song('a', {
+      file: undefined,
+      fileHandle: { getFile: async () => { throw new Error('missing'); } },
+    } as any);
+    service.play(a, [a]);
+    await flush();
+    expect(service.snapshot()).toEqual({
+      songId: null, time: 0, duration: 0, playing: false, ended: false,
+    });
+    expect(service.isPlayingValue).toBeFalse();
+  });
+
+  it('auto-advance off does not consume the manual queue on ended', async () => {
+    const a = song('a');
+    const b = song('b');
+    const c = song('c');
+    service.play(a, [a, b]);
+    await flush();
+    lastAudio.dispatch('loadedmetadata');
+    await flush();
+    service.addToQueue(c);
+    service.setAutoAdvance(false);
+    lastAudio.currentTime = 15;
+    lastAudio.ended = true;
+    lastAudio.dispatch('ended');
+    await flush();
+    expect(service.isPlayingValue).toBeFalse();
+    expect(service.queueValue.manual.length).toBe(1);
+    expect(service.queueValue.current?.id).toBe('a');
+    expect(lastAudio.currentTime).toBe(15);
+    expect(lastAudio.play.calls.count()).toBe(1);
+    expect(service.snapshot().playing).toBeFalse();
+    expect(service.snapshot().ended).toBeTrue();
+  });
+
+  it('auto-advance off does not repeat in loop-one on ended', async () => {
+    const a = song('a');
+    service.setPlayMode('loop-one');
+    service.play(a, [a]);
+    await flush();
+    lastAudio.dispatch('loadedmetadata');
+    await flush();
+    service.setAutoAdvance(false);
+    lastAudio.currentTime = 30;
+    lastAudio.ended = true;
+    lastAudio.dispatch('ended');
+    await flush();
+    expect(lastAudio.currentTime).toBe(30);
+    expect(lastAudio.play.calls.count()).toBe(1);
+    expect(service.isPlayingValue).toBeFalse();
+  });
+
+  it('re-enabling auto-advance restores ended behavior', async () => {
+    const a = song('a');
+    const b = song('b');
+    service.setAutoAdvance(false);
+    service.setAutoAdvance(true);
+    service.play(a, [a, b]);
+    await flush();
+    lastAudio.dispatch('loadedmetadata');
+    await flush();
+    lastAudio.ended = true;
+    lastAudio.dispatch('ended');
+    await flush();
+    const current = await firstValueFrom(service.currentSong$.pipe(take(1)));
+    expect(current?.id).toBe('b');
   });
 });
