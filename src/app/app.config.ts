@@ -5,6 +5,7 @@ import {
   AUDIO_ANALYZER,
   PLAYBACK_CLOCK,
   MIC_INPUT,
+  KARAOKE_SESSION,
   SONG_REPOSITORY,
   PERSISTENCE_STORE,
   LYRICS_SERVICE,
@@ -22,6 +23,7 @@ import {
 } from './interfaces/tokens';
 import { AudioService } from './services/audio.service';
 import { MicInputService } from './services/mic-input.service';
+import { KaraokeSessionService } from './services/karaoke-session.service';
 import { SongService } from './services/song.service';
 import { PersistenceService } from './services/persistence.service';
 import { LyricsService } from './services/lyrics/lyrics.service';
@@ -49,6 +51,7 @@ export const appConfig: ApplicationConfig = {
     { provide: AUDIO_ANALYZER, useExisting: AudioService },
     { provide: PLAYBACK_CLOCK, useExisting: AudioService },
     { provide: MIC_INPUT, useExisting: MicInputService },
+    { provide: KARAOKE_SESSION, useExisting: KaraokeSessionService },
     { provide: SONG_REPOSITORY, useExisting: SongService },
     { provide: PERSISTENCE_STORE, useExisting: PersistenceService },
     { provide: LYRICS_SERVICE, useExisting: LyricsService },

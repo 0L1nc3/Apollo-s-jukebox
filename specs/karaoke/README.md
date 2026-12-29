@@ -48,7 +48,7 @@ When a spec is finished, it is kept in English and a confirmation commit is made
 | 02 | Voice detector | - | [x] |
 | 03 | Scoring | 01 | [x] |
 | 04 | Microphone | - | [x] |
-| 05 | Session | 00, 02, 03, 04 | [ ] |
+| 05 | Session | 00, 02, 03, 04 | [x] |
 | 06 | Panel | 05 | [ ] |
 | 07 | Result | 06 | [ ] |
 | 08 | Live feedback and real test | 07 | [ ] |
