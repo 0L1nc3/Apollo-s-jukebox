@@ -60,7 +60,10 @@ class StubSongListComponent {
 }
 
 @Component({ selector: 'app-queue-panel', standalone: true, template: '' })
-class StubQueuePanelComponent {}
+class StubQueuePanelComponent {
+  @Input() dismissible = false;
+  @Output() dismiss = new EventEmitter<void>();
+}
 
 @Component({ selector: 'app-lyrics-display', standalone: true, template: '' })
 class StubLyricsDisplayComponent {
@@ -472,6 +475,7 @@ describe('AppComponent', () => {
       fixture.detectChanges();
       component.setMainView('player');
       component.isMobile.set(false);
+      component.isCompact.set(false);
       component.isTouch.set(false);
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
@@ -790,6 +794,153 @@ describe('AppComponent', () => {
       expect(component.rightPanel()).toBe('viz');
       expect(spectrogramEl.hidden).toBeFalse();
       expect(karaokeEl.hidden).toBeTrue();
+    });
+  });
+
+  describe('tablet layout (U06)', () => {
+    const stubView = (opts: {
+      mobile?: boolean;
+      compact?: boolean;
+      narrow?: boolean;
+    }): void => {
+      spyOn(window, 'matchMedia').and.callFake((query: string) => ({
+        matches: query.includes('orientation: portrait')
+          ? !!opts.narrow
+          : query.includes('max-width: 767px')
+            ? !!opts.mobile
+            : query.includes('max-width: 1023px')
+              ? !!opts.compact
+              : false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList);
+    };
+
+    const render = async (): Promise<HTMLElement> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('uses two columns and keeps desktop saved widths untouched on tablet', async () => {
+      stubView({ compact: true });
+      const host = await render();
+      component.setMainView('player');
+      component.listWidth.set(41);
+      component.lyricsWidth.set(29);
+      prefs.savePanelLayout.calls.reset();
+      fixture.detectChanges();
+
+      expect(component.isTablet()).toBeTrue();
+      const player = host.querySelector('.player-page') as HTMLElement;
+      expect(player.classList.contains('tablet-stacked')).toBeFalse();
+      const queuePanel = host.querySelector('.panel-queue') as HTMLElement;
+      const lyricsPanel = host.querySelector('.panel-lyrics') as HTMLElement;
+      const vizPanel = host.querySelector('.panel-viz') as HTMLElement;
+      const handles = host.querySelectorAll('.resize-handle');
+      expect(handles.length).toBe(0);
+      expect(queuePanel.classList.contains('hidden')).toBeTrue();
+      expect(lyricsPanel.classList.contains('hidden')).toBeFalse();
+      expect(vizPanel.classList.contains('hidden')).toBeFalse();
+      expect(lyricsPanel.style.flexBasis).toBe('');
+      expect(component.listWidth()).toBe(41);
+      expect(component.lyricsWidth()).toBe(29);
+      expect(prefs.savePanelLayout).not.toHaveBeenCalled();
+    });
+
+    it('opens and closes the lateral queue drawer without touching desktop widths', async () => {
+      stubView({ compact: true });
+      const host = await render();
+      component.setMainView('player');
+      fixture.detectChanges();
+      const queuePanel = host.querySelector('.panel-queue') as HTMLElement;
+      const toggle = host.querySelector('.queue-toggle') as HTMLButtonElement;
+      const queueStub = fixture.debugElement.query(
+        (de) => de.componentInstance instanceof StubQueuePanelComponent,
+      ).componentInstance as StubQueuePanelComponent;
+
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(queueStub.dismissible).toBeTrue();
+      expect(queuePanel.classList.contains('hidden')).toBeTrue();
+
+      toggle.click();
+      fixture.detectChanges();
+      expect(component.tabletQueueOpen()).toBeTrue();
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(queuePanel.classList.contains('hidden')).toBeFalse();
+      expect(prefs.savePanelLayout).not.toHaveBeenCalled();
+
+      queueStub.dismiss.emit();
+      fixture.detectChanges();
+      expect(component.tabletQueueOpen()).toBeFalse();
+      expect(queuePanel.classList.contains('hidden')).toBeTrue();
+
+      component.setMainView('library');
+      expect(component.tabletQueueOpen()).toBeFalse();
+    });
+
+    it('stacks cover above lyrics when narrow portrait tablet columns do not fit', async () => {
+      stubView({ compact: true, narrow: true });
+      const host = await render();
+      component.setMainView('player');
+      fixture.detectChanges();
+      const player = host.querySelector('.player-page') as HTMLElement;
+      expect(component.isTabletNarrow()).toBeTrue();
+      expect(player.classList.contains('tablet-stacked')).toBeTrue();
+    });
+
+    it('reacts to hot media-query changes between phone, tablet and desktop', async () => {
+      const listeners = new Map<string, Set<(e: MediaQueryListEvent) => void>>();
+      spyOn(window, 'matchMedia').and.callFake((query: string) => {
+        const set = new Set<(e: MediaQueryListEvent) => void>();
+        listeners.set(query, set);
+        return {
+          matches: false,
+          media: query,
+          onchange: null,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: (_: string, cb: (e: MediaQueryListEvent) => void) => set.add(cb),
+          removeEventListener: (_: string, cb: (e: MediaQueryListEvent) => void) =>
+            set.delete(cb),
+          dispatchEvent: () => false,
+        } as unknown as MediaQueryList;
+      });
+      const host = await render();
+      component.setMainView('player');
+      fixture.detectChanges();
+      expect(component.isMobile()).toBeFalse();
+      expect(component.isTablet()).toBeFalse();
+
+      const fire = (queryPart: string, matches: boolean): void => {
+        for (const [query, callbacks] of listeners) {
+          if (query.includes(queryPart)) {
+            callbacks.forEach((cb) => cb({ matches } as MediaQueryListEvent));
+          }
+        }
+      };
+      fire('max-width: 1023px', true);
+      fixture.detectChanges();
+      expect(component.isTablet()).toBeTrue();
+      expect(host.querySelector('.panel-queue')?.classList.contains('hidden')).toBeTrue();
+
+      fire('max-width: 767px', true);
+      fixture.detectChanges();
+      expect(component.isMobile()).toBeTrue();
+      expect(component.isTablet()).toBeFalse();
+
+      fire('max-width: 767px', false);
+      fire('max-width: 1023px', false);
+      fixture.detectChanges();
+      expect(component.isMobile()).toBeFalse();
+      expect(component.isTablet()).toBeFalse();
+      expect(host.querySelector('.panel-lyrics')?.classList.contains('hidden')).toBeFalse();
     });
   });
 

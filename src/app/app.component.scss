@@ -539,6 +539,33 @@
   background: var(--brand-tint-mid);
   box-shadow: 0 0 0 1px var(--text-highest), 0 0 8px var(--glow-brand-soft);
 }
+.queue-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  flex: 0 0 auto;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-soft);
+  font-size: var(--font-xs);
+  font-weight: var(--font-w-semibold);
+  cursor: pointer;
+}
+.queue-toggle .material-icons {
+  font-size: var(--font-3xl);
+}
+.queue-toggle:hover {
+  color: var(--brand-text);
+  border-color: var(--border-brand);
+  background: var(--brand-tint-2);
+}
+.queue-toggle:focus-visible {
+  outline: 2px solid var(--border-brand);
+  outline-offset: 2px;
+}
 .right-panel-body {
   display: flex;
   flex: 1;
@@ -816,6 +843,63 @@
   }
   .update-banner {
     bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .player-page {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(420px, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  .player-page .panel {
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+  }
+  .player-page .panel-lyrics {
+    grid-column: 1;
+    grid-row: 1;
+    flex: none;
+    min-width: 420px;
+  }
+  .player-page .panel-viz {
+    grid-column: 2;
+    grid-row: 1;
+    flex: none;
+  }
+  .player-page .panel-queue {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 45;
+    width: min(340px, 85%);
+    flex: none;
+    background: var(--bg-panel);
+    box-shadow: 4px 0 18px var(--shadow-panel);
+  }
+  .player-page .panel.hidden {
+    display: none;
+  }
+  .queue-toggle {
+    display: inline-flex;
+    min-height: 44px;
+  }
+  .player-page.tablet-stacked {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 45%) minmax(0, 55%);
+  }
+  .player-page.tablet-stacked .panel-viz {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .player-page.tablet-stacked .panel-lyrics {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
   }
 }
 

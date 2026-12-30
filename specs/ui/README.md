@@ -39,7 +39,7 @@ La auditoría mide la vista Reproductor con canciones de prueba; no cubre la Lis
 | U03 | Controles al alcance del pulgar | U01, U02 | U03 | [x] |
 | U04 | Touch targets and accessible names | U02, U03 | U04 | [x] |
 | U05 | Lyrics first on mobile | U03 | U05 | [x] |
-| U06 | Diseño de tablet | U02 | U06 | [ ] |
+| U06 | Tablet layout | U02 | U06 | [x] |
 | U07 | Lista de canciones en móvil | U04 | - | [ ] |
 | U08 | Estados vacíos y errores | - | - | [ ] |
 | U09 | Legibilidad y accesibilidad | - | - | [ ] |

@@ -282,6 +282,7 @@
 
       <section
         class="view-page player-page"
+        [class.tablet-stacked]="isTabletNarrow()"
         role="tabpanel"
         [attr.aria-hidden]="mainView() !== 'player'"
         [attr.inert]="mainView() !== 'player' ? '' : null"
@@ -323,14 +324,18 @@
         </div>
 
         <section
+          id="player-queue-panel"
           class="panel panel-queue"
-          [class.hidden]="isMobile() && mobilePanel() !== 'list'"
-          [style.flex-basis.%]="isMobile() ? null : listWidth()"
+          [class.hidden]="isMobile() ? mobilePanel() !== 'list' : isTablet() && !tabletQueueOpen()"
+          [style.flex-basis.%]="isMobile() || isTablet() ? null : listWidth()"
         >
-          <app-queue-panel />
+          <app-queue-panel
+            [dismissible]="isTablet()"
+            (dismiss)="closeTabletQueue()"
+          />
         </section>
 
-        @if (!isMobile() && !isTouch()) {
+        @if (!isMobile() && !isTablet() && !isTouch()) {
           <div
             class="resize-handle"
             role="separator"
@@ -345,12 +350,12 @@
         <section
           class="panel panel-lyrics"
           [class.hidden]="isMobile() && mobilePanel() !== 'lyrics'"
-          [style.flex-basis.%]="isMobile() ? null : lyricsWidth()"
+          [style.flex-basis.%]="isMobile() || isTablet() ? null : lyricsWidth()"
         >
           <app-lyrics-display #lyricsDisplay (collapse)="setMainView('library')" />
         </section>
 
-        @if (!isMobile() && !isTouch()) {
+        @if (!isMobile() && !isTablet() && !isTouch()) {
           <div
             class="resize-handle"
             role="separator"
@@ -390,6 +395,17 @@
             >
               <span class="material-icons" aria-hidden="true">mic</span>
               <span>{{ t('karaoke.tab') }}</span>
+            </button>
+            <button
+              type="button"
+              class="queue-toggle"
+              [attr.aria-expanded]="tabletQueueOpen()"
+              aria-controls="player-queue-panel"
+              [title]="t('queue.title')"
+              (click)="toggleTabletQueue()"
+            >
+              <span class="material-icons" aria-hidden="true">queue_music</span>
+              <span>{{ t('tabs.queue') }}</span>
             </button>
           </div>
           <div class="right-panel-body">

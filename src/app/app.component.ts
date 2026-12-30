@@ -88,12 +88,15 @@ export class AppComponent implements OnInit, OnDestroy {
 
   protected isMobile = signal(false);
   protected isCompact = signal(false);
+  protected readonly isTablet = computed(() => this.isCompact() && !this.isMobile());
+  protected isTabletNarrow = signal(false);
   protected isTouch = signal(false);
   protected moreOpen = signal(false);
   protected volumeAdjustable = signal(true);
   protected mainView = signal<'player' | 'library'>('library');
   protected rightPanel = signal<'viz' | 'karaoke'>('viz');
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
+  protected tabletQueueOpen = signal(false);
   protected listWidth = signal(PANEL_DEFAULTS.list);
   protected lyricsWidth = signal(PANEL_DEFAULTS.lyrics);
   protected vizWidth = computed(() => 100 - this.listWidth() - this.lyricsWidth());
@@ -115,6 +118,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
   private mqCompact: MediaQueryList | null = null;
   private mqCompactHandler: ((e: MediaQueryListEvent) => void) | null = null;
+  private mqTabletNarrow: MediaQueryList | null = null;
+  private mqTabletNarrowHandler: ((e: MediaQueryListEvent) => void) | null = null;
   private mqCoarse: MediaQueryList | null = null;
   private mqCoarseHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
@@ -127,6 +132,13 @@ export class AppComponent implements OnInit, OnDestroy {
     this.isCompact.set(this.mqCompact.matches);
     this.mqCompactHandler = (e: MediaQueryListEvent) => this.isCompact.set(e.matches);
     this.mqCompact.addEventListener('change', this.mqCompactHandler);
+    this.mqTabletNarrow = window.matchMedia(
+      '(min-width: 768px) and (max-width: 799px) and (orientation: portrait)',
+    );
+    this.isTabletNarrow.set(this.mqTabletNarrow.matches);
+    this.mqTabletNarrowHandler = (e: MediaQueryListEvent) =>
+      this.isTabletNarrow.set(e.matches);
+    this.mqTabletNarrow.addEventListener('change', this.mqTabletNarrowHandler);
     this.mqCoarse = window.matchMedia('(pointer: coarse)');
     this.isTouch.set(this.mqCoarse.matches);
     this.mqCoarseHandler = (e: MediaQueryListEvent) => this.isTouch.set(e.matches);
@@ -177,6 +189,16 @@ export class AppComponent implements OnInit, OnDestroy {
 
   setMainView(view: 'player' | 'library'): void {
     this.mainView.set(view);
+    if (view === 'library') this.tabletQueueOpen.set(false);
+  }
+
+  toggleTabletQueue(): void {
+    if (!this.isTablet()) return;
+    this.tabletQueueOpen.update((open) => !open);
+  }
+
+  closeTabletQueue(): void {
+    this.tabletQueueOpen.set(false);
   }
 
   protected openMore(): void {
@@ -515,6 +537,9 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if (this.mqCompact && this.mqCompactHandler) {
       this.mqCompact.removeEventListener('change', this.mqCompactHandler);
+    }
+    if (this.mqTabletNarrow && this.mqTabletNarrowHandler) {
+      this.mqTabletNarrow.removeEventListener('change', this.mqTabletNarrowHandler);
     }
     if (this.mqCoarse && this.mqCoarseHandler) {
       this.mqCoarse.removeEventListener('change', this.mqCoarseHandler);
