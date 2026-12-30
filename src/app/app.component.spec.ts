@@ -54,7 +54,11 @@ class StubLyricsBatchEmbedComponent {
   }
 }
 
-@Component({ selector: 'app-song-list', standalone: true, template: '' })
+@Component({
+  selector: 'app-song-list',
+  standalone: true,
+  template: '<div class="stub-song-scroll" style="height: 40px; overflow-y: auto"><div style="height: 400px"></div></div>',
+})
 class StubSongListComponent {
   @Output() collapse = new EventEmitter<void>();
 }
@@ -794,6 +798,23 @@ describe('AppComponent', () => {
       expect(component.rightPanel()).toBe('viz');
       expect(spectrogramEl.hidden).toBeFalse();
       expect(karaokeEl.hidden).toBeTrue();
+    });
+  });
+
+  describe('library scroll position (U07)', () => {
+    it('keeps the list scroll position and instance when visiting the player and returning', () => {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const list = host.querySelector('.stub-song-scroll') as HTMLElement;
+      list.scrollTop = 120;
+      expect(list.scrollTop).toBe(120);
+
+      component.setMainView('player');
+      fixture.detectChanges();
+      component.setMainView('library');
+      fixture.detectChanges();
+      expect(host.querySelector('.stub-song-scroll')).toBe(list);
+      expect(list.scrollTop).toBe(120);
     });
   });
 

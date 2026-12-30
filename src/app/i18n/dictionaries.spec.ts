@@ -8,6 +8,7 @@ describe('UI dictionaries', () => {
       'header.close',
       'controls.volume',
       'songlist.search',
+      'songlist.clearSearch',
       'viz.resizeCover',
       'tabs.lyrics',
       'tabs.viz',

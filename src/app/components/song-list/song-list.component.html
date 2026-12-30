@@ -1,4 +1,4 @@
-<div class="song-list">
+<div class="song-list" [class.mobile]="isMobile()">
   <div class="list-header">
     <button
       type="button"
@@ -91,6 +91,7 @@
       <div class="search-box">
         <span class="search-icon material-icons">search</span>
         <input
+          #searchInput
           type="text"
           [placeholder]="i18n.t('songlist.searchPlaceholder')"
           [attr.aria-label]="i18n.t('songlist.search')"
@@ -98,6 +99,17 @@
           (ngModelChange)="onSearch()"
           class="search-input"
         />
+        @if (searchTerm) {
+          <button
+            type="button"
+            class="search-clear"
+            (click)="clearSearch()"
+            [title]="i18n.t('songlist.clearSearch')"
+            [attr.aria-label]="i18n.t('songlist.clearSearch')"
+          >
+            <span class="material-icons" aria-hidden="true">close</span>
+          </button>
+        }
       </div>
     </div>
   </div>
@@ -196,6 +208,7 @@
                 (click)="onRowClick(song, $event)"
                 (dblclick)="onRowDoubleClick(song)"
                 [class.active]="activeId === song.id"
+                [attr.aria-current]="activeId === song.id ? 'true' : null"
               >
                 <td class="num">{{ i + 1 }}</td>
                 @for (col of visibleColumns(); track col) {
@@ -212,6 +225,15 @@
                     }
                   </td>
                 }
+                <td class="mobile-cell">
+                  <span class="mobile-title">
+                    @if (activeId === song.id) {
+                      <span class="material-icons mobile-active-icon" aria-hidden="true">graphic_eq</span>
+                    }
+                    {{ song.title || song.fileName }}
+                  </span>
+                  <span class="mobile-meta">{{ songMeta(song) }}</span>
+                </td>
                 <td class="actions">
                   <button
                     type="button"
@@ -303,6 +325,7 @@
                       (click)="onRowClick(song, $event, group.songs)"
                       (dblclick)="onRowDoubleClick(song, group.songs)"
                       [class.active]="activeId === song.id"
+                      [attr.aria-current]="activeId === song.id ? 'true' : null"
                     >
                       <td class="num">{{ i + 1 }}</td>
                       @for (col of visibleColumns(); track col) {
@@ -319,6 +342,15 @@
                           }
                         </td>
                       }
+                      <td class="mobile-cell">
+                        <span class="mobile-title">
+                          @if (activeId === song.id) {
+                            <span class="material-icons mobile-active-icon" aria-hidden="true">graphic_eq</span>
+                          }
+                          {{ song.title || song.fileName }}
+                        </span>
+                        <span class="mobile-meta">{{ songMeta(song) }}</span>
+                      </td>
                       <td class="actions">
                         <button
                           type="button"

@@ -400,6 +400,73 @@ describe('SongListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Alpha');
   });
 
+  describe('mobile list (U07)', () => {
+    it('renders two-line mobile rows with title and artist · album', () => {
+      (component as any).isMobile.set(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const list = q<HTMLElement>(host, '.song-list')!;
+      expect(list.classList.contains('mobile')).toBeTrue();
+      const rows = qa<HTMLTableRowElement>(host, 'tbody tr');
+      expect(rows.length).toBe(3);
+      const firstCell = rows[0].querySelector('.mobile-cell') as HTMLElement;
+      expect(firstCell.querySelector('.mobile-title')?.textContent).toContain('Alpha');
+      expect(firstCell.querySelector('.mobile-meta')?.textContent).toBe('Zed · One');
+      expect(rows[2].querySelector('.mobile-meta')?.textContent).toBe('— · —');
+    });
+
+    it('marks the active song in mobile rows', () => {
+      (component as any).isMobile.set(true);
+      currentSong$.next(s1);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const rows = qa<HTMLTableRowElement>(host, 'tbody tr');
+      expect(rows[0].classList.contains('active')).toBeTrue();
+      expect(rows[0].getAttribute('aria-current')).toBe('true');
+      expect(rows[0].querySelector('.mobile-active-icon')?.textContent).toBe('graphic_eq');
+      expect(rows[1].classList.contains('active')).toBeFalse();
+      expect(rows[1].getAttribute('aria-current')).toBeNull();
+    });
+
+    it('clears the search from the clear button and keeps no-results text', () => {
+      (component as any).isMobile.set(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const input = q<HTMLInputElement>(host, '.search-input')!;
+      input.value = 'zzzz';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(host.textContent).toContain('songlist.emptyResults:zzzz');
+
+      const clear = q<HTMLButtonElement>(host, '.search-clear')!;
+      expect(clear.getAttribute('aria-label')).toBe('songlist.clearSearch');
+      clear.click();
+      fixture.detectChanges();
+      expect(component.searchTerm).toBe('');
+      expect(qa(host, 'tbody tr').length).toBe(3);
+      expect(host.querySelector('.search-clear')).toBeNull();
+    });
+
+    it('keeps sorting and grouping available on mobile without table headers', () => {
+      (component as any).isMobile.set(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const sortToggle = q<HTMLButtonElement>(host, '.sort-toggle')!;
+      sortToggle.click();
+      fixture.detectChanges();
+      const sortOption = q<HTMLButtonElement>(host, '.sort-opt')!;
+      sortOption.click();
+      expect(toggleSortSpy).toHaveBeenCalledWith('title');
+
+      const select = q<HTMLSelectElement>(host, '.group-select')!;
+      select.value = 'album';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(saveGroupModeSpy).toHaveBeenCalledWith('album');
+      expect(qa(host, 'tr.group-row').length).toBeGreaterThan(0);
+    });
+  });
+
   describe('touch and labels (U04)', () => {
     const stubCoarse = (coarse: boolean): void => {
       (window.matchMedia as jasmine.Spy).and.callFake((query: string) => ({

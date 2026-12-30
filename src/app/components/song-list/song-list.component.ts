@@ -8,6 +8,8 @@ import {
   Output,
   EventEmitter,
   HostListener,
+  ElementRef,
+  ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -81,6 +83,7 @@ export class SongListComponent implements OnInit, OnDestroy {
   protected isTouch = signal(false);
   protected activeGroupId = signal<string | null>(null);
   protected collapsedGroups = signal<ReadonlySet<string>>(new Set());
+  @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
   @Output() readonly collapse = new EventEmitter<void>();
 
   private allSongs$ = this.songRepo.songs$;
@@ -167,6 +170,16 @@ export class SongListComponent implements OnInit, OnDestroy {
   onSearch(): void {
     this.prefs.saveSearch(this.searchTerm);
     this.search$.next(this.searchTerm);
+  }
+
+  clearSearch(): void {
+    this.searchTerm = '';
+    this.onSearch();
+    this.searchInput?.nativeElement.focus();
+  }
+
+  songMeta(song: Song): string {
+    return `${song.artist || '—'} · ${song.album || '—'}`;
   }
 
   setGroupModeFromEvent(event: Event): void {
