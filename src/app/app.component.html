@@ -1,77 +1,155 @@
 <div class="app-shell">
-  <header class="header">
+  <header class="header" [class.compact]="isCompact()">
     <div class="brand">
       <img class="brand-logo" src="logo/logo-header.png" width="28" height="28" alt="" />
       <h1>Apollo's jukebox</h1>
     </div>
-    <app-file-loader />
-    <span class="song-count"
-      >{{ (songRepo.songs$ | async)?.length || 0 }} {{ t('common.songs') }}</span
-    >
-    @if ((canInstall$ | async) || iosInstallHint) {
+    <app-file-loader #fileLoader [compact]="isCompact()" />
+    @if (!isCompact()) {
+      @if ((canInstall$ | async) || iosInstallHint) {
+        <button
+          class="install-btn"
+          (click)="installApp()"
+          [title]="
+            iosInstallHint
+              ? t('header.installHintIos')
+              : t('header.installHint')
+          "
+        >
+          <span class="material-icons">download</span>
+          <span class="install-label">{{ t('common.install') }}</span>
+        </button>
+      }
+    }
+    <app-theme-customizer #themeCustomizer [activeTheme]="resolveTheme()" [showTrigger]="!isCompact()" />
+    <app-lyrics-batch-embed #batchEmbed [showTrigger]="!isCompact()" />
+    @if (!isCompact()) {
+      <div class="lang-select" role="group" [attr.aria-label]="t('header.language')">
+        <span class="material-icons">translate</span>
+        <select
+          class="lang-opt"
+          [value]="currentLanguage()"
+          (change)="setLanguage($event)"
+          [title]="t('header.language')"
+        >
+          @for (l of languages; track l.code) {
+            <option [value]="l.code">{{ l.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="theme-bar" role="group" [attr.aria-label]="t('header.theme')">
+        @for (th of themes; track th.value) {
+          <button
+            class="theme-opt"
+            [class.active]="resolveTheme() === th.value"
+            (click)="setTheme(th.value)"
+            [title]="t(th.labelKey)"
+            [attr.aria-label]="t(th.labelKey)"
+          >
+            <span class="material-icons">{{ th.icon }}</span>
+          </button>
+        }
+      </div>
+    } @else {
       <button
-        class="install-btn"
-        (click)="installApp()"
-        [title]="
-          iosInstallHint
-            ? t('header.installHintIos')
-            : t('header.installHint')
-        "
+        #moreButton
+        type="button"
+        class="more-btn"
+        (click)="openMore()"
+        [title]="t('header.more')"
+        [attr.aria-label]="t('header.more')"
+        [attr.aria-expanded]="moreOpen()"
+        aria-haspopup="dialog"
       >
-        <span class="material-icons">download</span>
-        <span class="install-label">{{ t('common.install') }}</span>
+        <span class="material-icons" aria-hidden="true">menu</span>
+        <span class="more-label">{{ t('header.more') }}</span>
       </button>
     }
-    <app-theme-customizer [activeTheme]="resolveTheme()" />
-    <app-lyrics-batch-embed />
-    <div class="lang-select" role="group" [attr.aria-label]="t('header.language')">
-      <span class="material-icons">translate</span>
-      <select
-        class="lang-opt"
-        [value]="currentLanguage()"
-        (change)="setLanguage($event)"
-        [title]="t('header.language')"
-      >
-        @for (l of languages; track l.code) {
-          <option [value]="l.code">{{ l.label }}</option>
-        }
-      </select>
-    </div>
-    <div class="theme-bar" role="group" aria-label="Tema">
-      <button
-        class="theme-opt"
-        [class.active]="resolveTheme() === 'dark'"
-        (click)="setTheme('dark')"
-        [title]="t('header.themeDark')"
-      >
-        <span class="material-icons">brightness_4</span>
-      </button>
-      <button
-        class="theme-opt"
-        [class.active]="resolveTheme() === 'light'"
-        (click)="setTheme('light')"
-        [title]="t('header.themeLight')"
-      >
-        <span class="material-icons">wb_sunny</span>
-      </button>
-      <button
-        class="theme-opt"
-        [class.active]="resolveTheme() === 'dynamic'"
-        (click)="setTheme('dynamic')"
-        [title]="t('header.themeDynamic')"
-      >
-        <span class="material-icons">auto_awesome</span>
-      </button>
-      <button
-        class="theme-opt"
-        [class.active]="resolveTheme() === 'custom'"
-        (click)="setTheme('custom')"
-        [title]="t('header.themeCustom')"
-      >
-        <span class="material-icons">palette</span>
-      </button>
-    </div>
   </header>
+
+  @if (moreOpen()) {
+    <div class="more-backdrop" (click)="closeMore()">
+      <section
+        class="more-sheet"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="t('header.more')"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="more-head">
+          <h3>{{ t('header.more') }}</h3>
+          <button
+            type="button"
+            class="more-close"
+            (click)="closeMore()"
+            [title]="t('header.close')"
+            [attr.aria-label]="t('header.close')"
+          >
+            <span class="material-icons">close</span>
+          </button>
+        </div>
+        <div class="more-group">
+          <label class="more-group-label" for="more-language">{{ t('header.language') }}</label>
+          <div class="lang-select more-lang">
+            <span class="material-icons">translate</span>
+            <select
+              id="more-language"
+              class="lang-opt"
+              [value]="currentLanguage()"
+              (change)="setLanguage($event)"
+              [title]="t('header.language')"
+            >
+              @for (l of languages; track l.code) {
+                <option [value]="l.code">{{ l.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="more-group">
+          <span class="more-group-label">{{ t('header.theme') }}</span>
+          <div class="more-themes" role="group" [attr.aria-label]="t('header.theme')">
+            @for (th of themes; track th.value) {
+              <button
+                type="button"
+                class="more-theme"
+                [class.active]="resolveTheme() === th.value"
+                (click)="setTheme(th.value)"
+                [attr.aria-pressed]="resolveTheme() === th.value"
+                [title]="t(th.labelKey)"
+              >
+                <span class="material-icons">{{ th.icon }}</span>
+                <span>{{ t(th.labelKey) }}</span>
+              </button>
+            }
+          </div>
+        </div>
+        <div class="more-actions">
+          <button type="button" class="more-action" (click)="openBackgroundFromMore()">
+            <span class="material-icons">image</span>
+            <span>{{ t('header.background') }}</span>
+          </button>
+          <button type="button" class="more-action" (click)="openBatchFromMore()">
+            <span class="material-icons">playlist_add</span>
+            <span>{{ t('batch.title') }}</span>
+          </button>
+          @if ((canInstall$ | async) || iosInstallHint) {
+            <button type="button" class="more-action" (click)="installFromMore()">
+              <span class="material-icons">download</span>
+              <span>{{ t('common.install') }}</span>
+            </button>
+          }
+          <button type="button" class="more-action" (click)="changeFolderFromMore()">
+            <span class="material-icons">folder_open</span>
+            <span>{{ t('fileloader.changeFolder') }}</span>
+          </button>
+          <button type="button" class="more-action" (click)="refreshFolderFromMore()">
+            <span class="material-icons">sync</span>
+            <span>{{ t('fileloader.refresh') }}</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  }
 
   <div class="controls-bar">
     <div class="np-wrap">

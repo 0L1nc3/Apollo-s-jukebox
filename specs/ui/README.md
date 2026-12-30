@@ -35,7 +35,7 @@ La auditoría mide la vista Reproductor con canciones de prueba; no cubre la Lis
 | Spec | Mejora | Depende de | Auditoría | Estado |
 |---|---|---|---|---|
 | U01 | Barra de progreso utilizable | - | U01 | [x] |
-| U02 | Cabecera compacta | - | U02 | [ ] |
+| U02 | Cabecera compacta | - | U02 | [x] |
 | U03 | Controles al alcance del pulgar | U01, U02 | U03 | [ ] |
 | U04 | Objetivos táctiles y nombres | U02, U03 | U04 | [ ] |
 | U05 | Letra primero en móvil | U03 | U05 | [ ] |

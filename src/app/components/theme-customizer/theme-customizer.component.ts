@@ -29,9 +29,11 @@ import { IUiI18nService } from '../../i18n/i18n.interface';
   standalone: true,
   templateUrl: 'theme-customizer.component.html',
   styleUrls: ['theme-customizer.component.scss'],
+  host: { '[class.no-trigger]': '!showTrigger()' },
 })
 export class ThemeCustomizerComponent {
   readonly activeTheme = input<ThemeName>('dark');
+  readonly showTrigger = input(true);
 
   private readonly service = inject<ICustomThemeService>(CUSTOM_THEME_SERVICE);
   private readonly background = inject<IBackgroundService>(BACKGROUND_SERVICE);

@@ -1,39 +1,58 @@
-<div class="file-loader">
-  @if (savedFolderName() || loadedCount() > 0) {
-    <div class="folder-info">
-      <span class="folder-text">
-        <strong>{{ loadedCount() }}</strong> {{ i18n.t('common.songs') }}
-        @if (savedFolderName(); as name) {
-          — {{ name }}
-        }
-      </span>
-      <button class="change-btn" (click)="pickFolder()">
-        <span class="material-icons">folder_open</span>
-        {{ i18n.t('fileloader.changeFolder') }}
-      </button>
-      <button class="change-btn refresh-btn" (click)="refresh()">
-        <span class="material-icons">sync</span> {{ i18n.t('fileloader.refresh') }}
-      </button>
-    </div>
+<div class="file-loader" [class.compact]="compact()">
+  <input
+    #fileInput
+    type="file"
+    webkitdirectory
+    multiple
+    accept=".mp3,.flac"
+    (change)="onFilesSelected($event)"
+    hidden
+  />
+  @if (compact()) {
+    @if (savedFolderName() || loadedCount() > 0) {
+      <div class="folder-compact">
+        <span class="material-icons" aria-hidden="true">folder_open</span>
+        <span class="folder-text">
+          <strong>{{ loadedCount() }}</strong> {{ i18n.t('common.songs') }}
+          @if (savedFolderName(); as name) {
+            — {{ name }}
+          }
+        </span>
+      </div>
+    } @else {
+      <div class="folder-compact">
+        <span class="material-icons" aria-hidden="true">folder_open</span>
+        <span class="folder-text">{{ i18n.t('fileloader.dropZone') }}</span>
+      </div>
+    }
   } @else {
-    <div
-      class="drop-zone"
-      (click)="fileInput.click()"
-      (dragover)="$event.preventDefault()"
-      (drop)="onDrop($event)"
-    >
-      <input
-        #fileInput
-        type="file"
-        webkitdirectory
-        multiple
-        accept=".mp3,.flac"
-        (change)="onFilesSelected($event)"
-        hidden
-      />
-      <span class="icon material-icons">folder_open</span>
-      <p>{{ i18n.t('fileloader.dropZone') }}</p>
-    </div>
+    @if (savedFolderName() || loadedCount() > 0) {
+      <div class="folder-info">
+        <span class="folder-text">
+          <strong>{{ loadedCount() }}</strong> {{ i18n.t('common.songs') }}
+          @if (savedFolderName(); as name) {
+            — {{ name }}
+          }
+        </span>
+        <button class="change-btn" (click)="pickFolder()">
+          <span class="material-icons">folder_open</span>
+          {{ i18n.t('fileloader.changeFolder') }}
+        </button>
+        <button class="change-btn refresh-btn" (click)="refresh()">
+          <span class="material-icons">sync</span> {{ i18n.t('fileloader.refresh') }}
+        </button>
+      </div>
+    } @else {
+      <div
+        class="drop-zone"
+        (click)="fileInput.click()"
+        (dragover)="$event.preventDefault()"
+        (drop)="onDrop($event)"
+      >
+        <span class="icon material-icons">folder_open</span>
+        <p>{{ i18n.t('fileloader.dropZone') }}</p>
+      </div>
+    }
   }
   @if (loading()) {
     <div class="loading">

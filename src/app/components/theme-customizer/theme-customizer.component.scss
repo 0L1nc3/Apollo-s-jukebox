@@ -1,3 +1,7 @@
+:host(.no-trigger) {
+  display: contents;
+}
+
 .customize-btn {
   display: inline-flex;
   align-items: center;

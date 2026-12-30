@@ -1,6 +1,9 @@
 :host {
   display: inline-flex;
 }
+:host(.no-trigger) {
+  display: contents;
+}
 
 .batch-btn {
   display: inline-flex;

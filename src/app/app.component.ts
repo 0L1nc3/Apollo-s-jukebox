@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnInit, OnDestroy, HostListener, signal, ViewChild } from '@angular/core';
+import { Component, ElementRef, computed, inject, OnInit, OnDestroy, HostListener, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FileLoaderComponent } from './components/file-loader/file-loader.component';
@@ -78,10 +78,15 @@ export class AppComponent implements OnInit, OnDestroy {
   private catalogService = inject(CatalogService);
   private metaCache = inject(MetadataCacheService);
 
-  @ViewChild(ThemeCustomizerComponent) private themeCustomizer?: ThemeCustomizerComponent;
+  @ViewChild('themeCustomizer') private themeCustomizer?: ThemeCustomizerComponent;
   @ViewChild(SpectrogramComponent) private spectrogram?: SpectrogramComponent;
+  @ViewChild('fileLoader') private fileLoader?: FileLoaderComponent;
+  @ViewChild('batchEmbed') private batchEmbed?: LyricsBatchEmbedComponent;
+  @ViewChild('moreButton') private moreButton?: ElementRef<HTMLButtonElement>;
 
   protected isMobile = signal(false);
+  protected isCompact = signal(false);
+  protected moreOpen = signal(false);
   protected mainView = signal<'player' | 'library'>('library');
   protected rightPanel = signal<'viz' | 'karaoke'>('viz');
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
@@ -96,10 +101,27 @@ export class AppComponent implements OnInit, OnDestroy {
   protected canInstall$ = this.pwa.canInstall$;
   protected updateAvailable$ = this.pwa.updateAvailable$;
   protected iosInstallHint = this.pwa.iosInstallHint;
+  protected themes: Array<{ value: ThemeName; icon: string; labelKey: string }> = [
+    { value: 'dark', icon: 'brightness_4', labelKey: 'header.themeDark' },
+    { value: 'light', icon: 'wb_sunny', labelKey: 'header.themeLight' },
+    { value: 'dynamic', icon: 'auto_awesome', labelKey: 'header.themeDynamic' },
+    { value: 'custom', icon: 'palette', labelKey: 'header.themeCustom' },
+  ];
   private mqMobile: MediaQueryList | null = null;
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
+  private mqCompact: MediaQueryList | null = null;
+  private mqCompactHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
   async ngOnInit(): Promise<void> {
+    this.mqMobile = window.matchMedia('(max-width: 767px)');
+    this.isMobile.set(this.mqMobile.matches);
+    this.mqMobileHandler = (e: MediaQueryListEvent) => this.isMobile.set(e.matches);
+    this.mqMobile.addEventListener('change', this.mqMobileHandler);
+    this.mqCompact = window.matchMedia('(max-width: 1023px)');
+    this.isCompact.set(this.mqCompact.matches);
+    this.mqCompactHandler = (e: MediaQueryListEvent) => this.isCompact.set(e.matches);
+    this.mqCompact.addEventListener('change', this.mqCompactHandler);
+
     const savedTheme = this.preferences.loadTheme();
     if (savedTheme) this.setTheme(savedTheme);
     else this.background.apply(this.resolveTheme());
@@ -119,11 +141,6 @@ export class AppComponent implements OnInit, OnDestroy {
     await this.restoreFolder();
     this.player.currentSong$.subscribe((song) => this.onSongChanged(song));
 
-    this.mqMobile = window.matchMedia('(max-width: 767px)');
-    this.isMobile.set(this.mqMobile.matches);
-    this.mqMobileHandler = (e: MediaQueryListEvent) =>
-      this.isMobile.set(e.matches);
-    this.mqMobile.addEventListener('change', this.mqMobileHandler);
     window.addEventListener('pointermove', this.onResizeMove);
     window.addEventListener('pointerup', this.onResizeEnd);
     window.addEventListener('pointercancel', this.onResizeEnd);
@@ -143,6 +160,41 @@ export class AppComponent implements OnInit, OnDestroy {
 
   setMainView(view: 'player' | 'library'): void {
     this.mainView.set(view);
+  }
+
+  protected openMore(): void {
+    this.moreOpen.set(true);
+  }
+
+  protected closeMore(): void {
+    if (!this.moreOpen()) return;
+    this.moreOpen.set(false);
+    this.moreButton?.nativeElement.focus();
+  }
+
+  protected openBackgroundFromMore(): void {
+    this.closeMore();
+    this.themeCustomizer?.openModal();
+  }
+
+  protected openBatchFromMore(): void {
+    this.closeMore();
+    this.batchEmbed?.openModal();
+  }
+
+  protected installFromMore(): void {
+    this.closeMore();
+    this.installApp();
+  }
+
+  protected changeFolderFromMore(): void {
+    this.closeMore();
+    this.fileLoader?.pickFolder();
+  }
+
+  protected refreshFolderFromMore(): void {
+    this.closeMore();
+    void this.fileLoader?.refresh();
   }
 
   setRightPanel(panel: 'viz' | 'karaoke'): void {
@@ -373,6 +425,11 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   @HostListener('document:keydown', ['$event'])
   handleKeyboard(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.moreOpen()) {
+      event.preventDefault();
+      this.closeMore();
+      return;
+    }
     if (this.karaoke.result()) return;
     const target = event.target as HTMLElement;
     if (
@@ -423,6 +480,9 @@ export class AppComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.mqMobile && this.mqMobileHandler) {
       this.mqMobile.removeEventListener('change', this.mqMobileHandler);
+    }
+    if (this.mqCompact && this.mqCompactHandler) {
+      this.mqCompact.removeEventListener('change', this.mqCompactHandler);
     }
     window.removeEventListener('pointermove', this.onResizeMove);
     window.removeEventListener('pointerup', this.onResizeEnd);

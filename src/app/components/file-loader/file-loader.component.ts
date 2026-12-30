@@ -1,4 +1,4 @@
-import { Component, signal, inject, OnInit } from '@angular/core';
+import { Component, input, signal, inject, OnInit } from '@angular/core';
 import { ISongRepository } from '../../interfaces/song-repository.interface';
 import { IPersistenceStore } from '../../interfaces/persistence-store.interface';
 import { IUiI18nService } from '../../i18n/i18n.interface';
@@ -13,8 +13,11 @@ import { Song } from '../../models/song.model';
   standalone: true,
   templateUrl: 'file-loader.component.html',
   styleUrls: ['file-loader.component.scss'],
+  host: { '[class.compact]': 'compact()' },
 })
 export class FileLoaderComponent implements OnInit {
+  readonly compact = input(false);
+
   private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
   protected i18n = inject<IUiI18nService>(UI_I18N);

@@ -173,6 +173,17 @@ describe('ThemeCustomizerComponent', () => {
     expect(customTheme.toDataUrl).not.toHaveBeenCalled();
   });
 
+  it('hides the trigger when asked but keeps the background modal available', () => {
+    expect(fixture.nativeElement.querySelector('.customize-btn')).not.toBeNull();
+    fixture.componentRef.setInput('showTrigger', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains('no-trigger')).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.customize-btn')).toBeNull();
+    component.openModal();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.theme-modal')).not.toBeNull();
+  });
+
   it('computes modalTitle/customizeIcon/contrastAdjusted', () => {
     expect((component as any).customizeIcon()).toBe('image');
     fixture.componentRef.setInput('activeTheme', 'custom');

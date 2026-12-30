@@ -131,6 +131,33 @@ describe('FileLoaderComponent', () => {
     expect(catalog.buildSongsFromFiles).not.toHaveBeenCalled();
   });
 
+  it('renders a compact folder summary without desktop folder buttons', async () => {
+    persistence.loadFolder.and.resolveTo(folder);
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('compact')).toBeTrue();
+    expect(host.querySelector('.folder-compact')).not.toBeNull();
+    expect(host.querySelector('.folder-info')).toBeNull();
+    expect(host.querySelector('.drop-zone')).toBeNull();
+    expect(host.querySelector('.change-btn')).toBeNull();
+    expect(host.querySelector('input[type=file][webkitdirectory]')).not.toBeNull();
+    expect(host.textContent).toContain('2');
+    expect(host.textContent).toContain('MyMusic');
+  });
+
+  it('renders compact empty state without the desktop drop-zone', () => {
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.folder-compact')?.textContent).toContain(
+      'fileloader.dropZone',
+    );
+    expect(host.querySelector('.drop-zone')).toBeNull();
+  });
+
   it('shows loading and notice in template', () => {
     component.loading.set(true);
     fixture.detectChanges();

@@ -57,6 +57,17 @@ describe('LyricsBatchEmbedComponent', () => {
     fixture.detectChanges();
   });
 
+  it('hides the trigger when asked but still opens the modal', () => {
+    expect(fixture.nativeElement.querySelector('.batch-btn')).not.toBeNull();
+    fixture.componentRef.setInput('showTrigger', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList.contains('no-trigger')).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.batch-btn')).toBeNull();
+    component.openModal();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.batch-modal')).not.toBeNull();
+  });
+
   it('filters visibleSongs by artist/album/search/embedFilter', () => {
     expect((component as any).visibleSongs().length).toBe(3);
 

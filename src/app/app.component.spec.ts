@@ -22,15 +22,37 @@ import { MetadataCacheService } from './services/metadata-cache.service';
 import { makeSong } from './testing/test-helpers';
 
 @Component({ selector: 'app-file-loader', standalone: true, template: '' })
-class StubFileLoaderComponent {}
+class StubFileLoaderComponent {
+  @Input() compact = false;
+  notice = signal('');
+  picked = 0;
+  refreshed = 0;
+  pickFolder(): void {
+    this.picked++;
+  }
+  refresh(): void {
+    this.refreshed++;
+  }
+}
 
 @Component({ selector: 'app-theme-customizer', standalone: true, template: '' })
 class StubThemeCustomizerComponent {
   @Input() activeTheme: unknown = null;
+  @Input() showTrigger = true;
+  opened = 0;
+  openModal(): void {
+    this.opened++;
+  }
 }
 
 @Component({ selector: 'app-lyrics-batch-embed', standalone: true, template: '' })
-class StubLyricsBatchEmbedComponent {}
+class StubLyricsBatchEmbedComponent {
+  @Input() showTrigger = true;
+  opened = 0;
+  openModal(): void {
+    this.opened++;
+  }
+}
 
 @Component({ selector: 'app-song-list', standalone: true, template: '' })
 class StubSongListComponent {
@@ -437,5 +459,147 @@ describe('AppComponent', () => {
     prefs.savePanelLayout.calls.reset();
     component.collapsePanel('list');
     expect(component.listCollapsed()).toBeTrue();
+  });
+
+  describe('compact header (U02)', () => {
+    let host: HTMLElement;
+
+    const openSheet = (): HTMLElement => {
+      fixture.detectChanges();
+      (component as any).isCompact.set(true);
+      fixture.detectChanges();
+      host = fixture.nativeElement as HTMLElement;
+      const more = host.querySelector('.more-btn') as HTMLButtonElement;
+      more.focus();
+      more.click();
+      fixture.detectChanges();
+      return host.querySelector('.more-sheet') as HTMLElement;
+    };
+
+    const actionByText = (key: string): HTMLButtonElement =>
+      Array.from(host.querySelectorAll('.more-action')).find((b) =>
+        b.textContent?.includes(key),
+      ) as HTMLButtonElement;
+
+    it('shows the compact header with logo, folder and More, and hides desktop controls', () => {
+      fixture.detectChanges();
+      (component as any).isCompact.set(true);
+      fixture.detectChanges();
+      host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('.header')?.classList.contains('compact')).toBeTrue();
+      expect(host.querySelector('.brand-logo')).not.toBeNull();
+      expect(host.querySelector('app-file-loader')).not.toBeNull();
+      expect(host.querySelector('.more-btn')).not.toBeNull();
+      expect(host.querySelector('.theme-bar')).toBeNull();
+      expect(host.querySelector('.song-count')).toBeNull();
+    });
+
+    it('keeps the desktop header unchanged at >=1024px', () => {
+      fixture.detectChanges();
+      (component as any).isCompact.set(false);
+      fixture.detectChanges();
+      host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('.header')?.classList.contains('compact')).toBeFalse();
+      expect(host.querySelector('.more-btn')).toBeNull();
+      expect(host.querySelector('.lang-select')).not.toBeNull();
+      expect(host.querySelector('.theme-bar')).not.toBeNull();
+      expect(host.querySelector('.song-count')).toBeNull();
+      const themeBar = host.querySelector('.theme-bar') as HTMLElement;
+      expect(themeBar.getAttribute('aria-label')).toBe('header.theme');
+      const fileLoader = fixture.debugElement.query((de) => de.componentInstance instanceof StubFileLoaderComponent).componentInstance as StubFileLoaderComponent;
+      const theme = fixture.debugElement.query((de) => de.componentInstance instanceof StubThemeCustomizerComponent).componentInstance as StubThemeCustomizerComponent;
+      const batch = fixture.debugElement.query((de) => de.componentInstance instanceof StubLyricsBatchEmbedComponent).componentInstance as StubLyricsBatchEmbedComponent;
+      expect(fileLoader.compact).toBeFalse();
+      expect(theme.showTrigger).toBeTrue();
+      expect(batch.showTrigger).toBeTrue();
+    });
+
+    it('opens the More sheet and closes it with Escape, backdrop click and close button, returning focus', () => {
+      const sheet = openSheet();
+      expect(sheet).not.toBeNull();
+      const more = host.querySelector('.more-btn') as HTMLButtonElement;
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      expect(sheet.getAttribute('role')).toBe('dialog');
+      expect(sheet.getAttribute('aria-modal')).toBe('true');
+
+      (host.querySelector('.more-close') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(host.querySelector('.more-sheet')).toBeNull();
+      expect(document.activeElement).toBe(more);
+
+      openSheet();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(host.querySelector('.more-sheet')).toBeNull();
+      expect(document.activeElement).toBe(host.querySelector('.more-btn'));
+
+      openSheet();
+      host.querySelector('.more-backdrop')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+      expect(host.querySelector('.more-sheet')).toBeNull();
+      expect(document.activeElement).toBe(host.querySelector('.more-btn'));
+    });
+
+    it('does not close focus or escape behavior from the sheet content click', () => {
+      const sheet = openSheet();
+      sheet.click();
+      fixture.detectChanges();
+      expect(host.querySelector('.more-sheet')).not.toBeNull();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(host.querySelector('.more-sheet')).toBeNull();
+    });
+
+    it('runs language, theme, background, batch, install and folder actions from the sheet', () => {
+      pwa.canInstall$.next(true);
+      let sheet = openSheet();
+      const select = sheet.querySelector('#more-language') as HTMLSelectElement;
+      select.value = 'es';
+      select.dispatchEvent(new Event('change'));
+      expect(ui.setLang).toHaveBeenCalledWith('es');
+      expect(prefs.saveLanguage).toHaveBeenCalledWith('es');
+
+      const themeButtons = Array.from(sheet.querySelectorAll('.more-theme')) as HTMLButtonElement[];
+      expect(themeButtons.length).toBe(4);
+      themeButtons[1].click();
+      expect(prefs.saveTheme).toHaveBeenCalledWith('light');
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      document.documentElement.removeAttribute('data-theme');
+
+      const theme = fixture.debugElement.query((de) => de.componentInstance instanceof StubThemeCustomizerComponent).componentInstance as StubThemeCustomizerComponent;
+      const batch = fixture.debugElement.query((de) => de.componentInstance instanceof StubLyricsBatchEmbedComponent).componentInstance as StubLyricsBatchEmbedComponent;
+      const fileLoader = fixture.debugElement.query((de) => de.componentInstance instanceof StubFileLoaderComponent).componentInstance as StubFileLoaderComponent;
+
+      actionByText('header.background').click();
+      fixture.detectChanges();
+      expect(theme.opened).toBe(1);
+      expect(host.querySelector('.more-sheet')).toBeNull();
+
+      sheet = openSheet();
+      actionByText('batch.title').click();
+      fixture.detectChanges();
+      expect(batch.opened).toBe(1);
+      expect(host.querySelector('.more-sheet')).toBeNull();
+
+      sheet = openSheet();
+      actionByText('common.install').click();
+      fixture.detectChanges();
+      expect(pwa.install).toHaveBeenCalled();
+      expect(host.querySelector('.more-sheet')).toBeNull();
+
+      sheet = openSheet();
+      actionByText('fileloader.changeFolder').click();
+      fixture.detectChanges();
+      expect(fileLoader.picked).toBe(1);
+      expect(host.querySelector('.more-sheet')).toBeNull();
+
+      sheet = openSheet();
+      actionByText('fileloader.refresh').click();
+      fixture.detectChanges();
+      expect(fileLoader.refreshed).toBe(1);
+      expect(host.querySelector('.more-sheet')).toBeNull();
+    });
   });
 });
