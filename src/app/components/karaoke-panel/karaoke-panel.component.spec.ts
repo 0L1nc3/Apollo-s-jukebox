@@ -178,4 +178,91 @@ describe('KaraokePanelComponent', () => {
     expect(text(fixture.nativeElement, '.karaoke-status')).toBe('karaoke.error.denied');
     expect(q(fixture.nativeElement, 'button')).not.toBeNull();
   });
+
+  it('shows no live feedback while idle', () => {
+    expect(q(fixture.nativeElement, '[role="meter"]')).toBeNull();
+    expect(q(fixture.nativeElement, '.karaoke-progress')).toBeNull();
+  });
+
+  it('reflects level 0 and 1 in the meter, clamped to 0..1', () => {
+    session.state.set('singing');
+    session.level.set(0);
+    refresh();
+    const meter = () => q<HTMLElement>(fixture.nativeElement, '[role="meter"]')!;
+    const fill = () => q<HTMLElement>(fixture.nativeElement, '.karaoke-meter-fill')!;
+
+    expect(meter().getAttribute('aria-valuemin')).toBe('0');
+    expect(meter().getAttribute('aria-valuemax')).toBe('1');
+    expect(meter().getAttribute('aria-valuenow')).toBe('0');
+    expect(fill().style.transform).toBe('scaleX(0)');
+
+    session.level.set(1);
+    refresh();
+    expect(meter().getAttribute('aria-valuenow')).toBe('1');
+    expect(fill().style.transform).toBe('scaleX(1)');
+
+    session.level.set(2.5);
+    refresh();
+    expect(meter().getAttribute('aria-valuenow')).toBe('1');
+    expect(fill().style.transform).toBe('scaleX(1)');
+
+    session.level.set(-0.5);
+    refresh();
+    expect(meter().getAttribute('aria-valuenow')).toBe('0');
+    expect(fill().style.transform).toBe('scaleX(0)');
+
+    session.level.set(Number.NaN);
+    refresh();
+    expect(meter().getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  it('shows the I hear you indicator only when voice is detected', () => {
+    session.state.set('singing');
+    session.voice.set(false);
+    refresh();
+    expect(q(fixture.nativeElement, '.karaoke-hearing')).toBeNull();
+
+    session.voice.set(true);
+    refresh();
+    expect(text(fixture.nativeElement, '.karaoke-hearing')).toBe('karaoke.hearing');
+  });
+
+  it('updates the counter from progress as lines close', () => {
+    session.state.set('singing');
+    session.progress.set({ sung: 1, total: 4 });
+    refresh();
+    expect(text(fixture.nativeElement, '.karaoke-progress')).toBe(
+      'karaoke.lines: 1 / 4',
+    );
+
+    session.progress.set({ sung: 3, total: 4 });
+    refresh();
+    expect(text(fixture.nativeElement, '.karaoke-progress')).toBe(
+      'karaoke.lines: 3 / 4',
+    );
+  });
+
+  it('disables animations when prefers-reduced-motion is reduce', () => {
+    expect(
+      (fixture.nativeElement.querySelector('.karaoke-panel') as HTMLElement).classList,
+    ).not.toContain('reduced-motion');
+
+    spyOn(window, 'matchMedia').and.returnValue({
+      matches: true,
+    } as MediaQueryList);
+    const reducedFixture = TestBed.createComponent(KaraokePanelComponent);
+    session.state.set('singing');
+    session.voice.set(true);
+    session.level.set(1);
+    reducedFixture.detectChanges();
+
+    const root = reducedFixture.nativeElement as HTMLElement;
+    const panel = root.querySelector('.karaoke-panel') as HTMLElement;
+    const dot = root.querySelector('.karaoke-hearing-dot') as HTMLElement;
+    const fill = root.querySelector('.karaoke-meter-fill') as HTMLElement;
+    expect(panel.classList.contains('reduced-motion')).toBeTrue();
+    expect(getComputedStyle(dot).animationName).toBe('none');
+    expect(getComputedStyle(fill).transitionDuration).toBe('0s');
+    reducedFixture.destroy();
+  });
 });

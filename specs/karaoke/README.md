@@ -51,4 +51,6 @@ When a spec is finished, it is kept in English and a confirmation commit is made
 | 05 | Session | 00, 02, 03, 04 | [x] |
 | 06 | Panel | 05 | [x] |
 | 07 | Result | 06 | [x] |
-| 08 | Live feedback and real test | 07 | [ ] |
+| 08 | Live feedback and real test | 07 | [x] |
+
+Spec 08 automated tests are complete. The manual checklist in `08-live-feedback.md` remains pending until a person verifies it on the deployment.
