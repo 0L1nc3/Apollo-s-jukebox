@@ -761,11 +761,12 @@
     flex-direction: column;
   }
   .view-switch {
-    padding: 0.2rem 0.5rem;
+    padding: 0 0.5rem;
   }
   .view-tab {
     flex: 1 1 0;
-    padding: 0.3rem 0.5rem;
+    min-height: 44px;
+    padding: 0 0.5rem;
   }
   .view-tab .material-icons {
     font-size: var(--font-4xl);
@@ -808,19 +809,24 @@
 
 @media (max-height: 500px) {
   .header.compact {
+    height: 44px;
     min-height: 0;
     max-height: none;
-    padding-top: 0.15rem;
-    padding-bottom: 0.15rem;
+    padding: 0 0.5rem;
+    padding-left: calc(0.5rem + env(safe-area-inset-left, 0px));
+    padding-right: calc(0.5rem + env(safe-area-inset-right, 0px));
   }
   .header.compact .brand-logo {
     width: 24px;
     height: 24px;
   }
+  .header.compact app-file-loader {
+    margin-right: 196px;
+  }
   .header.compact .more-btn {
-    min-width: 30px;
-    min-height: 30px;
-    padding: 0 0.45rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.5rem;
   }
   .header.compact .more-btn .material-icons {
     font-size: var(--font-3xl);
@@ -834,12 +840,14 @@
     align-items: center;
     gap: 0.35rem;
     min-height: 0;
-    padding: 0.1rem 0.5rem calc(0.1rem + env(safe-area-inset-bottom, 0px));
+    height: 44px;
+    padding: 0 0.5rem;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .controls-bar .np-wrap {
-    flex: 0 1 120px;
+    flex: 0 1 90px;
     width: auto;
-    max-width: 120px;
+    max-width: 90px;
     min-width: 0;
     padding-inline: 0;
   }
@@ -848,8 +856,8 @@
     gap: 0;
   }
   .controls-bar .ctrl-btn {
-    min-width: 32px;
-    min-height: 32px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0;
   }
   .controls-bar .ctrl-btn .material-icons {
@@ -865,8 +873,8 @@
     gap: 0;
   }
   .controls-bar .mode-btn {
-    min-width: 32px;
-    min-height: 32px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0;
   }
   .controls-bar .mode-btn .material-icons {
@@ -875,7 +883,7 @@
   .controls-bar .progress-row {
     flex: 1 1 160px;
     width: auto;
-    min-width: 120px;
+    min-width: 80px;
   }
   .controls-bar .time {
     min-width: 24px;
@@ -885,10 +893,23 @@
     display: none;
   }
   .view-switch {
-    padding: 0.1rem 0.4rem;
+    position: fixed;
+    top: 0;
+    right: calc(70px + env(safe-area-inset-right, 0px));
+    z-index: 30;
+    align-items: flex-start;
+    height: 0;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    overflow: visible;
   }
   .view-tab {
-    padding: 0.15rem 0.5rem;
+    flex: 0 0 auto;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 0.55rem;
   }
   .view-tab .material-icons {
     font-size: var(--font-3xl);
@@ -897,7 +918,13 @@
     font-size: var(--font-xs);
   }
   .update-banner {
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (pointer: coarse) {
+  .resize-handle {
+    display: none;
   }
 }
 

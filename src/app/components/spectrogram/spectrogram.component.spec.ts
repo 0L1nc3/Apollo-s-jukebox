@@ -190,6 +190,36 @@ describe('SpectrogramComponent', () => {
     expect(saveModeSpy).toHaveBeenCalled();
   });
 
+  it('exposes the cover resize separator on desktop and resizes it with keyboard', () => {
+    component.isNarrow = false;
+    component.isTouch = false;
+    fixture.detectChanges();
+    const handle = q<HTMLElement>(fixture.nativeElement, '.resize-handle')!;
+    expect(handle).not.toBeNull();
+    expect(handle.getAttribute('role')).toBe('separator');
+    expect(handle.getAttribute('tabindex')).toBe('0');
+    expect(handle.getAttribute('aria-label')).toBe('viz.resizeCover');
+
+    component.coverPct = 60;
+    saveCoverSpy.calls.reset();
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(component.coverPct).toBe(65);
+    expect(saveCoverSpy).toHaveBeenCalledWith(65);
+
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(component.coverPct).toBe(60);
+
+    const before = component.coverPct;
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(component.coverPct).toBe(before);
+  });
+
+  it('hides the cover resize separator on touch devices', () => {
+    component.isTouch = true;
+    fixture.detectChanges();
+    expect(q(fixture.nativeElement, '.resize-handle')).toBeNull();
+  });
+
   it('refresh resizes, redraws the cover, and requests a render', () => {
     const resizeSpy = spyOn<any>(component, 'resize');
     const resizeCoverSpy = spyOn<any>(component, 'resizeCover');

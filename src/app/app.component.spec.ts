@@ -461,6 +461,50 @@ describe('AppComponent', () => {
     expect(component.listCollapsed()).toBeTrue();
   });
 
+  describe('touch targets and resize separators (U04)', () => {
+    it('hides panel separators on touch devices and keeps them focusable on desktop', () => {
+      fixture.detectChanges();
+      component.setMainView('player');
+      component.isMobile.set(false);
+      component.isTouch.set(false);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      let handles = Array.from(host.querySelectorAll('.resize-handle')) as HTMLElement[];
+      expect(handles.length).toBe(2);
+      expect(handles.every((h) => h.getAttribute('role') === 'separator')).toBeTrue();
+      expect(handles.every((h) => h.getAttribute('tabindex') === '0')).toBeTrue();
+
+      component.isTouch.set(true);
+      fixture.detectChanges();
+      handles = Array.from(host.querySelectorAll('.resize-handle')) as HTMLElement[];
+      expect(handles.length).toBe(0);
+    });
+
+    it('resizes panels with arrow keys and ignores other keys or touch', () => {
+      component.listWidth.set(40);
+      component.lyricsWidth.set(30);
+      prefs.savePanelLayout.calls.reset();
+      const prevent = jasmine.createSpy('preventDefault');
+
+      component.onResizeKeydown(0, { key: 'ArrowRight', preventDefault: prevent } as any);
+      expect(prevent).toHaveBeenCalled();
+      expect(component.listWidth()).toBe(42);
+      expect(component.lyricsWidth()).toBe(28);
+      expect(prefs.savePanelLayout).toHaveBeenCalledWith({ list: 42, lyrics: 28 });
+
+      component.onResizeKeydown(1, { key: 'ArrowLeft', preventDefault: prevent } as any);
+      expect(component.lyricsWidth()).toBe(26);
+
+      prefs.savePanelLayout.calls.reset();
+      component.onResizeKeydown(0, { key: 'Enter', preventDefault: prevent } as any);
+      expect(prefs.savePanelLayout).not.toHaveBeenCalled();
+
+      component.isTouch.set(true);
+      component.onResizeKeydown(0, { key: 'ArrowRight', preventDefault: prevent } as any);
+      expect(component.listWidth()).toBe(42);
+    });
+  });
+
   describe('compact header (U02)', () => {
     let host: HTMLElement;
 

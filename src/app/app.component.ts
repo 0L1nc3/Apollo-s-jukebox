@@ -87,6 +87,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   protected isMobile = signal(false);
   protected isCompact = signal(false);
+  protected isTouch = signal(false);
   protected moreOpen = signal(false);
   protected volumeAdjustable = signal(true);
   protected mainView = signal<'player' | 'library'>('library');
@@ -113,6 +114,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
   private mqCompact: MediaQueryList | null = null;
   private mqCompactHandler: ((e: MediaQueryListEvent) => void) | null = null;
+  private mqCoarse: MediaQueryList | null = null;
+  private mqCoarseHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
   async ngOnInit(): Promise<void> {
     this.mqMobile = window.matchMedia('(max-width: 767px)');
@@ -123,6 +126,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.isCompact.set(this.mqCompact.matches);
     this.mqCompactHandler = (e: MediaQueryListEvent) => this.isCompact.set(e.matches);
     this.mqCompact.addEventListener('change', this.mqCompactHandler);
+    this.mqCoarse = window.matchMedia('(pointer: coarse)');
+    this.isTouch.set(this.mqCoarse.matches);
+    this.mqCoarseHandler = (e: MediaQueryListEvent) => this.isTouch.set(e.matches);
+    this.mqCoarse.addEventListener('change', this.mqCoarseHandler);
 
     this.volumeAdjustable.set(supportsVolumeControl());
     const savedTheme = this.preferences.loadTheme();
@@ -228,6 +235,21 @@ export class AppComponent implements OnInit, OnDestroy {
     this.listWidth.set(PANEL_DEFAULTS.list);
     this.lyricsWidth.set(PANEL_DEFAULTS.lyrics);
     this.preferences.savePanelLayout(PANEL_DEFAULTS);
+  }
+
+  onResizeKeydown(divider: 0 | 1, e: KeyboardEvent): void {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (this.isTouch() || this.isMobile()) return;
+    e.preventDefault();
+    const delta = e.key === 'ArrowLeft' ? -2 : 2;
+    const next = adjustPanelWidths(
+      { list: this.listWidth(), lyrics: this.lyricsWidth() },
+      divider,
+      delta,
+    );
+    this.listWidth.set(next.list);
+    this.lyricsWidth.set(next.lyrics);
+    this.preferences.savePanelLayout({ list: next.list, lyrics: next.lyrics });
   }
 
   collapsePanel(which: 'list' | 'lyrics'): void {
@@ -486,6 +508,9 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if (this.mqCompact && this.mqCompactHandler) {
       this.mqCompact.removeEventListener('change', this.mqCompactHandler);
+    }
+    if (this.mqCoarse && this.mqCoarseHandler) {
+      this.mqCoarse.removeEventListener('change', this.mqCoarseHandler);
     }
     window.removeEventListener('pointermove', this.onResizeMove);
     window.removeEventListener('pointerup', this.onResizeEnd);

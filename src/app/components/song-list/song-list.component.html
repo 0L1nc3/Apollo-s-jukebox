@@ -93,6 +93,7 @@
         <input
           type="text"
           [placeholder]="i18n.t('songlist.searchPlaceholder')"
+          [attr.aria-label]="i18n.t('songlist.search')"
           [(ngModel)]="searchTerm"
           (ngModelChange)="onSearch()"
           class="search-input"
@@ -192,7 +193,8 @@
           @if (groupMode() === 'none') {
             @for (song of filteredSongs$ | async; track song.id; let i = $index) {
               <tr
-                (dblclick)="play(song)"
+                (click)="onRowClick(song, $event)"
+                (dblclick)="onRowDoubleClick(song)"
                 [class.active]="activeId === song.id"
               >
                 <td class="num">{{ i + 1 }}</td>
@@ -298,7 +300,8 @@
                 @if (activeGroupId() === group.id || (!activeGroupId() && !isMobile() && !isGroupCollapsed(group.id))) {
                   @for (song of group.songs; track song.id; let i = $index) {
                     <tr
-                      (dblclick)="play(song, group.songs)"
+                      (click)="onRowClick(song, $event, group.songs)"
+                      (dblclick)="onRowDoubleClick(song, group.songs)"
                       [class.active]="activeId === song.id"
                     >
                       <td class="num">{{ i + 1 }}</td>

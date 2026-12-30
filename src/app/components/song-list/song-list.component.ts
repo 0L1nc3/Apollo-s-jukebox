@@ -78,6 +78,7 @@ export class SongListComponent implements OnInit, OnDestroy {
   protected groupMode = signal<GroupMode>(this.prefs.loadGroupMode() ?? 'none');
   protected groupView = signal<GroupView>(this.prefs.loadGroupView() ?? 'list');
   protected isMobile = signal(false);
+  protected isTouch = signal(false);
   protected activeGroupId = signal<string | null>(null);
   protected collapsedGroups = signal<ReadonlySet<string>>(new Set());
   @Output() readonly collapse = new EventEmitter<void>();
@@ -120,6 +121,8 @@ export class SongListComponent implements OnInit, OnDestroy {
   private visibleSongs: Song[] = [];
   private mqMobile: MediaQueryList | null = null;
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
+  private mqCoarse: MediaQueryList | null = null;
+  private mqCoarseHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
   ngOnInit(): void {
     this.searchTerm = this.prefs.loadSearch();
@@ -133,12 +136,19 @@ export class SongListComponent implements OnInit, OnDestroy {
         if (!e.matches) this.activeGroupId.set(null);
       };
       this.mqMobile.addEventListener('change', this.mqMobileHandler);
+      this.mqCoarse = window.matchMedia('(pointer: coarse)');
+      this.isTouch.set(this.mqCoarse.matches);
+      this.mqCoarseHandler = (e: MediaQueryListEvent) => this.isTouch.set(e.matches);
+      this.mqCoarse.addEventListener('change', this.mqCoarseHandler);
     }
   }
 
   ngOnDestroy(): void {
     if (this.mqMobile && this.mqMobileHandler) {
       this.mqMobile.removeEventListener('change', this.mqMobileHandler);
+    }
+    if (this.mqCoarse && this.mqCoarseHandler) {
+      this.mqCoarse.removeEventListener('change', this.mqCoarseHandler);
     }
   }
 
@@ -266,6 +276,18 @@ export class SongListComponent implements OnInit, OnDestroy {
 
   playSong(song: Song, event?: Event, context?: Song[]): void {
     event?.stopPropagation();
+    this.play(song, context);
+  }
+
+  onRowClick(song: Song, event: MouseEvent, context?: Song[]): void {
+    if (!this.isTouch()) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, label')) return;
+    this.play(song, context);
+  }
+
+  onRowDoubleClick(song: Song, context?: Song[]): void {
+    if (this.isTouch()) return;
     this.play(song, context);
   }
 

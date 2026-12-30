@@ -53,11 +53,14 @@
       <div class="cover-ok" role="status">{{ coverOk }}</div>
     }
   </div>
-  @if (!isNarrow && vizEnabled) {
+  @if (!isNarrow && vizEnabled && !isTouch) {
     <div
       class="resize-handle"
       role="separator"
+      tabindex="0"
+      [attr.aria-label]="i18n.t('viz.resizeCover')"
       (pointerdown)="startCoverResize($event)"
+      (keydown)="onCoverResizeKeydown($event)"
       (dblclick)="resetCover($event)"
     ></div>
   }

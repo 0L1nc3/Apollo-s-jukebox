@@ -293,12 +293,14 @@
           <app-queue-panel />
         </section>
 
-        @if (!isMobile()) {
+        @if (!isMobile() && !isTouch()) {
           <div
             class="resize-handle"
             role="separator"
+            tabindex="0"
             [attr.aria-label]="t('queue.title')"
             (pointerdown)="startResize(0, $event)"
+            (keydown)="onResizeKeydown(0, $event)"
             (dblclick)="resetPanels($event)"
           ></div>
         }
@@ -310,12 +312,14 @@
           <app-lyrics-display (collapse)="setMainView('library')" />
         </section>
 
-        @if (!isMobile()) {
+        @if (!isMobile() && !isTouch()) {
           <div
             class="resize-handle"
             role="separator"
+            tabindex="0"
             [attr.aria-label]="t('lyrics.title')"
             (pointerdown)="startResize(1, $event)"
+            (keydown)="onResizeKeydown(1, $event)"
             (dblclick)="resetPanels($event)"
           ></div>
         }

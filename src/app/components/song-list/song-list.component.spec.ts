@@ -400,6 +400,81 @@ describe('SongListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Alpha');
   });
 
+  describe('touch and labels (U04)', () => {
+    const stubCoarse = (coarse: boolean): void => {
+      (window.matchMedia as jasmine.Spy).and.callFake((query: string) => ({
+        matches: query.includes('coarse') ? coarse : false,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList);
+    };
+
+    it('labels the search input for assistive technology', () => {
+      const input = q<HTMLInputElement>(fixture.nativeElement, '.search-input')!;
+      expect(input.getAttribute('aria-label')).toBe('songlist.search');
+    });
+
+    it('plays on a single tap on touch, while queueing stays isolated', () => {
+      stubCoarse(true);
+      playSpy.calls.reset();
+      addToQueueSpy.calls.reset();
+      const touchFixture = TestBed.createComponent(SongListComponent);
+      touchFixture.detectChanges();
+      const host = touchFixture.nativeElement as HTMLElement;
+
+      const queueBtn = q<HTMLButtonElement>(host, 'tbody tr .row-queue')!;
+      queueBtn.click();
+      expect(addToQueueSpy).toHaveBeenCalledWith(s1);
+      expect(playSpy).not.toHaveBeenCalled();
+
+      const row = q<HTMLTableRowElement>(host, 'tbody tr')!;
+      row.click();
+      expect(playSpy).toHaveBeenCalledTimes(1);
+      expect(playSpy.calls.mostRecent().args[0].id).toBe('1');
+      expect(playSpy.calls.mostRecent().args[1].map((x: Song) => x.id)).toEqual(['1', '2', '3']);
+
+      playSpy.calls.reset();
+      row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(playSpy).not.toHaveBeenCalled();
+      touchFixture.destroy();
+    });
+
+    it('keeps double click only for desktop pointers', () => {
+      stubCoarse(false);
+      const desktopFixture = TestBed.createComponent(SongListComponent);
+      desktopFixture.detectChanges();
+      const row = q<HTMLTableRowElement>(desktopFixture.nativeElement, 'tbody tr')!;
+      row.click();
+      expect(playSpy).not.toHaveBeenCalled();
+      row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(playSpy).toHaveBeenCalled();
+      desktopFixture.destroy();
+    });
+
+    it('uses the group song list when tapping a grouped row on touch', () => {
+      stubCoarse(true);
+      playSpy.calls.reset();
+      const touchFixture = TestBed.createComponent(SongListComponent);
+      touchFixture.detectChanges();
+      touchFixture.componentInstance.setGroupMode('album');
+      touchFixture.detectChanges();
+      const host = touchFixture.nativeElement as HTMLElement;
+      const songRow = Array.from(
+        host.querySelectorAll('tbody tr:not(.group-row)'),
+      ).find((r) => r.textContent?.includes('Alpha')) as HTMLTableRowElement;
+      songRow.click();
+      const args = playSpy.calls.mostRecent().args;
+      expect(args[0].id).toBe('1');
+      expect(args[1].map((x: Song) => x.id)).toEqual(['1']);
+      touchFixture.destroy();
+    });
+  });
+
   it('setGroupView resets navigation when changing view', () => {
     component.enterGroup('album:one|zed');
     expect((component as any).activeGroupId()).toBeTruthy();

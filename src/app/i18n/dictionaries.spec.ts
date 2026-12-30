@@ -2,7 +2,14 @@ import { UI_DICTIONARIES, I18N_KEYS } from './dictionaries';
 
 describe('UI dictionaries', () => {
   it('includes the new header and control keys in all six languages', () => {
-    const keys = ['header.more', 'header.theme', 'header.close', 'controls.volume'];
+    const keys = [
+      'header.more',
+      'header.theme',
+      'header.close',
+      'controls.volume',
+      'songlist.search',
+      'viz.resizeCover',
+    ];
     for (const key of keys) {
       expect(I18N_KEYS as readonly string[]).toContain(key);
       for (const dict of Object.values(UI_DICTIONARIES)) {

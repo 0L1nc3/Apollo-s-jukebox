@@ -57,3 +57,14 @@ body::before {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover);
 }
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type='file']),
+  [role='button'],
+  [role='slider'],
+  [role='tab'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -317,3 +317,9 @@ canvas {
   outline: 2px solid var(--border-brand);
   outline-offset: 2px;
 }
+
+@media (pointer: coarse) {
+  .resize-handle {
+    display: none;
+  }
+}
