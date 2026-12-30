@@ -356,7 +356,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
           { type: 'module' },
         );
         worker.onerror = () => {
-          /* sin fallback en caliente tras transferir el canvas */
+          /* no live fallback after transferring the canvas */
         };
         worker.postMessage({ type: 'init', canvas: offscreen }, [offscreen]);
         worker.postMessage({ type: 'mode', mode: this.vizMode });
@@ -367,7 +367,7 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
         this.useWorker = true;
         return;
       } catch {
-        /* caer a main thread */
+        /* fall back to main thread */
       }
     }
     this.viz = new VizRenderer();
@@ -384,6 +384,12 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   private onVisibilityChange = (): void => {
     if (!document.hidden && this.isPlayingValue) this.requestRender();
   };
+
+  refresh(): void {
+    this.resize();
+    this.resizeCover();
+    this.requestRender();
+  }
 
   private resize(): void {
     if (!this.vizInitialized || !this.vizEnabled) return;

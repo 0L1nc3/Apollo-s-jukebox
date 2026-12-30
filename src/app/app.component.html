@@ -224,7 +224,34 @@
         }
 
         <section class="panel panel-viz">
-          <app-spectrogram />
+          <div class="right-panel-switch" role="tablist" [attr.aria-label]="t('karaoke.tab')">
+            <button
+              type="button"
+              role="tab"
+              class="right-tab"
+              [class.active]="rightPanel() === 'viz'"
+              [attr.aria-selected]="rightPanel() === 'viz'"
+              (click)="setRightPanel('viz')"
+            >
+              <span class="material-icons">graphic_eq</span>
+              <span>{{ t('karaoke.tabViz') }}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              class="right-tab"
+              [class.active]="rightPanel() === 'karaoke'"
+              [attr.aria-selected]="rightPanel() === 'karaoke'"
+              (click)="setRightPanel('karaoke')"
+            >
+              <span class="material-icons">mic</span>
+              <span>{{ t('karaoke.tab') }}</span>
+            </button>
+          </div>
+          <div class="right-panel-body">
+            <app-spectrogram [hidden]="rightPanel() !== 'viz'" />
+            <app-karaoke-panel [hidden]="rightPanel() !== 'karaoke'" />
+          </div>
         </section>
       </section>
     </div>
@@ -237,4 +264,6 @@
       <button class="update-btn" (click)="applyUpdate()">{{ t('update.reload') }}</button>
     </div>
   }
+
+  <app-karaoke-score-popup />
 </div>

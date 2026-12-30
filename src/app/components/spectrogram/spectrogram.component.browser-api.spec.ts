@@ -121,7 +121,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     return { canvas, cover, ctx };
   }
 
-  it('inicializa y renderiza en modo bars', () => {
+  it('initializes and renders in bars mode', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     (component as any).resize();
@@ -129,7 +129,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect((component as any).rafId === null || typeof (component as any).rafId === 'number').toBeTrue();
   });
 
-  it('cycleMode y toggleViz actualizan estado', () => {
+  it('cycleMode and toggleViz update state', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     const initial = component.vizMode;
@@ -140,7 +140,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(prefs.saveVizEnabled).toHaveBeenCalled();
   });
 
-  it('responde a song/playing y visibility observer', () => {
+  it('responds to song/playing and visibility observer', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     currentSong$.next({ id: '1', title: 'A', processed: true, coverUrl: 'blob:img' });
@@ -151,7 +151,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect((component as any).visible).toBeTrue();
   });
 
-  it('cover resize handlers actualizan porcentaje', () => {
+  it('cover resize handlers update percentage', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     const handle: any = { parentElement: { clientHeight: 500 }, setPointerCapture: () => {}, releasePointerCapture: () => {} };
@@ -162,7 +162,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(prefs.saveCoverPercent).toHaveBeenCalled();
   });
 
-  it('retryCover llama metadataCache', async () => {
+  it('retryCover calls metadataCache', async () => {
     stubCanvasContexts();
     fixture.detectChanges();
     (component as any).currentSong = { id: '1', processed: true, file: new File(['x'], 'a.mp3') };
@@ -187,12 +187,12 @@ describe('SpectrogramComponent (browser-api)', () => {
     });
   }
 
-  it('resetCover restaura default y guarda', () => {
+  it('resetCover restores default and saves', () => {
     component.resetCover({ preventDefault: () => {} } as any);
     expect(prefs.saveCoverPercent).toHaveBeenCalled();
   });
 
-  it('startCoverResize ignora en móvil y maneja setPointerCapture ausente', () => {
+  it('startCoverResize ignores on mobile and handles missing setPointerCapture', () => {
     (component as any).isNarrow = true;
     component.startCoverResize({ preventDefault: () => {}, clientY: 10 } as any);
     expect((component as any).coverState).toBeNull();
@@ -203,13 +203,13 @@ describe('SpectrogramComponent (browser-api)', () => {
     (component as any).coverState = null;
   });
 
-  it('handlers de resize sin estado no hacen nada', () => {
+  it('resize handlers without state do nothing', () => {
     (component as any).coverState = null;
     expect(() => (component as any).onCoverResizeMove({ clientY: 50 })).not.toThrow();
     expect(() => (component as any).onCoverResizeEnd({} as any)).not.toThrow();
   });
 
-  it('retryCover guarda cuando ya está reintentando o sin archivo', async () => {
+  it('retryCover exits early when already retrying or without file', async () => {
     (component as any).coverRetrying = true;
     await component.retryCover();
     expect(metaCache.refreshCover).not.toHaveBeenCalled();
@@ -222,7 +222,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(metaCache.refreshCover).not.toHaveBeenCalled();
   });
 
-  it('retryCover aplica cover actualizado', async () => {
+  it('retryCover applies updated cover', async () => {
     stubCanvasContexts();
     fixture.detectChanges();
     const updated = { id: '1', processed: true, coverUrl: 'blob:new' };
@@ -232,14 +232,14 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect((component as any).currentSong).toBe(updated);
   });
 
-  it('onCoverFileSelected ignora sin archivo o sin canción', async () => {
+  it('onCoverFileSelected ignores without file or song', async () => {
     await component.onCoverFileSelected({ target: { files: [] } } as any);
     expect(metaCache.setCustomCover).not.toHaveBeenCalled();
     await component.onCoverFileSelected({ target: { files: [new File(['x'], 'a.png')] } } as any);
     expect(metaCache.setCustomCover).not.toHaveBeenCalled();
   });
 
-  it('onCoverFileSelected sube cover', async () => {
+  it('onCoverFileSelected uploads cover', async () => {
     stubCanvasContexts();
     fixture.detectChanges();
     (component as any).currentSong = { id: '1', processed: true };
@@ -250,7 +250,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(input.value).toBe('');
   });
 
-  it('onCoverFileSelected marca error too-large e inválido', async () => {
+  it('onCoverFileSelected marks too-large and invalid error', async () => {
     stubCanvasContexts();
     fixture.detectChanges();
     (component as any).currentSong = { id: '1', processed: true };
@@ -262,14 +262,14 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(component.coverError).toBe('viz.coverInvalid');
   });
 
-  it('renderCover sin url limpia cover y dibuja placeholder', () => {
+  it('renderCover without url clears cover and draws placeholder', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     (component as any).renderCover(null);
     expect(component.coverLoaded).toBeFalse();
   });
 
-  it('renderCover carga imagen y dibuja', async () => {
+  it('renderCover loads image and draws', async () => {
     stubCanvasContexts();
     fixture.detectChanges();
     (component as any).renderCover({ id: '1', coverUrl: 'blob:img' } as any);
@@ -278,7 +278,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(component.coverLoaded).toBeTrue();
   });
 
-  it('renderCover maneja error de imagen', async () => {
+  it('renderCover handles image error', async () => {
     stubCanvasContexts();
     fixture.detectChanges();
     class ErrorImage {
@@ -295,14 +295,14 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(component.coverLoaded).toBeFalse();
   });
 
-  it('drawCover retorna si canvas sin ancho', () => {
+  it('drawCover returns if canvas has no width', () => {
     (component as any).coverCtx = { };
     const canvas: any = component.coverCanvasRef.nativeElement;
     Object.defineProperty(canvas, 'width', { configurable: true, value: 0 });
     expect(() => (component as any).drawCover()).not.toThrow();
   });
 
-  it('onVisibilityChange re-renderiza solo visible y reproduciendo', () => {
+  it('onVisibilityChange re-renders only when visible and playing', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     const hiddenSpy = spyOnProperty(document, 'hidden', 'get').and.returnValue(true);
@@ -312,7 +312,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(true).toBeTrue();
   });
 
-  it('resize retorna sin viz o con rect cero', () => {
+  it('resize returns without viz or with zero rect', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     (component as any).vizEnabled = false;
@@ -323,7 +323,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(() => (component as any).resize()).not.toThrow();
   });
 
-  it('resizeCover retorna con rect cero', () => {
+  it('resizeCover returns with zero rect', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     const cover: any = component.coverCanvasRef.nativeElement;
@@ -331,22 +331,22 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(() => (component as any).resizeCover()).not.toThrow();
   });
 
-  it('render retorna si viz deshabilitado', () => {
+  it('render returns if viz is disabled', () => {
     (component as any).vizEnabled = false;
     (component as any).render();
     expect((component as any).rafId).toBeNull();
   });
 
-  it('renderWorkerFrame retorna sin worker', () => {
+  it('renderWorkerFrame returns without worker', () => {
     expect(() => (component as any).renderWorkerFrame()).not.toThrow();
   });
 
-  it('renderFallback retorna sin viz o ctx', () => {
+  it('renderFallback returns without viz or ctx', () => {
     (component as any).viz = null;
     expect(() => (component as any).renderFallback()).not.toThrow();
   });
 
-  it('toggleViz deshabilitado cancela raf y ciclo con etiqueta', () => {
+  it('toggleViz disabled cancels raf and cycles label', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     (component as any).rafId = 5;
@@ -358,7 +358,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect((component as any).modeLabelVisible).toBeTrue();
   });
 
-  it('getters de i18n y cover titles', () => {
+  it('i18n and cover title getters', () => {
     expect(component.modeName).toBeTruthy();
     expect(component.vizTitle).toBe('viz.title');
     expect(component.vizCycleLabel).toBe('viz.cycle');
@@ -370,7 +370,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(component.hasCover()).toBeFalse();
   });
 
-  it('ngOnDestroy limpia timers y observers', () => {
+  it('ngOnDestroy cleans up timers and observers', () => {
     stubCanvasContexts();
     fixture.detectChanges();
     (component as any).modeLabelTimer = window.setTimeout(() => {}, 1000);
@@ -379,7 +379,7 @@ describe('SpectrogramComponent (browser-api)', () => {
     expect(() => component.ngOnDestroy()).not.toThrow();
   });
 
-  it('usa worker cuando hay soporte', () => {
+  it('uses worker when supported', () => {
     const workerInstances: any[] = [];
     class FakeWorker {
       postMessage = jasmine.createSpy('postMessage');

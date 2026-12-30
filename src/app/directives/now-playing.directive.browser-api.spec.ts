@@ -23,7 +23,7 @@ describe('NowPlayingDirective (browser-api)', () => {
   beforeEach(() => { origRO = (window as any).ResizeObserver; (window as any).ResizeObserver = FakeResizeObserver as any; });
   afterEach(() => { (window as any).ResizeObserver = origRO; });
 
-  it('marca overflow cuando contenido excede contenedor', async () => {
+  it('marks overflow when content exceeds the container', async () => {
     await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();
@@ -36,7 +36,7 @@ describe('NowPlayingDirective (browser-api)', () => {
     expect(host.style.getPropertyValue('--np-dur')).toContain('s');
   });
 
-  it('quita overflow cuando cabe', async () => {
+  it('clears overflow when it fits', async () => {
     await TestBed.configureTestingModule({ imports: [HostComponent] }).compileComponents();
     const fixture = TestBed.createComponent(HostComponent);
     fixture.detectChanges();

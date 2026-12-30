@@ -1,6 +1,9 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { CommonModule } from '@angular/common';
+import { Component, EventEmitter, Input, Output, NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { AppComponent } from './app.component';
+import { KaraokeScorePopupComponent } from './components/karaoke-score-popup/karaoke-score-popup.component';
 import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
@@ -12,10 +15,59 @@ import {
   PREFERENCES_SERVICE,
   PWA_SERVICE,
   UI_I18N,
+  KARAOKE_SESSION,
 } from './interfaces/tokens';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
 import { makeSong } from './testing/test-helpers';
+
+@Component({ selector: 'app-file-loader', standalone: true, template: '' })
+class StubFileLoaderComponent {}
+
+@Component({ selector: 'app-theme-customizer', standalone: true, template: '' })
+class StubThemeCustomizerComponent {
+  @Input() activeTheme: unknown = null;
+}
+
+@Component({ selector: 'app-lyrics-batch-embed', standalone: true, template: '' })
+class StubLyricsBatchEmbedComponent {}
+
+@Component({ selector: 'app-song-list', standalone: true, template: '' })
+class StubSongListComponent {
+  @Output() collapse = new EventEmitter<void>();
+}
+
+@Component({ selector: 'app-queue-panel', standalone: true, template: '' })
+class StubQueuePanelComponent {}
+
+@Component({ selector: 'app-lyrics-display', standalone: true, template: '' })
+class StubLyricsDisplayComponent {
+  @Output() collapse = new EventEmitter<void>();
+}
+
+@Component({ selector: 'app-spectrogram', standalone: true, template: '' })
+class StubSpectrogramComponent {
+  static created = 0;
+  static destroyed = 0;
+  static last: StubSpectrogramComponent | null = null;
+  refreshCalls = 0;
+
+  constructor() {
+    StubSpectrogramComponent.created++;
+    StubSpectrogramComponent.last = this;
+  }
+
+  refresh(): void {
+    this.refreshCalls++;
+  }
+
+  ngOnDestroy(): void {
+    StubSpectrogramComponent.destroyed++;
+  }
+}
+
+@Component({ selector: 'app-karaoke-panel', standalone: true, template: '' })
+class StubKaraokePanelComponent {}
 
 describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
@@ -31,10 +83,14 @@ describe('AppComponent', () => {
   let ui: any;
   let catalog: any;
   let metaCache: any;
+  let karaoke: any;
   let currentSong$: BehaviorSubject<any>;
 
   beforeEach(async () => {
     currentSong$ = new BehaviorSubject<any>(null);
+    StubSpectrogramComponent.created = 0;
+    StubSpectrogramComponent.destroyed = 0;
+    StubSpectrogramComponent.last = null;
     player = {
       currentSong$,
       isPlaying$: new BehaviorSubject(false),
@@ -92,6 +148,19 @@ describe('AppComponent', () => {
     ui = { lang: () => 'en', t: (k: string) => k, setLang: jasmine.createSpy('setLang') };
     catalog = { restoreSongs: jasmine.createSpy('restoreSongs').and.resolveTo([]) };
     metaCache = { hydrateSongs: jasmine.createSpy('hydrateSongs').and.callFake(async (s: any[]) => s) };
+    karaoke = {
+      state: () => 'idle',
+      error: () => null,
+      level: () => 0,
+      voice: () => false,
+      progress: () => ({ sung: 0, total: 0 }),
+      result: signal<any>(null),
+      canStart: () => false,
+      start: jasmine.createSpy('start').and.resolveTo(),
+      finish: jasmine.createSpy('finish'),
+      cancel: jasmine.createSpy('cancel'),
+      dismiss: jasmine.createSpy('dismiss'),
+    };
 
     await TestBed.configureTestingModule({
       imports: [AppComponent],
@@ -108,16 +177,33 @@ describe('AppComponent', () => {
         { provide: UI_I18N, useValue: ui },
         { provide: CatalogService, useValue: catalog },
         { provide: MetadataCacheService, useValue: metaCache },
+        { provide: KARAOKE_SESSION, useValue: karaoke },
       ],
     })
-      .overrideComponent(AppComponent, { set: { imports: [], template: '<div></div>' } })
+      .overrideComponent(AppComponent, {
+        set: {
+          imports: [
+            CommonModule,
+            StubFileLoaderComponent,
+            StubThemeCustomizerComponent,
+            StubLyricsBatchEmbedComponent,
+            StubSongListComponent,
+            StubQueuePanelComponent,
+            StubLyricsDisplayComponent,
+            StubSpectrogramComponent,
+            StubKaraokePanelComponent,
+            KaraokeScorePopupComponent,
+          ],
+          schemas: [NO_ERRORS_SCHEMA],
+        },
+      })
       .compileComponents();
 
     fixture = TestBed.createComponent(AppComponent);
     component = fixture.componentInstance;
   });
 
-  it('ngOnInit restaura preferencias, layout y carpeta', async () => {
+  it('ngOnInit restores preferences, layout and folder', async () => {
     const songs = [makeSong({ id: '1' })];
     persistence.loadFolder.and.resolveTo({ id: 'default', catalog: [] });
     catalog.restoreSongs.and.resolveTo(songs);
@@ -134,26 +220,26 @@ describe('AppComponent', () => {
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('ngOnInit sin carpeta guardada no restaura canciones', async () => {
+  it('ngOnInit without saved folder does not restore songs', async () => {
     persistence.loadFolder.and.resolveTo(null);
     await component.ngOnInit();
     expect(songRepo.setSongs).not.toHaveBeenCalled();
   });
 
-  it('ngOnInit aplica tema guardado', async () => {
+  it('ngOnInit applies saved theme', async () => {
     prefs.loadTheme.and.returnValue('light');
     await component.ngOnInit();
     expect(prefs.saveTheme).toHaveBeenCalledWith('light');
   });
 
-  it('setMobilePanel cambia panel activo', () => {
+  it('setMobilePanel changes active panel', () => {
     component.setMobilePanel('list');
     expect(component.mobilePanel()).toBe('list');
     component.setMobilePanel('viz');
     expect(component.mobilePanel()).toBe('viz');
   });
 
-  it('setMainView alterna entre portada y lista', () => {
+  it('setMainView toggles between cover and list', () => {
     expect(component.mainView()).toBe('library');
     component.setMainView('player');
     expect(component.mainView()).toBe('player');
@@ -161,7 +247,89 @@ describe('AppComponent', () => {
     expect(component.mainView()).toBe('library');
   });
 
-  it('setTheme guarda y aplica según tema', () => {
+  it('setRightPanel switches panels without cancelling karaoke', () => {
+    const refreshSpy = jasmine.createSpy('refresh');
+    (component as any).spectrogram = { refresh: refreshSpy };
+    expect(component.rightPanel()).toBe('viz');
+    component.setRightPanel('karaoke');
+    expect(component.rightPanel()).toBe('karaoke');
+    expect(refreshSpy).not.toHaveBeenCalled();
+    component.setMainView('player');
+    component.setRightPanel('viz');
+    expect(component.rightPanel()).toBe('viz');
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+    expect(karaoke.cancel).not.toHaveBeenCalled();
+  });
+
+  it('switches to karaoke without destroying the visualizer and refreshes it on return', () => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const spectrogramEl = host.querySelector('app-spectrogram') as HTMLElement;
+    const karaokeEl = host.querySelector('app-karaoke-panel') as HTMLElement;
+    const tabs = Array.from(host.querySelectorAll('.right-tab')) as HTMLButtonElement[];
+    const spectrogram = StubSpectrogramComponent.last!;
+
+    expect(tabs).toHaveSize(2);
+    expect(spectrogramEl.hidden).toBeFalse();
+    expect(karaokeEl.hidden).toBeTrue();
+    expect(StubSpectrogramComponent.created).toBe(1);
+
+    tabs[1].click();
+    fixture.detectChanges();
+    expect(spectrogramEl.hidden).toBeTrue();
+    expect(karaokeEl.hidden).toBeFalse();
+    expect(StubSpectrogramComponent.created).toBe(1);
+    expect(StubSpectrogramComponent.destroyed).toBe(0);
+    expect(karaoke.cancel).not.toHaveBeenCalled();
+
+    (component as any).spectrogram = spectrogram;
+    tabs[0].click();
+    fixture.detectChanges();
+    expect(spectrogramEl.hidden).toBeFalse();
+    expect(karaokeEl.hidden).toBeTrue();
+    expect(spectrogram.refreshCalls).toBe(1);
+    expect(StubSpectrogramComponent.created).toBe(1);
+    expect(StubSpectrogramComponent.destroyed).toBe(0);
+    expect(karaoke.cancel).not.toHaveBeenCalled();
+  });
+
+  it('shows the result popup on any tab and blocks shortcuts while open', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+
+    karaoke.result.set({
+      score: 80,
+      sungLines: 1,
+      totalLines: 2,
+      sung: [true, false],
+      title: 'Title',
+      artist: 'Artist',
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
+
+    component.setMainView('player');
+    component.setRightPanel('karaoke');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
+
+    const preventDefault = jasmine.createSpy('preventDefault');
+    component.handleKeyboard({
+      code: 'Space',
+      target: document.body,
+      preventDefault,
+    } as unknown as KeyboardEvent);
+    component.handleKeyboard({
+      code: 'ArrowLeft',
+      target: document.body,
+      preventDefault,
+    } as unknown as KeyboardEvent);
+    expect(player.togglePlay).not.toHaveBeenCalled();
+    expect(player.seek).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('setTheme saves and applies per theme', () => {
     component.setTheme('dark');
     expect(prefs.saveTheme).toHaveBeenCalledWith('dark');
     expect(customTheme.clear).toHaveBeenCalled();
@@ -171,12 +339,12 @@ describe('AppComponent', () => {
     expect(customTheme.apply).toHaveBeenCalled();
   });
 
-  it('setLanguage delega en UI i18n', () => {
+  it('setLanguage delegates to UI i18n', () => {
     component.setLanguage({ target: { value: 'es' } } as unknown as Event);
     expect(ui.setLang).toHaveBeenCalledWith('es');
   });
 
-  it('collapsePanel y expandPanel actualizan estado y persisten layout', () => {
+  it('collapsePanel and expandPanel update state and persist layout', () => {
     component.listWidth.set(35);
     component.lyricsWidth.set(35);
     component.collapsePanel('list');
@@ -192,7 +360,7 @@ describe('AppComponent', () => {
     expect(component.lyricsCollapsed()).toBeFalse();
   });
 
-  it('resetPanels restaura defaults y persiste', () => {
+  it('resetPanels restores defaults and persists', () => {
     component.listWidth.set(10);
     component.lyricsWidth.set(10);
     component.resetPanels(new Event('dblclick'));
@@ -201,7 +369,7 @@ describe('AppComponent', () => {
     expect(prefs.savePanelLayout).toHaveBeenCalled();
   });
 
-  it('vizWidth es el complemento de list y lyrics al 100%', () => {
+  it('vizWidth is the complement of list and lyrics to 100%', () => {
     component.listWidth.set(25);
     component.lyricsWidth.set(35);
     expect(component.vizWidth()).toBe(40);
@@ -211,7 +379,7 @@ describe('AppComponent', () => {
     expect(component.vizWidth()).toBe(20);
   });
 
-  it('controles delegan en player/orchestrator', () => {
+  it('controls delegate to player/orchestrator', () => {
     component.togglePlay();
     component.next();
     component.prev();
@@ -222,55 +390,55 @@ describe('AppComponent', () => {
     expect(orchestrator.setPlayMode).toHaveBeenCalled();
   });
 
-  it('setVolume guarda y aplica volumen', () => {
+  it('setVolume saves and applies volume', () => {
     component.setVolume({ target: { value: '0.3' } } as unknown as Event);
     expect(player.setVolume).toHaveBeenCalledWith(0.3);
     expect(prefs.saveVolume).toHaveBeenCalledWith(0.3);
   });
 
-  it('installApp y applyUpdate delegan en pwa', async () => {
+  it('installApp and applyUpdate delegate to pwa', async () => {
     component.installApp();
     component.applyUpdate();
     expect(pwa.install).toHaveBeenCalled();
     expect(pwa.applyUpdate).toHaveBeenCalled();
   });
 
-  it('formatTime y progress funcionan', () => {
+  it('formatTime and progress work', () => {
     expect(component.formatTime(12)).toBe('12s');
     expect(component.progress()).toBe(10);
   });
 
-  it('onSongChanged maneja tema no dinámico sin error', () => {
+  it('onSongChanged handles non-dynamic theme without error', () => {
     component.setTheme('dark');
     (component as any).onSongChanged(makeSong());
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('seek calcula posición y delega', () => {
+  it('seek computes position and delegates', () => {
     const bar = { getBoundingClientRect: () => ({ left: 0, width: 100 }) } as any;
     component.seek({ currentTarget: bar, clientX: 25 } as any);
     expect(player.seek).toHaveBeenCalledWith(25);
   });
 
-  it('isDarkTheme y resolveTheme', () => {
+  it('isDarkTheme and resolveTheme', () => {
     component.setTheme('dark');
     expect(component.isDarkTheme()).toBeTrue();
     expect(component.resolveTheme()).toBe('dark');
   });
 
-  it('progress devuelve 0 cuando no hay duración', () => {
+  it('progress returns 0 when there is no duration', () => {
     player.durationValue = 0;
     player.currentTimeValue = 10;
     expect(component.progress()).toBe(0);
   });
 
-  it('setMode alterna a sequential si mismo modo', () => {
+  it('setMode toggles to sequential on same mode', () => {
     orchestrator.playModeValue = 'random';
     component.setMode('random' as any);
     expect(orchestrator.setPlayMode).toHaveBeenCalledWith('sequential');
   });
 
-  it('collapsePanel no repite si ya colapsado', () => {
+  it('collapsePanel does not repeat if already collapsed', () => {
     component.collapsePanel('list');
     prefs.savePanelLayout.calls.reset();
     component.collapsePanel('list');

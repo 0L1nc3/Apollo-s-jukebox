@@ -1,0 +1,66 @@
+<div
+  class="karaoke-panel"
+  [class.reduced-motion]="reducedMotion"
+  [attr.data-state]="session.state()"
+>
+  @let error = session.error();
+  @if (!(currentSong$ | async)) {
+    <p class="karaoke-status">{{ t('karaoke.noSong') }}</p>
+  } @else if (error) {
+    <p class="karaoke-status karaoke-error" role="alert">{{ t('karaoke.error.' + error) }}</p>
+    <button type="button" class="karaoke-btn" (click)="start()">{{ t('karaoke.retry') }}</button>
+  } @else if (session.state() === 'finished') {
+    <div class="karaoke-finished" aria-hidden="true"></div>
+  } @else if (!session.canStart()) {
+    <p class="karaoke-status">{{ t('karaoke.noSyncedLyrics') }}</p>
+  } @else if (session.state() === 'idle') {
+    <p class="karaoke-status">{{ t('karaoke.headphones') }}</p>
+    <button type="button" class="karaoke-btn karaoke-btn-primary" (click)="start()">
+      {{ t('karaoke.start') }}
+    </button>
+  } @else {
+    @if (session.state() === 'calibrating') {
+      <p class="karaoke-status" role="status">{{ t('karaoke.calibrating') }}</p>
+    } @else {
+      <p class="karaoke-status" role="status">
+        {{ t(session.state() === 'paused' ? 'karaoke.paused' : 'karaoke.singing') }}
+      </p>
+    }
+
+    <div class="karaoke-feedback">
+      <div
+        class="karaoke-meter"
+        role="meter"
+        aria-valuemin="0"
+        aria-valuemax="1"
+        [attr.aria-valuenow]="level()"
+        [attr.aria-label]="t('karaoke.hearing')"
+      >
+        <div class="karaoke-meter-fill" [style.transform]="'scaleX(' + level() + ')'"></div>
+      </div>
+
+      <div class="karaoke-voice" aria-live="polite">
+        @if (session.voice()) {
+          <span class="karaoke-hearing">
+            <span class="karaoke-hearing-dot"></span>
+            {{ t('karaoke.hearing') }}
+          </span>
+        }
+      </div>
+
+      <p class="karaoke-progress">
+        {{ t('karaoke.lines') }}: {{ session.progress().sung }} / {{ session.progress().total }}
+      </p>
+    </div>
+
+    @if (session.state() === 'calibrating') {
+      <button type="button" class="karaoke-btn" (click)="cancel()">
+        {{ t('karaoke.cancel') }}
+      </button>
+    } @else {
+      <button type="button" class="karaoke-btn karaoke-btn-primary" (click)="finish()">
+        {{ t('karaoke.finish') }}
+      </button>
+    }
+  }
+</div>

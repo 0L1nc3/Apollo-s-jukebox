@@ -29,13 +29,13 @@ describe('SongService', () => {
     ...extra,
   });
 
-  it('setSongs publica el catálogo y lo ordena', async () => {
+  it('setSongs publishes the catalog and sorts it', async () => {
     service.setSongs([entry('b', 'B'), entry('a', 'A')]);
     const songs = await firstValueFrom(service.songs$);
     expect(songs.map((s) => s.title)).toEqual(['A', 'B']);
   });
 
-  it('updateSong sustituye in-place y re-emite', async () => {
+  it('updateSong replaces in place and re-emits', async () => {
     const a = entry('a', 'A');
     service.setSongs([a, entry('b', 'B')]);
     const updated = { ...a, processed: true, artist: 'Nuevo' };
@@ -46,14 +46,14 @@ describe('SongService', () => {
     expect(found?.processed).toBe(true);
   });
 
-  it('addSongs agrega y mantiene orden', async () => {
+  it('addSongs adds and keeps order', async () => {
     service.setSongs([entry('a', 'A')]);
     service.addSongs([entry('c', 'C'), entry('b', 'B')]);
     const songs = await firstValueFrom(service.songs$);
     expect(songs.map((s) => s.title)).toEqual(['A', 'B', 'C']);
   });
 
-  it('toggleSort alterna dirección y persiste', async () => {
+  it('toggleSort toggles direction and persists', async () => {
     service.setSongs([entry('b', 'B'), entry('a', 'A')]);
     service.toggleSort('title');
     expect(prefs.saveSort).toHaveBeenCalled();
@@ -61,7 +61,7 @@ describe('SongService', () => {
     expect(service.currentSort.field).toBe('artist');
   });
 
-  it('load sort desde prefs', () => {
+  it('loads sort from prefs', () => {
     prefs.loadSort = () => ({ field: 'artist', direction: 'desc' });
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -75,14 +75,14 @@ describe('SongService', () => {
     expect(s2.currentSort.direction).toBe('desc');
   });
 
-  it('updateSong no hace nada si id no existe', async () => {
+  it('updateSong does nothing if id does not exist', async () => {
     service.setSongs([entry('a', 'A')]);
     service.updateSong(entry('z', 'Z'));
     const songs = await firstValueFrom(service.songs$);
     expect(songs.length).toBe(1);
   });
 
-  it('ordena por lastModified numérico y maneja nulos', async () => {
+  it('sorts by numeric lastModified and handles nulls', async () => {
     service.setSongs([
       entry('a', 'A', { lastModified: 100 }),
       entry('b', 'B', { lastModified: undefined }),
@@ -96,14 +96,14 @@ describe('SongService', () => {
     expect(songs2.map(s => s.id)).toEqual(['a', 'c', 'b']);
   });
 
-  it('toggleSort en mismo campo alterna dirección', async () => {
+  it('toggleSort on the same field toggles direction', async () => {
     service.setSongs([entry('b', 'B'), entry('a', 'A')]);
-    service.toggleSort('title'); // ya era title asc -> desc
+    service.toggleSort('title'); // title was already asc -> desc
     const songs = await firstValueFrom(service.songs$);
     expect(songs.map(s => s.title)).toEqual(['B', 'A']);
   });
 
-  it('ordena por trackNumber numérico y coloca sin pista al final', async () => {
+  it('sorts by numeric trackNumber and puts untracked songs last', async () => {
     service.setSongs([
       entry('a', 'A', { trackNumber: 3 }),
       entry('b', 'B', { trackNumber: undefined }),
@@ -117,7 +117,7 @@ describe('SongService', () => {
     expect(songs2.map(s => s.id)).toEqual(['a', 'c', 'b']);
   });
 
-  it('ordena por número extraído del nombre de archivo cuando no hay trackNumber', async () => {
+  it('sorts by number extracted from the file name when trackNumber is missing', async () => {
     service.setSongs([
       entry('03', '03. Skillbea - Atracción.flac', { trackNumber: undefined }),
       entry('01', '01. Skillbea - Estoy Viviendo.flac', { trackNumber: undefined }),
@@ -131,7 +131,7 @@ describe('SongService', () => {
     expect(songs2.map(s => s.id)).toEqual(['03', '02', '01']);
   });
 
-  it('coloca canciones con número antes que sin número al ordenar por track', async () => {
+  it('places songs with a number before those without when sorting by track', async () => {
     service.setSongs([
       entry('a', 'SinNumero.flac', { trackNumber: undefined }),
       entry('b', '02. Segundo.flac', { trackNumber: undefined }),
@@ -140,12 +140,12 @@ describe('SongService', () => {
     service.toggleSort('track');
     const songs = await firstValueFrom(service.songs$);
     const ids = songs.map(s => s.id);
-    // las dos con número van primero, sin número al final
+    // the two numbered ones come first, unnumbered last
     expect(ids.slice(0, 2).sort()).toEqual(['b', 'c']);
     expect(ids[2]).toBe('a');
   });
 
-  it('setSongs revoca blob urls previas', () => {
+  it('setSongs revokes previous blob urls', () => {
     const revoke = spyOn(URL, 'revokeObjectURL').and.stub();
     if (!(URL as any).revokeObjectURL) (URL as any).revokeObjectURL = () => {};
     service.setSongs([entry('a', 'A', { url: 'blob:1', coverUrl: 'blob:2' }) as any]);
@@ -153,7 +153,7 @@ describe('SongService', () => {
     expect(revoke).toHaveBeenCalled();
   });
 
-  it('songsValue devuelve snapshot', () => {
+  it('songsValue returns a snapshot', () => {
     service.setSongs([entry('a', 'A')]);
     expect(service.songsValue.length).toBe(1);
   });

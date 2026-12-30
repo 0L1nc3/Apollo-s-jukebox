@@ -137,28 +137,28 @@ describe('SpectrogramComponent', () => {
     }
   });
 
-  it('arranca activado por defecto', () => {
+  it('starts enabled by default', () => {
     expect(component.vizEnabled).toBeTrue();
   });
 
-  it('respeta el estado persistido al arrancar', () => {
+  it('respects persisted state on start', () => {
     enabledValue = false;
     const comp = TestBed.createComponent(SpectrogramComponent).componentInstance;
     expect(comp.vizEnabled).toBeFalse();
   });
 
-  it('usa el 60% por defecto de altura para la portada', () => {
+  it('uses 60% default height for the cover', () => {
     expect(component.coverPct).toBe(COVER_DEFAULT_PERCENT);
   });
 
-  it('resetCover restaura el 60% y lo persiste', () => {
+  it('resetCover restores 60% and persists it', () => {
     component.coverPct = 40;
     component.resetCover(new Event('dblclick'));
     expect(component.coverPct).toBe(COVER_DEFAULT_PERCENT);
     expect(saveCoverSpy).toHaveBeenCalledWith(COVER_DEFAULT_PERCENT);
   });
 
-  it('toggleViz invierte el estado y lo persiste', () => {
+  it('toggleViz flips state and persists it', () => {
     fixture.detectChanges();
     component.toggleViz();
     expect(component.vizEnabled).toBeFalse();
@@ -169,14 +169,14 @@ describe('SpectrogramComponent', () => {
     expect(saveEnabledSpy).toHaveBeenCalledWith(true);
   });
 
-  it('al desactivar apaga el analizador', () => {
+  it('disabling turns off the analyser', () => {
     fixture.detectChanges();
     setActiveSpy.calls.reset();
     component.toggleViz();
     expect(setActiveSpy).toHaveBeenCalledWith(false);
   });
 
-  it('cycleMode no hace nada mientras está desactivado', () => {
+  it('cycleMode does nothing while disabled', () => {
     fixture.detectChanges();
     component.toggleViz();
     saveModeSpy.calls.reset();
@@ -184,9 +184,19 @@ describe('SpectrogramComponent', () => {
     expect(saveModeSpy).not.toHaveBeenCalled();
   });
 
-  it('cycleMode avanza el modo y persiste cuando está activado', () => {
+  it('cycleMode advances mode and persists when enabled', () => {
     fixture.detectChanges();
     component.cycleMode();
     expect(saveModeSpy).toHaveBeenCalled();
+  });
+
+  it('refresh resizes, redraws the cover, and requests a render', () => {
+    const resizeSpy = spyOn<any>(component, 'resize');
+    const resizeCoverSpy = spyOn<any>(component, 'resizeCover');
+    const requestRenderSpy = spyOn<any>(component, 'requestRender');
+    component.refresh();
+    expect(resizeSpy).toHaveBeenCalled();
+    expect(resizeCoverSpy).toHaveBeenCalled();
+    expect(requestRenderSpy).toHaveBeenCalled();
   });
 });

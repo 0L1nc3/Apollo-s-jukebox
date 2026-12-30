@@ -344,7 +344,7 @@ export class LyricsBatchEmbedComponent {
           }
         }
       } catch {
-        /* omitir canción sin resultados */
+        /* skip song with no results */
       }
       this.fetchProgress.update((p) => ({ ...p, done: p.done + 1 }));
     }

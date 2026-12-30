@@ -30,12 +30,12 @@ describe('MusicMetadataBrowserExtractor', () => {
     extractor = new MusicMetadataBrowserExtractor();
   });
 
-  it('solo atiende archivos de audio', () => {
+  it('only handles audio files', () => {
     expect(extractor.canHandle(audioFile())).toBe(true);
     expect(extractor.canHandle(new File([], 'notas.txt'))).toBe(false);
   });
 
-  it('mapea de parseBuffer', async () => {
+  it('maps from parseBuffer', async () => {
     const lib = libWith(
       jasmine.createSpy('parseBuffer').and.resolveTo(fullMetadata),
       jasmine.createSpy('parseBlob'),
@@ -52,7 +52,7 @@ describe('MusicMetadataBrowserExtractor', () => {
     });
   });
 
-  it('usa albumartist cuando no hay artist', async () => {
+  it('uses albumartist when there is no artist', async () => {
     const lib = libWith(
       jasmine.createSpy('parseBuffer').and.resolveTo({
         common: { albumartist: 'Grupo', title: 'T' },
@@ -65,7 +65,7 @@ describe('MusicMetadataBrowserExtractor', () => {
     expect(result.artist).toBe('Grupo');
   });
 
-  it('deja genre undefined cuando el array está vacío', async () => {
+  it('leaves genre undefined when the array is empty', async () => {
     const lib = libWith(
       jasmine.createSpy('parseBuffer').and.resolveTo({
         common: { artist: 'A', genre: [] },
@@ -78,7 +78,7 @@ describe('MusicMetadataBrowserExtractor', () => {
     expect(result.genre).toBeUndefined();
   });
 
-  it('reintenta con parseBlob si parseBuffer falla', async () => {
+  it('retries with parseBlob if parseBuffer fails', async () => {
     const lib = libWith(
       jasmine.createSpy('parseBuffer').and.throwError('boom'),
       jasmine.createSpy('parseBlob').and.resolveTo(fullMetadata),

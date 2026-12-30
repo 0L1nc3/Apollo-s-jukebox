@@ -25,22 +25,22 @@ describe('CustomThemeService', () => {
     service = TestBed.inject(CustomThemeService);
   });
 
-  it('loadStored devuelve default cuando no hay guardado', () => {
+  it('loadStored returns default when nothing is saved', () => {
     expect(service.loadStored()).toEqual(DEFAULT_CUSTOM_THEME);
   });
 
-  it('save persiste y aplica', () => {
+  it('save persists and applies', () => {
     service.save(DEFAULT_CUSTOM_THEME);
     expect(prefs.saveCustomTheme).toHaveBeenCalled();
     expect(palette.apply).toHaveBeenCalled();
   });
 
-  it('apply aplica paleta y variables', () => {
+  it('apply applies palette and variables', () => {
     service.apply(DEFAULT_CUSTOM_THEME);
     expect(palette.apply).toHaveBeenCalled();
   });
 
-  it('clear limpia paleta', () => {
+  it('clear clears palette', () => {
     service.clear();
     expect(palette.clear).toHaveBeenCalled();
   });

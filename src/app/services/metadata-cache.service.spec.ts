@@ -64,7 +64,7 @@ describe('MetadataCacheService', () => {
     ...extra,
   });
 
-  it('hidrata canciones desde la caché de metadata', async () => {
+  it('hydrates songs from the metadata cache', async () => {
     metas.set('a', { id: 'a', title: 'Titulo Cacheado', artist: 'Artista' });
     const result = await service.hydrateSongs([entry('a'), entry('b')]);
     expect(result[0].title).toBe('Titulo Cacheado');
@@ -74,7 +74,7 @@ describe('MetadataCacheService', () => {
     expect(result[1].processed).toBe(false);
   });
 
-  it('hidrata portada en base a coverData', async () => {
+  it('hydrates cover based on coverData', async () => {
     metas.set('a', {
       id: 'a',
       coverData: new Uint8Array([1, 2, 3]).buffer,
@@ -84,13 +84,13 @@ describe('MetadataCacheService', () => {
     expect(song.coverUrl).toMatch(/^blob:/);
   });
 
-  it('devuelve el array original cuando no hay caché', async () => {
+  it('returns the original array when there is no cache', async () => {
     const songs = [entry('z')];
     const result = await service.hydrateSongs(songs);
     expect(result).toBe(songs);
   });
 
-  it('refreshCover extrae portada y persiste metadata', async () => {
+  it('refreshCover extracts cover and persists metadata', async () => {
     const song = entry('a', { processed: true, file: new File(['x'], 'a.mp3') });
     songService.setSongs([song]);
     metadataSvc.extractMetadata.and.resolveTo({ coverUrl: 'blob:new', coverData: new Uint8Array([1]).buffer, coverFormat: 'image/jpeg' });
@@ -100,10 +100,10 @@ describe('MetadataCacheService', () => {
     expect(persistence.updateSongMeta).toHaveBeenCalled();
   });
 
-  it('refreshCover devuelve null si no hay archivo', async () => {
+  it('refreshCover returns null when there is no file', async () => {
     const song = entry('a', { processed: true });
     expect(await service.refreshCover(song)).toBeNull();
   });
 
-  // setCustomCover depende de APIs de imagen del navegador; no se cubre aquí.
+  // setCustomCover depends on browser image APIs; not covered here.
 });

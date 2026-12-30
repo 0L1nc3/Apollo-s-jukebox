@@ -23,14 +23,14 @@ function dirHandleOf(
 }
 
 describe('catalog helpers', () => {
-  it('isAudioName reconoce mp3 y flac insensible a mayúsculas', () => {
+  it('isAudioName recognizes mp3 and flac case-insensitively', () => {
     expect(isAudioName('a.mp3')).toBe(true);
     expect(isAudioName('a.FLAC')).toBe(true);
     expect(isAudioName('a.mp4')).toBe(false);
     expect(isAudioName('a.txt')).toBe(false);
   });
 
-  it('baseNameOf quita la última extensión', () => {
+  it('baseNameOf strips the last extension', () => {
     expect(baseNameOf('cancion.mp3')).toBe('cancion');
     expect(baseNameOf('mi.tema.wav')).toBe('mi.tema');
     expect(baseNameOf('sin-ext')).toBe('sin-ext');
@@ -44,7 +44,7 @@ describe('CatalogService', () => {
     service = new CatalogService();
   });
 
-  it('recorre directorios y conserva rutas relativas de audio', async () => {
+  it('walks directories and preserves relative audio paths', async () => {
     const root = dirHandleOf('root', [
       fileHandleOf('a.mp3'),
       fileHandleOf('b.txt'),
@@ -59,7 +59,7 @@ describe('CatalogService', () => {
     expect(pairs[1].fileHandle).toBeDefined();
   });
 
-  it('reutiliza ids del catálogo previo por ruta relativa', async () => {
+  it('reuses ids from the previous catalog by relative path', async () => {
     const root = dirHandleOf('root', [fileHandleOf('a.mp3')]);
     const existing: CatalogEntry = {
       id: 'keep-id',
@@ -70,7 +70,7 @@ describe('CatalogService', () => {
     expect(pairs[0].entry.id).toBe('keep-id');
   });
 
-  it('buildSongsFromHandle convierte pares en canciones', () => {
+  it('buildSongsFromHandle converts pairs into songs', () => {
     const handle = fileHandleOf('a.mp3');
     const songs = service.buildSongsFromHandle([
       { entry: { id: 'x', fileName: 'a.mp3', relativePath: 'a.mp3' }, fileHandle: handle },
@@ -80,7 +80,7 @@ describe('CatalogService', () => {
     expect(songs[0].processed).toBe(false);
   });
 
-  it('buildSongsFromFiles filtra no-audio y usa webkitRelativePath', () => {
+  it('buildSongsFromFiles filters out non-audio and uses webkitRelativePath', () => {
     const f1 = new File([], 'x.mp3');
     const f2 = new File([], 'y.txt');
     Object.defineProperty(f1, 'webkitRelativePath', { value: 'folder/x.mp3' });
@@ -90,7 +90,7 @@ describe('CatalogService', () => {
     expect(songs[0].file).toBe(f1);
   });
 
-  it('restoreSongs conserva la metadata si se concede permiso', async () => {
+  it('restoreSongs keeps metadata when permission is granted', async () => {
     const handle = dirHandleOf('root', [fileHandleOf('a.mp3')]);
     const songs = await service.restoreSongs({
       id: 'default',
@@ -101,7 +101,7 @@ describe('CatalogService', () => {
     expect(songs[0].id).toBe('k');
   });
 
-  it('restoreSongs devuelve vacío si el permiso está denegado', async () => {
+  it('restoreSongs returns empty when permission is denied', async () => {
     const handle = {
       kind: 'directory',
       name: 'root',
@@ -112,7 +112,7 @@ describe('CatalogService', () => {
     expect(songs).toHaveSize(0);
   });
 
-  it('restoreSongs sin handle reconstruye desde el catálogo', async () => {
+  it('restoreSongs without handle rebuilds from the catalog', async () => {
     const songs = await service.restoreSongs({
       id: 'default',
       handle: undefined,

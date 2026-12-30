@@ -28,7 +28,7 @@ describe('GoogleGtxProvider', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('concatena los segmentos traducidos', async () => {
+  it('concatenates translated segments', async () => {
     const { calls } = stubFetch(async () =>
       fakeResponse(true, [
         [
@@ -44,17 +44,17 @@ describe('GoogleGtxProvider', () => {
     expect(calls[0]).toContain('translate.googleapis.com');
   });
 
-  it('devuelve null si el cuerpo no es la forma esperada', async () => {
+  it('returns null if the body is not the expected shape', async () => {
     stubFetch(async () => fakeResponse(true, { error: true }));
     expect(await provider.translate('x', 'es')).toBeNull();
   });
 
-  it('devuelve null con HTTP no ok', async () => {
+  it('returns null on non-ok HTTP', async () => {
     stubFetch(async () => fakeResponse(false, null));
     expect(await provider.translate('x', 'es')).toBeNull();
   });
 
-  it('devuelve null si la traducción queda vacía', async () => {
+  it('returns null if translation is empty', async () => {
     stubFetch(async () =>
       fakeResponse(true, [
         [
@@ -66,7 +66,7 @@ describe('GoogleGtxProvider', () => {
     expect(await provider.translate('x', 'es')).toBeNull();
   });
 
-  it('devuelve null si la petición falla', async () => {
+  it('returns null if the request fails', async () => {
     stubFetch(async () => {
       throw new Error('network');
     });

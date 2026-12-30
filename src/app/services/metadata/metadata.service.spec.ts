@@ -76,27 +76,27 @@ describe('MetadataService', () => {
 
   const file = (name: string): File => new File([new Uint8Array(8)], name);
 
-  it('usa el worker para archivos de audio cuando responde', async () => {
+  it('uses the worker for audio files when it responds', async () => {
     replier = (req) => ({ id: req.id, ok: true, metadata: { title: 'Del Worker' } });
     const result = await service.extractMetadata(file('cancion.mp3'));
     expect(result.title).toBe('Del Worker');
     expect(posted).toBe(1);
   });
 
-  it('cae al chain de extractores si el worker devuelve vacío', async () => {
+  it('falls back to the extractor chain if the worker returns empty', async () => {
     replier = (req) => ({ id: req.id, ok: true, metadata: {} });
     const result = await service.extractMetadata(file('cancion.mp3'));
     expect(result.album).toBe('Cadena');
     expect(posted).toBe(2);
   });
 
-  it('cae al chain si el worker responde con error', async () => {
+  it('falls back to the chain if the worker responds with an error', async () => {
     replier = (req) => ({ id: req.id, ok: false, error: 'boom' });
     const result = await service.extractMetadata(file('cancion.mp3'));
     expect(result.album).toBe('Cadena');
   });
 
-  it('materializa la portada procedente del worker', async () => {
+  it('materializes the cover from the worker', async () => {
     replier = (req) => ({
       id: req.id,
       ok: true,
@@ -110,14 +110,14 @@ describe('MetadataService', () => {
     expect(result.coverFormat).toBe('image/png');
   });
 
-  it('no crea worker para archivos no de audio', async () => {
+  it('does not create a worker for non-audio files', async () => {
     replier = (req) => ({ id: req.id, ok: true, metadata: { title: 'No' } });
     const result = await service.extractMetadata(file('notas.txt'));
     expect(posted).toBe(0);
     expect(result).toBeDefined();
   });
 
-  it('usa el chain si el worker no se puede crear', async () => {
+  it('uses the chain if the worker cannot be created', async () => {
     globalThis.Worker = class ThrowingWorker {
       constructor() {
         throw new Error('no worker');
@@ -128,7 +128,7 @@ describe('MetadataService', () => {
     expect(result.album).toBe('Cadena');
   });
 
-  it('mergea varios extractores del chain', async () => {
+  it('merges multiple extractors from the chain', async () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [

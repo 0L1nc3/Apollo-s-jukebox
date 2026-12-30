@@ -64,7 +64,7 @@ describe('FileLoaderComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('muestra drop-zone cuando no hay carpeta ni canciones', async () => {
+  it('shows drop-zone when there is no folder or songs', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -72,7 +72,7 @@ describe('FileLoaderComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('fileloader.dropZone');
   });
 
-  it('ngOnInit carga info de carpeta guardada', async () => {
+  it('ngOnInit loads saved folder info', async () => {
     persistence.loadFolder.and.resolveTo(folder);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -83,13 +83,13 @@ describe('FileLoaderComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('MyMusic');
   });
 
-  it('refresh con handle null pero sin entradas no rompe (rama notice)', async () => {
+  it('refresh with null handle but no entries does not break (notice branch)', async () => {
     persistence.loadFolder.and.resolveTo({ id: 'default', name: 'X', catalog: [] } as any);
     await component.refresh();
     expect(component.notice()).toBe('fileloader.refreshNeedsFolder');
   });
 
-  it('refresh con handle actualiza catálogo, persiste y limpia huérfanos', async () => {
+  it('refresh with handle updates catalog, persists and cleans orphans', async () => {
     persistence.loadFolder.and.resolveTo(folder);
     persistence.getAllSongMetaIds.and.resolveTo(['a', 'b', 'orphan']);
     await component.refresh();
@@ -104,14 +104,14 @@ describe('FileLoaderComponent', () => {
     expect(component.notice()).toBe('');
   });
 
-  it('refresh sin handle muestra notice', async () => {
+  it('refresh without handle shows notice', async () => {
     persistence.loadFolder.and.resolveTo({ ...folder, handle: undefined });
     await component.refresh();
     expect(component.notice()).toBe('fileloader.refreshNeedsFolder');
     expect(catalog.collectFromHandle).not.toHaveBeenCalled();
   });
 
-  it('onFilesSelected aplica canciones seleccionadas (flujo por servicio)', async () => {
+  it('onFilesSelected applies selected songs (service flow)', async () => {
     const file = new File(['x'], 'track.mp3', { type: 'audio/mpeg' });
     const event = { target: { files: [file], value: 'x' } } as unknown as Event;
     component.onFilesSelected(event);
@@ -125,13 +125,13 @@ describe('FileLoaderComponent', () => {
     expect(component.loadedCount()).toBe(2);
   });
 
-  it('onFilesSelected ignora entrada vacía', () => {
+  it('onFilesSelected ignores empty entry', () => {
     const event = { target: { files: [], value: '' } } as unknown as Event;
     component.onFilesSelected(event);
     expect(catalog.buildSongsFromFiles).not.toHaveBeenCalled();
   });
 
-  it('muestra loading y notice en template', () => {
+  it('shows loading and notice in template', () => {
     component.loading.set(true);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('fileloader.loading');

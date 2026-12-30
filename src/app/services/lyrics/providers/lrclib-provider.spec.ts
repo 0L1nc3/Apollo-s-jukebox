@@ -59,7 +59,7 @@ describe('LRCLIBProvider', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('devuelve letras sincronizadas cuando /api/get acierta', async () => {
+  it('returns synced lyrics when /api/get succeeds', async () => {
     const { searchCalls } = mockFetch({ getRecord: syncRecord });
     const result = await provider.fetchLyrics(query);
     expect(result?.raw).toContain('real life');
@@ -69,7 +69,7 @@ describe('LRCLIBProvider', () => {
     expect(searchCalls).toHaveSize(0);
   });
 
-  it('descarta un registro instrumental y cae al buscador', async () => {
+  it('discards an instrumental record and falls back to search', async () => {
     const { searchCalls } = mockFetch({
       getRecord: {
         id: 2,
@@ -84,7 +84,7 @@ describe('LRCLIBProvider', () => {
     expect(searchCalls).toHaveSize(1);
   });
 
-  it('descarta registros romanizados y busca alternativas', async () => {
+  it('discards romanized records and searches for alternatives', async () => {
     mockFetch({
       getRecord: {
         id: 3,
@@ -108,7 +108,7 @@ describe('LRCLIBProvider', () => {
     expect(result?.timings).toHaveSize(0);
   });
 
-  it('elige el registro con título y artista exactos del buscador', async () => {
+  it('picks the record with exact title and artist from search', async () => {
     mockFetch({
       searchBodies: [
         [
@@ -127,7 +127,7 @@ describe('LRCLIBProvider', () => {
     expect(result?.timings[0].text).toBe('correcto');
   });
 
-  it('penaliza el sufijo - single / - ep al puntuar', async () => {
+  it('penalizes the - single / - ep suffix when scoring', async () => {
     mockFetch({
       getOk: false,
       searchBodies: [
@@ -156,7 +156,7 @@ describe('LRCLIBProvider', () => {
     expect(result?.timings[0].text).toBe('de album');
   });
 
-  it('premia la coincidencia de duración', async () => {
+  it('rewards duration match', async () => {
     mockFetch({
       searchBodies: [
         [
@@ -181,7 +181,7 @@ describe('LRCLIBProvider', () => {
     expect(result?.timings[0].text).toBe('larga');
   });
 
-  it('usa el nombre de archivo como fallback cuando cambia el parseo', async () => {
+  it('uses the file name as fallback when parsing changes', async () => {
     const { searchCalls } = mockFetch({
       getOk: false,
       searchBodies: [
@@ -207,12 +207,12 @@ describe('LRCLIBProvider', () => {
     expect(second.searchParams.get('track_name')).toBe('TrueTitle');
   });
 
-  it('devuelve null si no encuentra nada', async () => {
+  it('returns null if nothing is found', async () => {
     mockFetch({ getOk: false, searchBodies: [[]] });
     expect(await provider.fetchLyrics(query)).toBeNull();
   });
 
-  it('devuelve null si la petición falla', async () => {
+  it('returns null if the request fails', async () => {
     const spy = jasmine
       .createSpy<typeof fetch>('fetch')
       .and.callFake(() => Promise.reject(new Error('network')));
@@ -220,7 +220,7 @@ describe('LRCLIBProvider', () => {
     expect(await provider.fetchLyrics(query)).toBeNull();
   });
 
-  it('fetchCandidates deduplica y filtra romanized/instrumental', async () => {
+  it('fetchCandidates deduplicates and filters romanized/instrumental', async () => {
     const rec = {
       id: 1,
       trackName: 'T',
@@ -240,7 +240,7 @@ describe('LRCLIBProvider', () => {
     expect(res.some((r) => r.preview.includes('romaji'))).toBeFalse();
   });
 
-  it('fetchCandidates devuelve [] en error', async () => {
+  it('fetchCandidates returns [] on error', async () => {
     const spy = jasmine
       .createSpy<typeof fetch>('fetch')
       .and.callFake(() => Promise.reject(new Error('boom')));

@@ -1,53 +1,53 @@
 import { extractFromFileName } from './filename-parse';
 
 describe('extractFromFileName', () => {
-  it('separa artista y título por el primer guion', () => {
+  it('splits artist and title on the first dash', () => {
     expect(extractFromFileName('Queen - Bohemian Rhapsody.mp3')).toEqual({
       artist: 'Queen',
       title: 'Bohemian Rhapsody',
     });
   });
 
-  it('convierte barras bajas en espacios', () => {
+  it('converts underscores to spaces', () => {
     expect(extractFromFileName('AC_DC - Thunderstruck.flac')).toEqual({
       artist: 'AC DC',
       title: 'Thunderstruck',
     });
   });
 
-  it('normaliza espacios repetidos', () => {
+  it('normalizes repeated spaces', () => {
     expect(extractFromFileName('  A   -    B  .mp3')).toEqual({
       artist: 'A',
       title: 'B',
     });
   });
 
-  it('recorta la extensión de audio', () => {
+  it('strips the audio extension', () => {
     expect(extractFromFileName('A - B.wav')).toEqual({ artist: 'A', title: 'B' });
     expect(extractFromFileName('A - B.KAR')).toEqual({ artist: 'A', title: 'B' });
   });
 
-  it('mantiene el resto de guiones en el título', () => {
+  it('keeps remaining dashes in the title', () => {
     expect(extractFromFileName('A - B - C.mp3')).toEqual({
       artist: 'A',
       title: 'B - C',
     });
   });
 
-  it('devuelve null sin guion separador', () => {
+  it('returns null without a separator dash', () => {
     expect(extractFromFileName('SoloTitulo.mp3')).toBeNull();
   });
 
-  it('devuelve null si el guion está al inicio', () => {
+  it('returns null if the dash is at the start', () => {
     expect(extractFromFileName('- Titulo.mp3')).toBeNull();
   });
 
-  it('devuelve null si falta artista o título', () => {
+  it('returns null if artist or title is missing', () => {
     expect(extractFromFileName('Artista - .mp3')).toBeNull();
     expect(extractFromFileName(' - Titulo.mp3')).toBeNull();
   });
 
-  it('devuelve null para un nombre vacío', () => {
+  it('returns null for an empty name', () => {
     expect(extractFromFileName('')).toBeNull();
     expect(extractFromFileName(undefined as unknown as string)).toBeNull();
   });

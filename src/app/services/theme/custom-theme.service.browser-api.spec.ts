@@ -40,16 +40,16 @@ describe('CustomThemeService (browser-api)', () => {
     return canvas;
   }
 
-  it('toDataUrl rechaza tipo inválido', async () => {
+  it('toDataUrl rejects invalid type', async () => {
     await expectAsync(service.toDataUrl(new File(['x'], 'a.gif', { type: 'image/gif' }))).toBeRejected();
   });
 
-  it('toDataUrl rechaza archivo grande', async () => {
+  it('toDataUrl rejects large file', async () => {
     const big = new File([new Uint8Array(11 * 1024 * 1024)], 'a.png', { type: 'image/png' });
     await expectAsync(service.toDataUrl(big)).toBeRejected();
   });
 
-  it('toDataUrl escala imagen válida', async () => {
+  it('toDataUrl scales valid image', async () => {
     mock.define(window as any, 'FileReader', FakeFileReader);
     mock.define(window as any, 'Image', class extends FakeImage { override naturalWidth = 2000; override naturalHeight = 1000; } as any);
     stubCanvas();
@@ -58,7 +58,7 @@ describe('CustomThemeService (browser-api)', () => {
     expect(res).toContain('data:image/jpeg');
   });
 
-  it('toDataUrl rechaza cuando canvas no da contexto', async () => {
+  it('toDataUrl rejects when canvas gives no context', async () => {
     mock.define(window as any, 'FileReader', FakeFileReader);
     mock.define(window as any, 'Image', FakeImage);
     stubCanvas('data:image/jpeg;base64,QUJD', false);
@@ -66,7 +66,7 @@ describe('CustomThemeService (browser-api)', () => {
     await expectAsync(service.toDataUrl(file)).toBeRejected();
   });
 
-  it('toDataUrl rechaza imagen demasiado pesada tras compresión', async () => {
+  it('toDataUrl rejects image too heavy after compression', async () => {
     mock.define(window as any, 'FileReader', FakeFileReader);
     mock.define(window as any, 'Image', FakeImage);
     const bigData = 'data:image/jpeg;base64,' + 'A'.repeat(2_500_000);
@@ -75,22 +75,22 @@ describe('CustomThemeService (browser-api)', () => {
     await expectAsync(service.toDataUrl(file)).toBeRejected();
   });
 
-  it('apply con gradiente usa linear-gradient', () => {
+  it('apply with gradient uses linear-gradient', () => {
     service.apply({ ...DEFAULT_CUSTOM_THEME, gradientKind: 'gradient', gradientTo: '#222222' } as any);
     expect(palette.apply).toHaveBeenCalled();
   });
 
-  it('apply con solid usa background', () => {
+  it('apply with solid uses background', () => {
     service.apply({ ...DEFAULT_CUSTOM_THEME, gradientKind: 'solid' } as any);
     expect(palette.apply).toHaveBeenCalled();
   });
 
-  it('clear remueve propiedades', () => {
+  it('clear removes properties', () => {
     service.clear();
     expect(palette.clear).toHaveBeenCalled();
   });
 
-  it('loadStored usa preferencia guardada', () => {
+  it('loadStored uses saved preference', () => {
     prefs.loadCustomTheme.and.returnValue({ ...DEFAULT_CUSTOM_THEME, background: '#111111' });
     expect(service.loadStored().background).toBe('#111111');
   });

@@ -67,12 +67,12 @@ describe('LyricsDisplayComponent (browser-api)', () => {
 
   function flush(ms = 0) { return new Promise(r => setTimeout(r, ms)); }
 
-  it('sin canción muestra estado vacío', () => {
+  it('without song shows empty state', () => {
     expect(component.currentSong).toBeNull();
     expect(component.activeRaw).toBe('');
   });
 
-  it('carga canción y busca letras online cuando no hay', async () => {
+  it('loads song and searches lyrics online when missing', async () => {
     const s = song();
     lyrics.searchLyricsOnline.and.resolveTo({ raw: 'hola', timings: [], source: 'LRCLIB' });
     currentSong$.next(s);
@@ -82,14 +82,14 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.activeSource).toBe('LRCLIB');
   });
 
-  it('searchLyricsOnline muestra error cuando no encuentra', async () => {
+  it('searchLyricsOnline shows error when nothing is found', async () => {
     const s = song();
     currentSong$.next(s);
     await flush(350);
     expect(component.searchError()).toBe('lyrics.errorTitle');
   });
 
-  it('canción con letras sincronizadas no dispara búsqueda', async () => {
+  it('song with synced lyrics does not trigger search', async () => {
     const s = song({ lyricsRaw: '[00:01.00]Hi', lrcTimings: [{ time: 1, text: 'Hi' }] as any });
     currentSong$.next(s);
     await flush(350);
@@ -97,7 +97,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.activeIsSynced).toBeTrue();
   });
 
-  it('avanza línea activa con currentTime', async () => {
+  it('advances active line with currentTime', async () => {
     const s = song({ lyricsRaw: 'x', lrcTimings: [{ time: 1, text: 'a' }, { time: 5, text: 'b' }] as any });
     currentSong$.next(s);
     await flush();
@@ -107,7 +107,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.currentLineIndex).toBe(1);
   });
 
-  it('setMode translated dispara traducción cuando hay letras', async () => {
+  it('setMode translated triggers translation when lyrics exist', async () => {
     const s = song({ lyricsRaw: 'hello', lrcTimings: [] });
     lyrics.searchLyricsOnline.and.resolveTo({ raw: 'hello world', timings: [], source: 'x' });
     translation.translateLines.and.resolveTo(['hola mundo']);
@@ -119,12 +119,12 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.translatedTexts).toEqual(['hola mundo']);
   });
 
-  it('setMode mismo valor no hace nada', () => {
+  it('setMode same value does nothing', () => {
     component.setMode('original');
     expect(component.lyricsMode()).toBe('original');
   });
 
-  it('openPicker carga candidatos y closePicker cierra', async () => {
+  it('openPicker loads candidates and closePicker closes', async () => {
     const s = song();
     currentSong$.next(s); await flush();
     lyrics.searchLyricsCandidates.and.resolveTo([{ id: '1', label: 'a', result: { raw: 'r', timings: [], source: 's' } } as any]);
@@ -136,7 +136,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.showPicker()).toBeFalse();
   });
 
-  it('openPicker maneja error', async () => {
+  it('openPicker handles error', async () => {
     const s = song(); currentSong$.next(s); await flush();
     lyrics.searchLyricsCandidates.and.rejectWith(new Error('fail'));
     component.openPicker();
@@ -145,7 +145,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.pickerLoading()).toBeFalse();
   });
 
-  it('selectOption aplica resultado y cierra', async () => {
+  it('selectOption applies result and closes', async () => {
     const s = song(); currentSong$.next(s); await flush();
     const option: any = { id: '1', label: 'a', result: { raw: 'picked', timings: [{time:1,text:'x'}], source: 'LRCLIB' } };
     component.selectOption(option);
@@ -154,12 +154,12 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(persistence.updateSongMeta).toHaveBeenCalled();
   });
 
-  it('selectOption no hace nada sin canción o seleccionando', () => {
+  it('selectOption does nothing without song or while selecting', () => {
     component.selectOption({} as any);
     expect(component.activeRaw).toBe('');
   });
 
-  it('searchWithCustomQuery usa campos editados', async () => {
+  it('searchWithCustomQuery uses edited fields', async () => {
     const s = song(); currentSong$.next(s); await flush();
     component.showPicker.set(true);
     component.qArtist.set('A'); component.qTitle.set('T'); component.qAlbum.set('Al');
@@ -172,24 +172,24 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(q.title).toBe('T');
   });
 
-  it('isCurrentOption compara raw', async () => {
+  it('isCurrentOption compares raw', async () => {
     const s = song({ lyricsRaw: 'same' }); currentSong$.next(s); await flush();
     expect(component.isCurrentOption({ result: { raw: 'same' } } as any)).toBeTrue();
     expect(component.isCurrentOption({ result: { raw: 'other' } } as any)).toBeFalse();
   });
 
-  it('optionDuration formatea o vacío', () => {
+  it('optionDuration formats or returns empty', () => {
     expect(component.optionDuration(65)).toBe('65s');
     expect(component.optionDuration(0)).toBe('');
     expect(component.optionDuration(undefined)).toBe('');
   });
 
-  it('langName devuelve etiqueta', () => {
+  it('langName returns label', () => {
     expect(component.langName('en')).toBeTruthy();
     expect(component.langName('zz' as any)).toBe('ZZ');
   });
 
-  it('onCollapse no emite en mobile', () => {
+  it('onCollapse does not emit on mobile', () => {
     mock.stub('matchMedia', ((q: string) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as any);
     const spy = jasmine.createSpy('collapse');
     component.collapse.subscribe(spy);
@@ -197,7 +197,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('onCollapse emite en desktop', () => {
+  it('onCollapse emits on desktop', () => {
     mock.stub('matchMedia', ((q: string) => ({ matches: false, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as any);
     const spy = jasmine.createSpy('collapse');
     component.collapse.subscribe(spy);
@@ -205,7 +205,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(spy).toHaveBeenCalled();
   });
 
-  it('translatedPlain une textos', () => {
+  it('translatedPlain joins texts', () => {
     component.translatedTexts = ['a', null, 'c'];
     expect(component.translatedPlain()).toBe('a\n\nc');
   });
@@ -217,7 +217,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(tagEmbed.embedLyrics).not.toHaveBeenCalled();
   });
 
-  it('embedLyrics descarga y persiste', async () => {
+  it('embedLyrics downloads and persists', async () => {
     const s = song(); currentSong$.next(s); await flush();
     mock.stub('confirm', () => true);
     tagEmbed.embedLyrics.and.resolveTo({ status: 'downloaded' });
@@ -225,7 +225,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.embedMsg()).toBe('lyrics.embedDownloaded');
   });
 
-  it('embedLyrics written marca embeddedLyrics', async () => {
+  it('embedLyrics written sets embeddedLyrics', async () => {
     const s = song(); currentSong$.next(s); await flush();
     mock.stub('confirm', () => true);
     tagEmbed.embedLyrics.and.resolveTo({ status: 'written' });
@@ -234,7 +234,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(persistence.updateSongMeta).toHaveBeenCalled();
   });
 
-  it('embedLyrics maneja error', async () => {
+  it('embedLyrics handles error', async () => {
     const s = song(); currentSong$.next(s); await flush();
     mock.stub('confirm', () => true);
     tagEmbed.embedLyrics.and.rejectWith(new Error('boom'));
@@ -242,7 +242,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.embedErr()).toBe('lyrics.embedFail');
   });
 
-  it('letras embebidas se detectan y aplican', async () => {
+  it('embedded lyrics are detected and applied', async () => {
     const s = song();
     player.resolveFile.and.resolveTo(new File(['x'], 'a.mp3'));
     // mock readEmbeddedLyrics module behavior via global import used by component: easier to spy on the imported function indirectly by making player.resolveFile return file and letting readEmbeddedLyrics fail safely
@@ -251,7 +251,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(player.resolveFile).toHaveBeenCalled();
   });
 
-  it('traducción sin resultados marca error', async () => {
+  it('translation with no results sets error', async () => {
     const s = song({ lyricsRaw: 'hello', lrcTimings: [] });
     lyrics.searchLyricsOnline.and.resolveTo({ raw: 'hello world', timings: [], source: 'x' });
     translation.translateLines.and.resolveTo([null, null]);
@@ -262,7 +262,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.translationError()).toBe('lyrics.errorTitle');
   });
 
-  it('modo traducido con cache no llama de nuevo', async () => {
+  it('translated mode with cache does not call again', async () => {
     const s = song({ lyricsRaw: 'hello', lrcTimings: [] });
     lyrics.searchLyricsOnline.and.resolveTo({ raw: 'hello world', timings: [], source: 'x' });
     translation.translateLines.and.resolveTo(['hola mundo']);
@@ -277,7 +277,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(translation.translateLines).not.toHaveBeenCalled();
   });
 
-  it('cambia a translated sin letras dispara búsqueda', async () => {
+  it('switching to translated without lyrics triggers search', async () => {
     const s = song(); currentSong$.next(s); await flush();
     lyrics.searchLyricsOnline.and.resolveTo(null);
     component.setMode('translated');
@@ -285,14 +285,14 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(lyrics.searchLyricsOnline).toHaveBeenCalled();
   });
 
-  it('closePicker no cierra si está seleccionando', () => {
+  it('closePicker does not close while selecting', () => {
     component.showPicker.set(true);
     (component as any).selecting.set(true);
     component.closePicker();
     expect(component.showPicker()).toBeTrue();
   });
 
-  it('selectOption en modo translated retraduce', async () => {
+  it('selectOption in translated mode retranslates', async () => {
     const s = song(); currentSong$.next(s); await flush();
     component.setMode('translated');
     const option: any = { id: '1', label: 'a', result: { raw: 'picked', timings: [], source: 'LRCLIB' } };
@@ -302,7 +302,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(translation.translateLines).toHaveBeenCalled();
   });
 
-  it('searchWithCustomQuery maneja error', async () => {
+  it('searchWithCustomQuery handles error', async () => {
     const s = song(); currentSong$.next(s); await flush();
     component.showPicker.set(true);
     lyrics.searchLyricsCandidates.and.rejectWith(new Error('bad'));
@@ -311,7 +311,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.pickerError()).toBe('lyrics.changeError');
   });
 
-  it('searchWithCustomQuery no corre si loading', async () => {
+  it('searchWithCustomQuery does not run if loading', async () => {
     const s = song(); currentSong$.next(s); await flush();
     component.showPicker.set(true);
     component.pickerLoading.set(true);
@@ -319,7 +319,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(lyrics.searchLyricsCandidates).not.toHaveBeenCalled();
   });
 
-  it('openPicker no abre sin canción o si ya abierto', () => {
+  it('openPicker does not open without song or if already open', () => {
     component.openPicker();
     expect(component.showPicker()).toBeFalse();
     const s = song(); currentSong$.next(s);
@@ -329,7 +329,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(lyrics.searchLyricsCandidates).not.toHaveBeenCalled();
   });
 
-  it('embedLyrics status error muestra mensaje', async () => {
+  it('embedLyrics error status shows message', async () => {
     const s = song(); currentSong$.next(s); await flush();
     mock.stub('confirm', () => true);
     tagEmbed.embedLyrics.and.resolveTo({ status: 'error' });
@@ -337,7 +337,7 @@ describe('LyricsDisplayComponent (browser-api)', () => {
     expect(component.embedErr()).toBe('lyrics.embedFail');
   });
 
-  it('embedLyrics sin canción no hace nada', async () => {
+  it('embedLyrics without song does nothing', async () => {
     await component.embedLyrics();
     expect(tagEmbed.embedLyrics).not.toHaveBeenCalled();
   });

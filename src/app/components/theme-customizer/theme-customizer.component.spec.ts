@@ -46,7 +46,7 @@ describe('ThemeCustomizerComponent', () => {
     fixture.detectChanges();
   });
 
-  it('openModal carga draft/bg guardados y aplica', () => {
+  it('openModal loads saved draft/bg and applies', () => {
     stored.background = '#112233';
     prefs.loadBackgroundConfig.and.returnValue({ enabled: true, opacity: 0.5, image: 'x' });
     fixture.componentRef.setInput('activeTheme', 'custom');
@@ -58,7 +58,7 @@ describe('ThemeCustomizerComponent', () => {
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('closeModal restaura tema guardado y cierra', () => {
+  it('closeModal restores saved theme and closes', () => {
     component.openModal();
     (component as any).draft.set({ ...DEFAULT_CUSTOM_THEME, background: '#000000' });
     component.closeModal();
@@ -67,7 +67,7 @@ describe('ThemeCustomizerComponent', () => {
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('onKeydown Escape cierra solo cuando está abierto', () => {
+  it('onKeydown Escape closes only when open', () => {
     const closeSpy = spyOn(component, 'closeModal').and.callThrough();
     component.onKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(closeSpy).not.toHaveBeenCalled();
@@ -76,7 +76,7 @@ describe('ThemeCustomizerComponent', () => {
     expect(closeSpy).toHaveBeenCalled();
   });
 
-  it('onColor actualiza draft y aplica', () => {
+  it('onColor updates draft and applies', () => {
     component.openModal();
     const ev = { target: { value: '#ff0000' } } as unknown as Event;
     component.onColor('background' as any, ev);
@@ -85,7 +85,7 @@ describe('ThemeCustomizerComponent', () => {
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('onGradient aplica gradiente válido e ignora inválido', () => {
+  it('onGradient applies valid gradient and ignores invalid', () => {
     component.openModal();
     customTheme.apply.calls.reset();
     component.onGradient('solid');
@@ -97,7 +97,7 @@ describe('ThemeCustomizerComponent', () => {
     expect(customTheme.apply).not.toHaveBeenCalled();
   });
 
-  it('applyPreset y resetDraft actualizan y aplican', () => {
+  it('applyPreset and resetDraft update and apply', () => {
     component.openModal();
     const preset = { name: 'p', theme: { ...DEFAULT_CUSTOM_THEME, background: '#abcdef' } } as any;
     component.applyPreset(preset);
@@ -108,7 +108,7 @@ describe('ThemeCustomizerComponent', () => {
     expect(customTheme.apply).toHaveBeenCalled();
   });
 
-  it('removeImage y onImageOpacity actualizan bgDraft y aplican', () => {
+  it('removeImage and onImageOpacity update bgDraft and apply', () => {
     component.openModal();
     (component as any).bgDraft.set({ enabled: true, image: 'x', opacity: 1 });
     component.removeImage();
@@ -120,7 +120,7 @@ describe('ThemeCustomizerComponent', () => {
     expect((component as any).bgDraft().opacity).toBeCloseTo(0.4, 2);
   });
 
-  it('onImageOpacity acota valores inválidos', () => {
+  it('onImageOpacity clamps invalid values', () => {
     component.openModal();
     component.onImageOpacity({ target: { value: '2' } } as unknown as Event);
     expect((component as any).bgDraft().opacity).toBe(1);
@@ -130,7 +130,7 @@ describe('ThemeCustomizerComponent', () => {
     expect((component as any).bgDraft().opacity).toBe(1);
   });
 
-  it('saveModal persiste y cierra; muestra error si falla', () => {
+  it('saveModal persists and closes; shows error on failure', () => {
     fixture.componentRef.setInput('activeTheme', 'custom');
     component.openModal();
     component.saveModal();
@@ -144,7 +144,7 @@ describe('ThemeCustomizerComponent', () => {
     expect((component as any).errorMsg()).toBe('themeCustom.saveError');
   });
 
-  it('onFileSelected carga imagen válida y maneja errores', async () => {
+  it('onFileSelected loads valid image and handles errors', async () => {
     component.openModal();
     const file = new File(['x'], 'a.png', { type: 'image/png' });
     const input = { files: [file], value: 'x' } as unknown as HTMLInputElement;
@@ -165,7 +165,7 @@ describe('ThemeCustomizerComponent', () => {
     expect((component as any).errorMsg()).toBe('themeCustom.invalidImage');
   });
 
-  it('onFileSelected ignora cuando no hay archivo', async () => {
+  it('onFileSelected ignores when there is no file', async () => {
     component.openModal();
     customTheme.toDataUrl.calls.reset();
     const input = { files: [], value: '' } as unknown as HTMLInputElement;
@@ -173,7 +173,7 @@ describe('ThemeCustomizerComponent', () => {
     expect(customTheme.toDataUrl).not.toHaveBeenCalled();
   });
 
-  it('calcula modalTitle/customizeIcon/contrastAdjusted', () => {
+  it('computes modalTitle/customizeIcon/contrastAdjusted', () => {
     expect((component as any).customizeIcon()).toBe('image');
     fixture.componentRef.setInput('activeTheme', 'custom');
     fixture.detectChanges();

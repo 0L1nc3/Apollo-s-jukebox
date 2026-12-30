@@ -7,37 +7,37 @@ import {
 
 describe('PanelLayout util', () => {
   describe('adjustPanelWidths', () => {
-    it('ajusta el divisor lista-letras sin tocar el visualizador', () => {
+    it('adjusts the list-lyrics divider without touching the visualizer', () => {
       const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 0, 10);
       expect(next.list).toBe(40);
       expect(next.lyrics).toBe(30);
     });
 
-    it('clampa la lista al mínimo del 25%', () => {
+    it('clamps the list to the 25% minimum', () => {
       const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 0, -50);
       expect(next.list).toBe(PANEL_MIN);
       expect(next.lyrics).toBe(45);
     });
 
-    it('limita las letras al mínimo cuando la lista crece demasiado', () => {
+    it('limits lyrics to the minimum when the list grows too much', () => {
       const next = adjustPanelWidths({ list: 40, lyrics: 35 }, 0, 30);
       expect(next.lyrics).toBe(PANEL_MIN);
       expect(next.list).toBe(50);
     });
 
-    it('ajusta el divisor letras-visualizador sin tocar la lista', () => {
+    it('adjusts the lyrics-visualizer divider without touching the list', () => {
       const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 1, -5);
       expect(next.list).toBe(30);
       expect(next.lyrics).toBe(35);
     });
 
-    it('limita las letras si se sobrepasa el mínimo del 25%', () => {
+    it('limits lyrics when the 25% minimum would be exceeded', () => {
       const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 1, -50);
       expect(next.lyrics).toBe(PANEL_MIN);
       expect(next.list).toBe(30);
     });
 
-    it('limita las letras si se acerca al máximo dejando el visor al 25%', () => {
+    it('limits lyrics when nearing the maximum while leaving the visualizer at 25%', () => {
       const next = adjustPanelWidths({ list: 30, lyrics: 40 }, 1, 50);
       expect(next.lyrics).toBe(45);
       expect(next.list).toBe(30);
@@ -45,25 +45,25 @@ describe('PanelLayout util', () => {
   });
 
   describe('sanitizePanelLayout', () => {
-    it('devuelve los valores por defecto si el layout es nulo', () => {
+    it('returns defaults when the layout is null', () => {
       expect(sanitizePanelLayout(null)).toEqual(PANEL_DEFAULTS);
     });
 
-    it('acepta un layout válido', () => {
+    it('accepts a valid layout', () => {
       expect(sanitizePanelLayout({ list: 40, lyrics: 30 })).toEqual({
         list: 40,
         lyrics: 30,
       });
     });
 
-    it('rechaza layouts con anchos fuera del rango', () => {
+    it('rejects layouts with widths out of range', () => {
       expect(sanitizePanelLayout({ list: 10, lyrics: 40 })).toEqual(PANEL_DEFAULTS);
       expect(sanitizePanelLayout({ list: 80, lyrics: 40 })).toEqual(PANEL_DEFAULTS);
       expect(sanitizePanelLayout({ list: 30, lyrics: 10 })).toEqual(PANEL_DEFAULTS);
       expect(sanitizePanelLayout({ list: 30, lyrics: 80 })).toEqual(PANEL_DEFAULTS);
     });
 
-    it('rechaza valores no numéricos', () => {
+    it('rejects non-numeric values', () => {
       expect(sanitizePanelLayout({ list: NaN, lyrics: 40 })).toEqual(PANEL_DEFAULTS);
       expect(sanitizePanelLayout({ list: 30 } as any)).toEqual(PANEL_DEFAULTS);
     });

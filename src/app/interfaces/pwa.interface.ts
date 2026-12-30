@@ -1,14 +1,14 @@
 import { Observable } from 'rxjs';
 
 export interface IPwaService {
-  /** Observable: true cuando el navegador permite instalar la app (beforeinstallprompt). */
+  /** Observable: true when the browser allows installing the app (beforeinstallprompt). */
   readonly canInstall$: Observable<boolean>;
-  /** Observable: true cuando hay una nueva versión del service worker lista para activar. */
+  /** Observable: true when a new service worker version is ready to activate. */
   readonly updateAvailable$: Observable<boolean>;
-  /** true en iOS Safari (no dispara beforeinstallprompt); se muestra hint de instalación manual. */
+  /** true on iOS Safari (does not fire beforeinstallprompt); a manual install hint is shown. */
   readonly iosInstallHint: boolean;
-  /** Muestra el diálogo nativo de instalación. */
+  /** Shows the native install dialog. */
   install(): Promise<void>;
-  /** Activa la nueva versión del SW y recarga la app. */
+  /** Activates the new SW version and reloads the app. */
   applyUpdate(): Promise<void>;
 }

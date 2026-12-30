@@ -18,8 +18,8 @@ async function resolveSource() {
     }
   }
   throw new Error(
-    'No se encontro taglib-web.wasm en node_modules/taglib-wasm. ' +
-      'Ejecuta "npm ci" antes de build/serve.',
+    'Could not find taglib-web.wasm in node_modules/taglib-wasm. ' +
+      'Run "npm ci" before build/serve.',
   );
 }
 

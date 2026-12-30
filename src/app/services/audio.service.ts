@@ -5,6 +5,7 @@ import { PlaybackQueueState, QueueEntry } from '../models/queue.model';
 import { IAudioPlayer } from '../interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from '../interfaces/playback-orchestrator.interface';
 import { IAudioAnalyzer } from '../interfaces/audio-analyzer.interface';
+import { IPlaybackClock, PlaybackSnapshot } from '../interfaces/playback-clock.interface';
 import { IMetadataService } from '../interfaces/metadata-service.interface';
 import { ISongRepository } from '../interfaces/song-repository.interface';
 import { IPersistenceStore } from '../interfaces/persistence-store.interface';
@@ -31,7 +32,7 @@ function shuffleInPlace<T>(items: T[]): T[] {
 }
 
 @Injectable({ providedIn: 'root' })
-export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestrator, IAudioAnalyzer {
+export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestrator, IAudioAnalyzer, IPlaybackClock {
   private audioCtx: AudioContext | null = null;
   private analyser: AnalyserNode | null = null;
 
@@ -60,6 +61,10 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   private freqOut = new Uint8Array(0);
   private mediaSessionSetup = false;
   private previousSong: Song | null = null;
+  private playbackSongId: string | null = null;
+  private loading = false;
+  private loadGeneration = 0;
+  private autoAdvance = true;
 
   private metadata = inject<IMetadataService>(METADATA_SERVICE);
   private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
@@ -82,6 +87,25 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   get playModeValue(): PlayMode { return this._playMode.value; }
   get volumeValue(): number { return this._volume.value; }
   get queueValue(): PlaybackQueueState { return this._queue.value; }
+
+  snapshot(): PlaybackSnapshot {
+    const songId = this.playbackSongId;
+    if (this.loading || songId === null) {
+      return { songId, time: 0, duration: 0, playing: false, ended: false };
+    }
+    const el = this.audioEl!;
+    return {
+      songId,
+      time: el.currentTime,
+      duration: Number.isFinite(el.duration) ? el.duration : 0,
+      playing: !el.paused && !el.ended,
+      ended: el.ended,
+    };
+  }
+
+  setAutoAdvance(enabled: boolean): void {
+    this.autoAdvance = enabled;
+  }
 
   play(song: Song, allSongs: Song[]): void {
     this.sourceSongs = allSongs.slice();
@@ -148,10 +172,16 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   }
 
   private async load(song: Song): Promise<void> {
+    const generation = ++this.loadGeneration;
+    this.playbackSongId = song.id;
+    this.loading = true;
     this.cleanupAudio();
 
     const file = await this.resolveFile(song);
+    if (generation !== this.loadGeneration) return;
     if (!file) {
+      this.playbackSongId = null;
+      this.loading = false;
       this._isPlaying.next(false);
       return;
     }
@@ -163,6 +193,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     this.audioEl = new Audio(song.url);
     this.audioEl.volume = this._volume.value;
     this.audioEl.crossOrigin = 'anonymous';
+    this.loading = false;
 
     if (!this.audioCtx) {
       this.audioCtx = new AudioContext();
@@ -253,6 +284,11 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   }
 
   private onEnded(): void {
+    if (!this.autoAdvance) {
+      this._isPlaying.next(false);
+      this.stopAnalysis();
+      return;
+    }
     if (this.manualQueue.length > 0) {
       this.playManualHead();
       return;

@@ -42,7 +42,7 @@ describe('EdgeTranslateProvider', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('usa el token de auth en la llamada de traducción', async () => {
+  it('uses the auth token in the translation call', async () => {
     const { calls } = authThenTranslate([
       { translations: [{ text: 'Hola mundo' }] },
     ]);
@@ -53,7 +53,7 @@ describe('EdgeTranslateProvider', () => {
     expect(headers?.['Authorization']).toBe('Bearer tk-abc');
   });
 
-  it('devuelve null si falla la autenticación', async () => {
+  it('returns null if authentication fails', async () => {
     stubFetch(async (input) => {
       if (input.includes('/translate/auth')) return { ok: false };
       return { ok: true, json: async () => null };
@@ -61,7 +61,7 @@ describe('EdgeTranslateProvider', () => {
     expect(await provider.translate('x', 'es')).toBeNull();
   });
 
-  it('devuelve null si el token es vacío', async () => {
+  it('returns null if the token is empty', async () => {
     stubFetch(async (input) => {
       if (input.includes('/translate/auth')) return textResponse('   ');
       return { ok: true, json: async () => null };
@@ -69,7 +69,7 @@ describe('EdgeTranslateProvider', () => {
     expect(await provider.translate('x', 'es')).toBeNull();
   });
 
-  it('devuelve null si la traducción responde no ok', async () => {
+  it('returns null if translation responds not ok', async () => {
     stubFetch(async (input) => {
       if (input.includes('/translate/auth')) return textResponse('tk');
       return { ok: false };
@@ -77,12 +77,12 @@ describe('EdgeTranslateProvider', () => {
     expect(await provider.translate('x', 'es')).toBeNull();
   });
 
-  it('devuelve null si el cuerpo no tiene texto traducido', async () => {
+  it('returns null if the body has no translated text', async () => {
     authThenTranslate([{ translations: [] }]);
     expect(await provider.translate('x', 'es')).toBeNull();
   });
 
-  it('devuelve null si la petición falla', async () => {
+  it('returns null if the request fails', async () => {
     const spy = jasmine
       .createSpy<typeof fetch>('fetch')
       .and.callFake(() => Promise.reject(new Error('network')));

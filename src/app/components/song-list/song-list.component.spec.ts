@@ -111,20 +111,20 @@ describe('SongListComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renderiza filas desde songs$', () => {
+  it('renders rows from songs$', () => {
     const rows = qa(fixture.nativeElement, 'tbody tr');
     expect(rows.length).toBe(3);
     expect(fixture.nativeElement.textContent).toContain('Alpha');
     expect(fixture.nativeElement.textContent).toContain('Beta');
   });
 
-  it('muestra estado vacío cuando no hay canciones', () => {
+  it('shows empty state when there are no songs', () => {
     songs$.next([]);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('songlist.emptyNoSongs');
   });
 
-  it('filtra por búsqueda y muestra emptyResults', () => {
+  it('filters by search and shows emptyResults', () => {
     component.searchTerm = 'zzzz';
     component.onSearch();
     fixture.detectChanges();
@@ -132,7 +132,7 @@ describe('SongListComponent', () => {
     expect(saveSearchSpy).toHaveBeenCalledWith('zzzz');
   });
 
-  it('filtra por artista/album/genero', () => {
+  it('filters by artist/album/genre', () => {
     component.searchTerm = 'amy';
     component.onSearch();
     fixture.detectChanges();
@@ -141,7 +141,7 @@ describe('SongListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Beta');
   });
 
-  it('restaura búsqueda guardada en ngOnInit', () => {
+  it('restores saved search in ngOnInit', () => {
     const prefs = TestBed.inject(PREFERENCES_SERVICE) as any;
     prefs.loadSearch = () => 'alpha';
     const f2 = TestBed.createComponent(SongListComponent);
@@ -150,7 +150,7 @@ describe('SongListComponent', () => {
     expect(f2.nativeElement.textContent).toContain('Alpha');
   });
 
-  it('toggle sort llama al repositorio y muestra ícono de dirección', () => {
+  it('toggle sort calls repository and shows direction icon', () => {
     component.sort('title');
     expect(toggleSortSpy).toHaveBeenCalledWith('title');
     sortState = { field: 'title', direction: 'asc' };
@@ -160,7 +160,7 @@ describe('SongListComponent', () => {
     expect(component.sortIcon('artist')).toBe('▼');
   });
 
-  it('toggleSortDir cambia a campo nuevo o invierte actual', () => {
+  it('toggleSortDir switches to new field or reverses current', () => {
     sortState = { field: 'title', direction: 'asc' };
     component.toggleSortDir('title');
     expect(toggleSortSpy).toHaveBeenCalledWith('title');
@@ -171,13 +171,13 @@ describe('SongListComponent', () => {
     expect(toggleSortSpy).toHaveBeenCalledWith('artist');
   });
 
-  it('toggle columna actualiza visibilidad y persiste, sin permitir 0 columnas', () => {
+  it('column toggle updates visibility and persists, without allowing 0 columns', () => {
     expect(component.isColumnVisible('album')).toBeTrue();
     component.toggleColumn('album');
     expect(component.isColumnVisible('album')).toBeFalse();
     expect(saveSortColumnsSpy).toHaveBeenCalled();
 
-    // dejar solo 1 columna y tratar de quitarla
+    // leave only 1 column and try to remove it
     component.toggleColumn('artist');
     const only = (component as any).visibleColumns();
     expect(only.length).toBe(1);
@@ -185,14 +185,14 @@ describe('SongListComponent', () => {
     expect((component as any).visibleColumns().length).toBe(1);
   });
 
-  it('abre/cierra panel de sort y cierra por click fuera', () => {
+  it('opens/closes sort panel and closes on outside click', () => {
     component.toggleSortOpen();
     expect((component as any).sortOpen()).toBeTrue();
     component.onDocClick({ target: document.body } as unknown as MouseEvent);
     expect((component as any).sortOpen()).toBeFalse();
   });
 
-  it('doble click reproduce con la lista visible', () => {
+  it('double click plays with visible list', () => {
     component.searchTerm = 'alpha';
     component.onSearch();
     fixture.detectChanges();
@@ -205,21 +205,21 @@ describe('SongListComponent', () => {
     expect(args[1].map((x: Song) => x.id)).toEqual(['1']);
   });
 
-  it('usa catálogo completo si no hay lista visible', () => {
+  it('uses full catalog when no visible list', () => {
     (component as any).visibleSongs = [];
     component.play(s2);
     expect(playSpy).toHaveBeenCalledWith(s2, [s1, s2, s3]);
   });
 
-  it('muestra fallbacks para metadatos faltantes y formatea duración', () => {
+  it('shows fallbacks for missing metadata and formats duration', () => {
     expect(component.formatDur(65)).toBe('1:05');
     expect(fixture.nativeElement.textContent).toContain('nofile.mp3');
-    // artista/album vacíos se muestran como em dash
+    // empty artist/album are shown as em dash
     const cells = qa(fixture.nativeElement, 'tbody tr:last-child td');
     expect(cells.some((c) => (c.textContent ?? '').includes('—'))).toBeTrue();
   });
 
-  it('onCollapse emite evento de colapso', () => {
+  it('onCollapse emits collapse event', () => {
     const emitSpy = spyOn((component as any).collapse, 'emit');
     // Only assert emission path; matchMedia-dependent branch is browser-API-specific.
     if (!window.matchMedia('(max-width: 767px)').matches) {
@@ -230,7 +230,7 @@ describe('SongListComponent', () => {
     }
   });
 
-  it('cambia de modo de agrupación desde el selector y persiste', () => {
+  it('changes grouping mode from selector and persists', () => {
     const select = q<HTMLSelectElement>(fixture.nativeElement, '.group-select')!;
     select.value = 'album';
     select.dispatchEvent(new Event('change'));
@@ -241,7 +241,7 @@ describe('SongListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Singles');
   });
 
-  it('colapsa y expande las canciones de un grupo', () => {
+  it('collapses and expands songs in a group', () => {
     component.setGroupMode('album');
     fixture.detectChanges();
     const firstGroup = qa<HTMLTableRowElement>(fixture.nativeElement, 'tr.group-row')[0];
@@ -254,7 +254,7 @@ describe('SongListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Alpha');
   });
 
-  it('playGroup reproduce las canciones del grupo', () => {
+  it('playGroup plays the group songs', () => {
     component.setGroupMode('album');
     fixture.detectChanges();
     const playBtn = q<HTMLElement>(fixture.nativeElement, '.group-play')!;
@@ -266,7 +266,7 @@ describe('SongListComponent', () => {
     expect(args[1].map((x: Song) => x.id)).toEqual(['1']);
   });
 
-  it('doble click dentro de un grupo usa esa lista como orden', () => {
+  it('double click inside a group uses that list as order', () => {
     component.setGroupMode('album');
     fixture.detectChanges();
     const songRows = qa<HTMLTableRowElement>(fixture.nativeElement, 'tbody tr:not(.group-row)');
@@ -277,14 +277,14 @@ describe('SongListComponent', () => {
     expect(args[1].map((x: Song) => x.id)).toEqual(['1']);
   });
 
-  it('agrega una canción a la cola desde una fila', () => {
+  it('adds a song to queue from a row', () => {
     const btn = q<HTMLElement>(fixture.nativeElement, 'tbody tr .row-queue')!;
     btn.click();
     fixture.detectChanges();
     expect(addToQueueSpy).toHaveBeenCalledWith(s1);
   });
 
-  it('agrega el grupo a la cola desde el botón de grupo', () => {
+  it('adds the group to queue from the group button', () => {
     component.setGroupMode('album');
     fixture.detectChanges();
     const btn = q<HTMLElement>(fixture.nativeElement, '.group-queue')!;
@@ -293,13 +293,13 @@ describe('SongListComponent', () => {
     expect(addToQueueSpy).toHaveBeenCalledWith(s1);
   });
 
-  it('addToQueueGroup no llama si el grupo está vacío', () => {
+  it('addToQueueGroup does not call if group is empty', () => {
     const emptyGroup: any = { id: 'empty', songs: [] };
     component.addToQueueGroup(emptyGroup);
     expect(addToQueueSpy).not.toHaveBeenCalled();
   });
 
-  it('ordena por número de pista y muestra columna track', () => {
+  it('sorts by track number and shows track column', () => {
     component.toggleSortDir('track');
     expect(toggleSortSpy).toHaveBeenCalledWith('track');
     expect(component.sortIcon('track')).toBe('▼');
@@ -308,7 +308,7 @@ describe('SongListComponent', () => {
     expect(component.sortIcon('track')).toBe('▲');
   });
 
-  it('muestra trackNumber en las celdas cuando la columna track es visible', () => {
+  it('shows trackNumber in cells when track column is visible', () => {
     const trackSong = makeSong({ id: 't1', title: 'Track 1', trackNumber: 3 });
     const sWithTrack = makeSong({ id: 't2', title: 'Track 2', trackNumber: 1 });
     songs$.next([trackSong, sWithTrack]);
@@ -319,7 +319,7 @@ describe('SongListComponent', () => {
     expect(cells.some((c) => (c.textContent ?? '').includes('1'))).toBeTrue();
   });
 
-  it('navega en dos niveles en móvil', () => {
+  it('navigates two levels on mobile', () => {
     (component as any).isMobile.set(true);
     component.setGroupMode('album');
     expect((component as any).isMobile()).toBeTrue();
@@ -342,7 +342,7 @@ describe('SongListComponent', () => {
     expect(qa(fixture.nativeElement, 'tr.group-row').length).toBe(3);
   });
 
-  it('cambia a tarjetas, abre un álbum y vuelve a la galería', () => {
+  it('switches to cards, opens an album and returns to gallery', () => {
     component.setGroupMode('album');
     fixture.detectChanges();
     const viewButtons = qa<HTMLButtonElement>(fixture.nativeElement, '.view-opt');
@@ -367,7 +367,7 @@ describe('SongListComponent', () => {
     expect(qa(fixture.nativeElement, '.group-card').length).toBe(3);
   });
 
-  it('reproduce una canción desde el botón de fila sin propagar', () => {
+  it('plays a song from row button without propagating', () => {
     const btn = q<HTMLElement>(fixture.nativeElement, 'tbody tr .row-play')!;
     btn.click();
     fixture.detectChanges();
@@ -375,7 +375,7 @@ describe('SongListComponent', () => {
     expect(playSpy.calls.mostRecent().args[0].id).toBe('1');
   });
 
-  it('reproduce desde el botón de fila usando el contexto del grupo', () => {
+  it('plays from row button using group context', () => {
     component.setGroupMode('album');
     fixture.detectChanges();
     const songRow = qa<HTMLTableRowElement>(fixture.nativeElement, 'tbody tr:not(.group-row)')[0];
@@ -387,7 +387,7 @@ describe('SongListComponent', () => {
     expect(args[1].map((x: Song) => x.id)).toEqual(['1']);
   });
 
-  it('permite colapsar grupos con teclado', () => {
+  it('allows collapsing groups with keyboard', () => {
     component.setGroupMode('album');
     fixture.detectChanges();
     const row = qa<HTMLTableRowElement>(fixture.nativeElement, 'tr.group-row')[0];
@@ -400,7 +400,7 @@ describe('SongListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Alpha');
   });
 
-  it('setGroupView reinicia la navegación al cambiar de vista', () => {
+  it('setGroupView resets navigation when changing view', () => {
     component.enterGroup('album:one|zed');
     expect((component as any).activeGroupId()).toBeTruthy();
     component.setGroupView('list');

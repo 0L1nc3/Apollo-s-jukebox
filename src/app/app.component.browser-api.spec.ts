@@ -4,7 +4,7 @@ import { AppComponent } from './app.component';
 import {
   AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, PERSISTENCE_STORE,
   COLOR_PALETTE_SERVICE, CUSTOM_THEME_SERVICE, BACKGROUND_SERVICE,
-  PREFERENCES_SERVICE, PWA_SERVICE, UI_I18N,
+  PREFERENCES_SERVICE, PWA_SERVICE, UI_I18N, KARAOKE_SESSION,
 } from './interfaces/tokens';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
@@ -17,9 +17,11 @@ describe('AppComponent (browser-api)', () => {
   let player: any;
   let prefs: any;
   let bg: any;
+  let karaokeResult: any;
 
   beforeEach(async () => {
     mock.stub('matchMedia', makeMatchMedia(false));
+    karaokeResult = null;
     player = {
       currentSong$: new BehaviorSubject(null), isPlaying$: new BehaviorSubject(false),
       currentTime$: new BehaviorSubject(0), duration$: new BehaviorSubject(100),
@@ -52,6 +54,7 @@ describe('AppComponent (browser-api)', () => {
         { provide: UI_I18N, useValue: { lang: () => 'en', t: (k: string) => k, setLang: jasmine.createSpy('setLang') } },
         { provide: CatalogService, useValue: { restoreSongs: () => Promise.resolve([]) } },
         { provide: MetadataCacheService, useValue: { hydrateSongs: async (s: any[]) => s } },
+        { provide: KARAOKE_SESSION, useValue: { state: () => 'idle', error: () => null, level: () => 0, voice: () => false, progress: () => ({ sung: 0, total: 0 }), result: () => karaokeResult, canStart: () => false, start: () => Promise.resolve(), finish: () => {}, cancel: () => {}, dismiss: () => {} } },
       ],
     }).overrideComponent(AppComponent, { set: { imports: [], template: '<div class="main"></div>' } }).compileComponents();
 
@@ -64,20 +67,20 @@ describe('AppComponent (browser-api)', () => {
 
   afterEach(() => { mock.restore(); document.documentElement.removeAttribute('data-theme'); document.body.style.userSelect = ''; });
 
-  it('setTheme aplica atributo y guarda', () => {
+  it('setTheme applies attribute and persists', () => {
     component.setTheme('dark');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(prefs.saveTheme).toHaveBeenCalledWith('dark');
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('setTheme custom abre customizer cuando no hay config guardada', () => {
+  it('setTheme custom opens customizer when no saved config', () => {
     (component as any).themeCustomizer = { openModal: jasmine.createSpy('openModal') };
     component.setTheme('custom');
     expect((component as any).themeCustomizer.openModal).toHaveBeenCalled();
   });
 
-  it('handleKeyboard controla shortcuts', () => {
+  it('handleKeyboard controls shortcuts', () => {
     const ev = (code: string) => ({ code, preventDefault: jasmine.createSpy('pd'), target: document.body } as any);
     component.handleKeyboard(ev('Space'));
     expect(player.togglePlay).toHaveBeenCalled();
@@ -87,7 +90,30 @@ describe('AppComponent (browser-api)', () => {
     expect(player.seek).toHaveBeenCalled();
   });
 
-  it('resize handlers mueven paneles y terminan', () => {
+  it('handleKeyboard ignores shortcuts while a karaoke result is open', () => {
+    karaokeResult = {
+      score: 70,
+      sungLines: 2,
+      totalLines: 3,
+      sung: [true, true, false],
+      title: 'Song',
+      artist: 'Artist',
+    };
+    player.togglePlay.calls.reset();
+    player.seek.calls.reset();
+    player.setVolume.calls.reset();
+    const ev = (code: string) => ({ code, preventDefault: jasmine.createSpy('pd'), target: document.body } as any);
+    component.handleKeyboard(ev('Space'));
+    component.handleKeyboard(ev('ArrowLeft'));
+    component.handleKeyboard(ev('ArrowRight'));
+    component.handleKeyboard(ev('ArrowUp'));
+    component.handleKeyboard(ev('MediaPlayPause'));
+    expect(player.togglePlay).not.toHaveBeenCalled();
+    expect(player.seek).not.toHaveBeenCalled();
+    expect(player.setVolume).not.toHaveBeenCalled();
+  });
+
+  it('resize handlers move panels and finish', () => {
     const handle: any = {
       classList: { contains: (c: string) => c === 'resize-handle--left', toggle: () => {} },
       parentElement: { clientWidth: 1000 },
@@ -103,19 +129,19 @@ describe('AppComponent (browser-api)', () => {
     expect(prefs.savePanelLayout).toHaveBeenCalled();
   });
 
-  it('setMobilePanel cambia panel', () => {
+  it('setMobilePanel changes panel', () => {
     component.setMobilePanel('lyrics');
     expect((component as any).mobilePanel()).toBe('lyrics');
   });
 
-  it('setMainView alterna la vista principal', () => {
+  it('setMainView toggles the main view', () => {
     component.setMainView('library');
     expect((component as any).mainView()).toBe('library');
     component.setMainView('player');
     expect((component as any).mainView()).toBe('player');
   });
 
-  it('collapsePanel y expandPanel funcionan', () => {
+  it('collapsePanel and expandPanel work', () => {
     component.collapsePanel('list');
     expect((component as any).listCollapsed()).toBeTrue();
     component.expandPanel('list');
@@ -126,12 +152,12 @@ describe('AppComponent (browser-api)', () => {
     expect((component as any).lyricsCollapsed()).toBeFalse();
   });
 
-  it('resetPanels restaura defaults', () => {
+  it('resetPanels restores defaults', () => {
     component.resetPanels({ preventDefault: () => {} } as any);
     expect(prefs.savePanelLayout).toHaveBeenCalled();
   });
 
-  it('handleKeyboard ignora input y maneja flechas/volumen', () => {
+  it('handleKeyboard ignores input and handles arrows/volume', () => {
     const input = document.createElement('input');
     component.handleKeyboard({ code: 'Space', preventDefault: () => {}, target: input } as any);
     expect(player.togglePlay).not.toHaveBeenCalled();
@@ -142,14 +168,14 @@ describe('AppComponent (browser-api)', () => {
     expect(player.setVolume).toHaveBeenCalled();
   });
 
-  it('toggleTheme via setTheme light/dynamic', () => {
+  it('toggleTheme via setTheme for light/dynamic', () => {
     component.setTheme('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     component.setTheme('dynamic');
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('resolveTheme e isDarkTheme', () => {
+  it('resolveTheme and isDarkTheme', () => {
     document.documentElement.setAttribute('data-theme', 'light');
     expect(component.resolveTheme()).toBe('light');
     expect(component.isDarkTheme()).toBeFalse();
@@ -158,20 +184,20 @@ describe('AppComponent (browser-api)', () => {
     expect(component.isDarkTheme()).toBeTrue();
   });
 
-  it('formatTime con null y setVolume desde evento', () => {
+  it('formatTime with null and setVolume from event', () => {
     expect(component.formatTime(null)).toBe('0');
     component.setVolume({ target: { value: '0.25' } } as any);
     expect(player.setVolume).toHaveBeenCalledWith(0.25);
     expect(prefs.saveVolume).toHaveBeenCalledWith(0.25);
   });
 
-  it('seek calcula posición relativa', () => {
+  it('seek computes relative position', () => {
     const bar: any = { getBoundingClientRect: () => ({ left: 0, width: 200 }) };
     component.seek({ currentTarget: bar, clientX: 100 } as any);
     expect(player.seek).toHaveBeenCalledWith(50);
   });
 
-  it('progress con duración cero y positiva', () => {
+  it('progress with zero and positive duration', () => {
     (player as any).durationValue = 0;
     expect(component.progress()).toBe(0);
     (player as any).durationValue = 100;
@@ -179,7 +205,7 @@ describe('AppComponent (browser-api)', () => {
     expect(component.progress()).toBe(25);
   });
 
-  it('setMode alterna a sequential si es el mismo', () => {
+  it('setMode toggles to sequential when same mode', () => {
     const orch = TestBed.inject(PLAYBACK_ORCHESTRATOR) as any;
     orch.playModeValue = 'random';
     component.setMode('random');
@@ -187,7 +213,7 @@ describe('AppComponent (browser-api)', () => {
     expect(prefs.savePlayMode).toHaveBeenCalledWith('sequential');
   });
 
-  it('controles delegan en servicios', () => {
+  it('controls delegate to services', () => {
     const orch = TestBed.inject(PLAYBACK_ORCHESTRATOR) as any;
     const pwa = TestBed.inject(PWA_SERVICE) as any;
     component.next();
@@ -202,14 +228,14 @@ describe('AppComponent (browser-api)', () => {
     expect(pwa.applyUpdate).toHaveBeenCalled();
   });
 
-  it('setLanguage guarda preferencia', () => {
+  it('setLanguage saves preference', () => {
     const ui = TestBed.inject(UI_I18N) as any;
     component.setLanguage({ target: { value: 'es' } } as any);
     expect(ui.setLang).toHaveBeenCalledWith('es');
     expect(prefs.saveLanguage).toHaveBeenCalledWith('es');
   });
 
-  it('guards de collapse/expand', () => {
+  it('collapse/expand guards', () => {
     component.collapsePanel('list');
     component.collapsePanel('list');
     component.expandPanel('list');
@@ -222,7 +248,7 @@ describe('AppComponent (browser-api)', () => {
     expect((component as any).lyricsCollapsed()).toBeFalse();
   });
 
-  it('startResize ignora móvil y tolera setPointerCapture ausente', () => {
+  it('startResize ignores mobile and tolerates missing setPointerCapture', () => {
     (component as any).isMobile.set(true);
     component.startResize(0, { preventDefault: () => {} } as any);
     expect((component as any).resizeState).toBeNull();
@@ -232,7 +258,7 @@ describe('AppComponent (browser-api)', () => {
     expect((component as any).resizeState).toBeTruthy();
   });
 
-  it('onResizeMove sin estado no hace nada y colapsa paneles', () => {
+  it('onResizeMove without state does nothing and collapses panels', () => {
     expect(() => (component as any).onResizeMove({ clientX: 0 })).not.toThrow();
     (component as any).resizeState = { divider: 0, startX: 0, mainWidth: 1000, startList: 40, startLyrics: 30 };
     (component as any).onResizeMove({ clientX: -500 });
@@ -242,12 +268,12 @@ describe('AppComponent (browser-api)', () => {
     expect((component as any).lyricsCollapsed()).toBeTrue();
   });
 
-  it('onResizeEnd sin estado no hace nada', () => {
+  it('onResizeEnd without state does nothing', () => {
     (component as any).resizeState = null;
     expect(() => (component as any).onResizeEnd({} as any)).not.toThrow();
   });
 
-  it('handleKeyboard cubre media y otros elementos', () => {
+  it('handleKeyboard covers media and other elements', () => {
     const ev = (code: string, target: any = document.body) => ({ code, preventDefault: jasmine.createSpy('pd'), target } as any);
     component.handleKeyboard(ev('MediaPlayPause'));
     expect(player.togglePlay).toHaveBeenCalled();
@@ -264,7 +290,7 @@ describe('AppComponent (browser-api)', () => {
     expect(true).toBeTrue();
   });
 
-  it('applyDynamicPalette sin cover usa palette clear', () => {
+  it('applyDynamicPalette without cover uses palette clear', () => {
     (component as any).activeSong = null;
     document.documentElement.setAttribute('data-theme', 'dynamic');
     (component as any).applyDynamicPalette(null);
@@ -273,7 +299,7 @@ describe('AppComponent (browser-api)', () => {
     expect(bg.apply).toHaveBeenCalledWith('dynamic');
   });
 
-  it('applyDynamicPalette usa palette existente', () => {
+  it('applyDynamicPalette uses existing palette', () => {
     document.documentElement.setAttribute('data-theme', 'dynamic');
     const song: any = { id: '1', coverUrl: 'blob:c', palette: { primary: '#fff' } };
     (component as any).activeSong = song;
@@ -282,7 +308,7 @@ describe('AppComponent (browser-api)', () => {
     expect(cp.apply).toHaveBeenCalledWith(song.palette);
   });
 
-  it('applyDynamicPalette carga palette desde cover y la guarda', async () => {
+  it('applyDynamicPalette loads palette from cover and saves it', async () => {
     document.documentElement.setAttribute('data-theme', 'dynamic');
     const cp = TestBed.inject(COLOR_PALETTE_SERVICE) as any;
     let resolveLoad!: (v: any) => void;
@@ -302,7 +328,7 @@ describe('AppComponent (browser-api)', () => {
     expect(pers.updateSongMeta).toHaveBeenCalled();
   });
 
-  it('applyDynamicPalette descarta respuesta obsoleta y captura error', async () => {
+  it('applyDynamicPalette discards stale response and catches error', async () => {
     document.documentElement.setAttribute('data-theme', 'dynamic');
     const cp = TestBed.inject(COLOR_PALETTE_SERVICE) as any;
     let reject!: (e: any) => void;
@@ -317,7 +343,7 @@ describe('AppComponent (browser-api)', () => {
     expect(cp.clear).not.toHaveBeenCalled();
   });
 
-  it('applyDynamicPalette en error limpia palette', async () => {
+  it('applyDynamicPalette clears palette on error', async () => {
     document.documentElement.setAttribute('data-theme', 'dynamic');
     const cp = TestBed.inject(COLOR_PALETTE_SERVICE) as any;
     cp.loadFromUrl = jasmine.createSpy('loadFromUrl').and.rejectWith(new Error('bad'));
@@ -328,7 +354,7 @@ describe('AppComponent (browser-api)', () => {
     expect(cp.clear).toHaveBeenCalled();
   });
 
-  it('onSongChanged aplica paleta solo en dynamic', () => {
+  it('onSongChanged applies palette only in dynamic', () => {
     document.documentElement.setAttribute('data-theme', 'dark');
     const cp = TestBed.inject(COLOR_PALETTE_SERVICE) as any;
     (component as any).onSongChanged({ id: '1', coverUrl: 'blob:c' });
@@ -338,7 +364,7 @@ describe('AppComponent (browser-api)', () => {
     expect(cp.clear).toHaveBeenCalled();
   });
 
-  it('setTheme custom con config guardada no abre modal', () => {
+  it('setTheme custom with saved config does not open modal', () => {
     const prefsAny = prefs as any;
     prefsAny.loadCustomTheme = () => ({ accent: '#fff' });
     (component as any).themeCustomizer = { openModal: jasmine.createSpy('openModal') };
@@ -346,7 +372,7 @@ describe('AppComponent (browser-api)', () => {
     expect((component as any).themeCustomizer.openModal).not.toHaveBeenCalled();
   });
 
-  it('restoreFolder restaura canciones', async () => {
+  it('restoreFolder restores songs', async () => {
     const pers = TestBed.inject(PERSISTENCE_STORE) as any;
     pers.loadFolder = jasmine.createSpy('loadFolder').and.resolveTo({ id: 'default', name: 'M', handle: {} });
     const cat = TestBed.inject(CatalogService) as any;
@@ -356,7 +382,7 @@ describe('AppComponent (browser-api)', () => {
     expect(repo.setSongs).toHaveBeenCalled();
   });
 
-  it('ngOnDestroy limpia listeners', () => {
+  it('ngOnDestroy cleans up listeners', () => {
     expect(() => component.ngOnDestroy()).not.toThrow();
   });
 });

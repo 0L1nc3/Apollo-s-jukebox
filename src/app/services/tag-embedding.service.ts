@@ -32,7 +32,7 @@ export class TagEmbeddingService {
     const wasmHref = new URL('taglib-web.wasm', document.baseURI).href;
     const res = await fetch(wasmHref);
     if (!res.ok) {
-      throw new Error(`taglib wasm fetch falló: ${res.status}`);
+      throw new Error(`taglib wasm fetch failed: ${res.status}`);
     }
     const wasmBinary = new Uint8Array(await res.arrayBuffer());
     const m = await import(/* webpackIgnore: true */ 'taglib-wasm');

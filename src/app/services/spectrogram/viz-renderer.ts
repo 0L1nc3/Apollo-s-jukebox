@@ -363,7 +363,7 @@ export class VizRenderer {
         return oc;
       }
     } catch {
-      /* caer a HTMLCanvasElement */
+      /* fall back to HTMLCanvasElement */
     }
     const canvas = document.createElement('canvas');
     canvas.width = GLOW_SIZE;

@@ -4,15 +4,15 @@ import {
 } from './background-tint.util';
 
 describe('background-tint util', () => {
-  it('parsea un hex de 6 dígitos', () => {
+  it('parses a 6-digit hex', () => {
     expect(parseSurfaceTint('#0a0a0a')).toEqual({ kind: 'solid', rgb: '10, 10, 10' });
   });
 
-  it('parsea un hex de 3 dígitos', () => {
+  it('parses a 3-digit hex', () => {
     expect(parseSurfaceTint('#fff')).toEqual({ kind: 'solid', rgb: '255, 255, 255' });
   });
 
-  it('parsea un degradado de dos stops', () => {
+  it('parses a two-stop gradient', () => {
     expect(parseSurfaceTint('linear-gradient(135deg, #f5f5f7, #d6133a)')).toEqual({
       kind: 'gradient',
       from: '245, 245, 247',
@@ -20,26 +20,26 @@ describe('background-tint util', () => {
     });
   });
 
-  it('parsea un valor rgb()', () => {
+  it('parses an rgb() value', () => {
     expect(parseSurfaceTint('rgb(10, 20, 30)')).toEqual({
       kind: 'solid',
       rgb: '10, 20, 30',
     });
   });
 
-  it('devuelve null para valores no válidos', () => {
+  it('returns null for invalid values', () => {
     expect(parseSurfaceTint('')).toBeNull();
     expect(parseSurfaceTint('banana')).toBeNull();
     expect(parseSurfaceTint('linear-gradient(90deg, #fff, #000)')).toBeNull();
   });
 
-  it('compone un valor translúcido sólido', () => {
+  it('composes a translucent solid value', () => {
     expect(translucentValue({ kind: 'solid', rgb: '10, 20, 30' }, 0.74)).toBe(
       'rgba(10, 20, 30, 0.74)',
     );
   });
 
-  it('compone un valor translúcido en gradiente', () => {
+  it('composes a translucent gradient value', () => {
     const value = translucentValue(
       { kind: 'gradient', from: '1, 2, 3', to: '4, 5, 6' },
       0.4,
