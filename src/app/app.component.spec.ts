@@ -602,4 +602,116 @@ describe('AppComponent', () => {
       expect(host.querySelector('.more-sheet')).toBeNull();
     });
   });
+
+  describe('mobile playback bar (U03)', () => {
+    const stubViewport = (mobile: boolean, compact: boolean): void => {
+      spyOn(window, 'matchMedia').and.callFake((query: string) => ({
+        matches: query.includes('767')
+          ? mobile
+          : query.includes('1023')
+            ? compact
+            : false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList);
+    };
+
+    const render = async (): Promise<HTMLElement> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('puts the playback controls at the bottom on mobile and moves volume into More', async () => {
+      stubViewport(true, true);
+      const host = await render();
+
+      expect(component.isMobile()).toBeTrue();
+      expect(component.isCompact()).toBeTrue();
+      const bar = host.querySelector('.controls-bar') as HTMLElement;
+      expect(bar.querySelector('.np-wrap')).not.toBeNull();
+      expect(bar.querySelector('.transport')).not.toBeNull();
+      expect(bar.querySelector('.mode-row')).not.toBeNull();
+      expect(bar.querySelector('.progress-row')).not.toBeNull();
+      expect(bar.querySelector('.vol-wrap')).toBeNull();
+      expect(host.querySelector('.more-btn')).not.toBeNull();
+
+      (host.querySelector('.more-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const volume = host.querySelector('#more-volume') as HTMLInputElement;
+      expect(volume).not.toBeNull();
+      expect(volume.getAttribute('aria-label')).toBe('controls.volume');
+      volume.value = '0.25';
+      volume.dispatchEvent(new Event('input'));
+      expect(player.setVolume).toHaveBeenCalledWith(0.25);
+      expect(prefs.saveVolume).toHaveBeenCalledWith(0.25);
+    });
+
+    it('keeps the desktop controls bar with inline volume and no More button', async () => {
+      stubViewport(false, false);
+      const host = await render();
+
+      expect(component.isMobile()).toBeFalse();
+      expect(component.isCompact()).toBeFalse();
+      expect(host.querySelector('.vol-wrap')).not.toBeNull();
+      expect(host.querySelector('.controls-bar .vol-slider')?.getAttribute('aria-label')).toBe(
+        'controls.volume',
+      );
+      expect(host.querySelector('.more-btn')).toBeNull();
+    });
+
+    it('keeps mobile transport and mode actions unchanged', async () => {
+      stubViewport(true, true);
+      const host = await render();
+      const buttons = Array.from(
+        host.querySelectorAll('.controls-bar .ctrl-btn'),
+      ) as HTMLButtonElement[];
+      buttons[0].click();
+      buttons[1].click();
+      buttons[2].click();
+      const mode = host.querySelector('.controls-bar .mode-btn') as HTMLButtonElement;
+      mode.click();
+
+      expect(orchestrator.prev).toHaveBeenCalled();
+      expect(player.togglePlay).toHaveBeenCalled();
+      expect(orchestrator.next).toHaveBeenCalled();
+      expect(orchestrator.setPlayMode).toHaveBeenCalled();
+    });
+
+    it('hides inline volume when the browser cannot adjust it (iOS)', async () => {
+      stubViewport(false, false);
+      const host = await render();
+      expect(host.querySelector('.vol-wrap')).not.toBeNull();
+
+      (component as any).volumeAdjustable.set(false);
+      fixture.detectChanges();
+      expect(host.querySelector('.vol-wrap')).toBeNull();
+    });
+
+    it('does not put a dead volume slider in More when volume is unsupported', async () => {
+      stubViewport(true, true);
+      const host = await render();
+      (component as any).volumeAdjustable.set(false);
+      fixture.detectChanges();
+      (host.querySelector('.more-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(host.querySelector('#more-volume')).toBeNull();
+    });
+
+    it('keeps the update banner rendered while mobile controls are visible', async () => {
+      stubViewport(true, true);
+      await render();
+      pwa.updateAvailable$.next(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.controls-bar')).not.toBeNull();
+      expect(host.querySelector('.update-banner')).not.toBeNull();
+    });
+  });
 });

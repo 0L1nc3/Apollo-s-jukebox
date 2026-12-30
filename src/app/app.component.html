@@ -123,6 +123,25 @@
             }
           </div>
         </div>
+        @if (isCompact() && volumeAdjustable()) {
+          <div class="more-group">
+            <label class="more-group-label" for="more-volume">{{ t('controls.volume') }}</label>
+            <div class="more-volume">
+              <span class="vol-icon material-icons" aria-hidden="true">volume_up</span>
+              <input
+                id="more-volume"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                [value]="(volume$ | async) ?? 0.8"
+                (input)="setVolume($event)"
+                class="vol-slider"
+                [attr.aria-label]="t('controls.volume')"
+              />
+            </div>
+          </div>
+        }
         <div class="more-actions">
           <button type="button" class="more-action" (click)="openBackgroundFromMore()">
             <span class="material-icons">image</span>
@@ -210,18 +229,21 @@
       <span class="time">{{ formatTime(duration$ | async) }}</span>
     </div>
 
-    <div class="vol-wrap">
-      <span class="vol-icon material-icons">volume_up</span>
-      <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.01"
-        [value]="(volume$ | async) ?? 0.8"
-        (input)="setVolume($event)"
-        class="vol-slider"
-      />
-    </div>
+    @if (!isCompact() && volumeAdjustable()) {
+      <div class="vol-wrap">
+        <span class="vol-icon material-icons" aria-hidden="true">volume_up</span>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          [value]="(volume$ | async) ?? 0.8"
+          (input)="setVolume($event)"
+          class="vol-slider"
+          [attr.aria-label]="t('controls.volume')"
+        />
+      </div>
+    }
   </div>
 
   <main class="main" [class.is-mobile]="isMobile()">

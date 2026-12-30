@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, inject, OnInit, OnDestroy, HostListene
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FileLoaderComponent } from './components/file-loader/file-loader.component';
+import { supportsVolumeControl } from './utils/volume.util';
 import { SongListComponent } from './components/song-list/song-list.component';
 import { SpectrogramComponent } from './components/spectrogram/spectrogram.component';
 import { LyricsDisplayComponent } from './components/lyrics-display/lyrics-display.component';
@@ -87,6 +88,7 @@ export class AppComponent implements OnInit, OnDestroy {
   protected isMobile = signal(false);
   protected isCompact = signal(false);
   protected moreOpen = signal(false);
+  protected volumeAdjustable = signal(true);
   protected mainView = signal<'player' | 'library'>('library');
   protected rightPanel = signal<'viz' | 'karaoke'>('viz');
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
@@ -122,6 +124,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.mqCompactHandler = (e: MediaQueryListEvent) => this.isCompact.set(e.matches);
     this.mqCompact.addEventListener('change', this.mqCompactHandler);
 
+    this.volumeAdjustable.set(supportsVolumeControl());
     const savedTheme = this.preferences.loadTheme();
     if (savedTheme) this.setTheme(savedTheme);
     else this.background.apply(this.resolveTheme());

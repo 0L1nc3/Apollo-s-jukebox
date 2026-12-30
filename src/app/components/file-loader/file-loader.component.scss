@@ -217,3 +217,9 @@
   background: var(--bg-surface);
   box-shadow: 0 6px 18px var(--glow-brand-soft);
 }
+
+@media (max-height: 500px) {
+  .folder-compact {
+    min-height: 30px;
+  }
+}
