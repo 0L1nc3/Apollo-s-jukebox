@@ -1,8 +1,9 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, NO_ERRORS_SCHEMA } from '@angular/core';
+import { Component, EventEmitter, Input, Output, NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { AppComponent } from './app.component';
+import { KaraokeScorePopupComponent } from './components/karaoke-score-popup/karaoke-score-popup.component';
 import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
@@ -153,7 +154,7 @@ describe('AppComponent', () => {
       level: () => 0,
       voice: () => false,
       progress: () => ({ sung: 0, total: 0 }),
-      result: () => null,
+      result: signal<any>(null),
       canStart: () => false,
       start: jasmine.createSpy('start').and.resolveTo(),
       finish: jasmine.createSpy('finish'),
@@ -191,6 +192,7 @@ describe('AppComponent', () => {
             StubLyricsDisplayComponent,
             StubSpectrogramComponent,
             StubKaraokePanelComponent,
+            KaraokeScorePopupComponent,
           ],
           schemas: [NO_ERRORS_SCHEMA],
         },
@@ -289,6 +291,42 @@ describe('AppComponent', () => {
     expect(StubSpectrogramComponent.created).toBe(1);
     expect(StubSpectrogramComponent.destroyed).toBe(0);
     expect(karaoke.cancel).not.toHaveBeenCalled();
+  });
+
+  it('shows the result popup on any tab and blocks shortcuts while open', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+
+    karaoke.result.set({
+      score: 80,
+      sungLines: 1,
+      totalLines: 2,
+      sung: [true, false],
+      title: 'Title',
+      artist: 'Artist',
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
+
+    component.setMainView('player');
+    component.setRightPanel('karaoke');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
+
+    const preventDefault = jasmine.createSpy('preventDefault');
+    component.handleKeyboard({
+      code: 'Space',
+      target: document.body,
+      preventDefault,
+    } as unknown as KeyboardEvent);
+    component.handleKeyboard({
+      code: 'ArrowLeft',
+      target: document.body,
+      preventDefault,
+    } as unknown as KeyboardEvent);
+    expect(player.togglePlay).not.toHaveBeenCalled();
+    expect(player.seek).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
   });
 
   it('setTheme saves and applies per theme', () => {

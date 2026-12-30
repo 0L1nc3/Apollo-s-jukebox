@@ -17,9 +17,11 @@ describe('AppComponent (browser-api)', () => {
   let player: any;
   let prefs: any;
   let bg: any;
+  let karaokeResult: any;
 
   beforeEach(async () => {
     mock.stub('matchMedia', makeMatchMedia(false));
+    karaokeResult = null;
     player = {
       currentSong$: new BehaviorSubject(null), isPlaying$: new BehaviorSubject(false),
       currentTime$: new BehaviorSubject(0), duration$: new BehaviorSubject(100),
@@ -52,7 +54,7 @@ describe('AppComponent (browser-api)', () => {
         { provide: UI_I18N, useValue: { lang: () => 'en', t: (k: string) => k, setLang: jasmine.createSpy('setLang') } },
         { provide: CatalogService, useValue: { restoreSongs: () => Promise.resolve([]) } },
         { provide: MetadataCacheService, useValue: { hydrateSongs: async (s: any[]) => s } },
-        { provide: KARAOKE_SESSION, useValue: { state: () => 'idle', error: () => null, level: () => 0, voice: () => false, progress: () => ({ sung: 0, total: 0 }), result: () => null, canStart: () => false, start: () => Promise.resolve(), finish: () => {}, cancel: () => {}, dismiss: () => {} } },
+        { provide: KARAOKE_SESSION, useValue: { state: () => 'idle', error: () => null, level: () => 0, voice: () => false, progress: () => ({ sung: 0, total: 0 }), result: () => karaokeResult, canStart: () => false, start: () => Promise.resolve(), finish: () => {}, cancel: () => {}, dismiss: () => {} } },
       ],
     }).overrideComponent(AppComponent, { set: { imports: [], template: '<div class="main"></div>' } }).compileComponents();
 
@@ -86,6 +88,29 @@ describe('AppComponent (browser-api)', () => {
     expect(player.seek).toHaveBeenCalled();
     component.handleKeyboard(ev('ArrowRight'));
     expect(player.seek).toHaveBeenCalled();
+  });
+
+  it('handleKeyboard ignores shortcuts while a karaoke result is open', () => {
+    karaokeResult = {
+      score: 70,
+      sungLines: 2,
+      totalLines: 3,
+      sung: [true, true, false],
+      title: 'Song',
+      artist: 'Artist',
+    };
+    player.togglePlay.calls.reset();
+    player.seek.calls.reset();
+    player.setVolume.calls.reset();
+    const ev = (code: string) => ({ code, preventDefault: jasmine.createSpy('pd'), target: document.body } as any);
+    component.handleKeyboard(ev('Space'));
+    component.handleKeyboard(ev('ArrowLeft'));
+    component.handleKeyboard(ev('ArrowRight'));
+    component.handleKeyboard(ev('ArrowUp'));
+    component.handleKeyboard(ev('MediaPlayPause'));
+    expect(player.togglePlay).not.toHaveBeenCalled();
+    expect(player.seek).not.toHaveBeenCalled();
+    expect(player.setVolume).not.toHaveBeenCalled();
   });
 
   it('resize handlers move panels and finish', () => {

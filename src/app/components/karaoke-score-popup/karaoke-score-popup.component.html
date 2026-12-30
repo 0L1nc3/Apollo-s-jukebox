@@ -1,0 +1,36 @@
+@if (session.result(); as result) {
+  <div class="score-backdrop" (click)="close()">
+    <div
+      class="score-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="karaoke-result-title"
+      (click)="$event.stopPropagation()"
+    >
+      <h2 id="karaoke-result-title" class="score-title">{{ t('karaoke.result.title') }}</h2>
+
+      <div class="score-song">
+        <p class="score-song-title">{{ result.title }}</p>
+        @if (result.artist) {
+          <p class="score-artist">{{ result.artist }}</p>
+        }
+      </div>
+
+      <p class="score-message">{{ t(messageKey()) }}</p>
+
+      <div class="score-value">
+        <span class="score-number">{{ result.score }}</span>
+        <span class="score-label">{{ t('karaoke.result.score') }}</span>
+      </div>
+
+      <p class="score-lines">
+        {{ t('karaoke.lines') }}: {{ result.sungLines }} / {{ result.totalLines }}
+      </p>
+      <p class="score-no-pitch">{{ t('karaoke.result.noPitch') }}</p>
+
+      <button #closeButton type="button" class="score-close" (click)="close()">
+        {{ t('karaoke.close') }}
+      </button>
+    </div>
+  </div>
+}

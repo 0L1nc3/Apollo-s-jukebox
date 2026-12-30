@@ -8,6 +8,7 @@ import { LyricsDisplayComponent } from './components/lyrics-display/lyrics-displ
 import { QueuePanelComponent } from './components/queue-panel/queue-panel.component';
 import { LyricsBatchEmbedComponent } from './components/lyrics-batch-embed/lyrics-batch-embed.component';
 import { KaraokePanelComponent } from './components/karaoke-panel/karaoke-panel.component';
+import { KaraokeScorePopupComponent } from './components/karaoke-score-popup/karaoke-score-popup.component';
 import { NowPlayingDirective } from './directives/now-playing.directive';
 import { IAudioPlayer } from './interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from './interfaces/playback-orchestrator.interface';
@@ -54,6 +55,7 @@ import {
     ThemeCustomizerComponent,
     LyricsBatchEmbedComponent,
     KaraokePanelComponent,
+    KaraokeScorePopupComponent,
     NowPlayingDirective,
   ],
   templateUrl: 'app.component.html',
@@ -380,6 +382,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   handleKeyboard(event: KeyboardEvent): void {
+    if (this.karaoke.result()) return;
     const target = event.target as HTMLElement;
     if (
       target.tagName === 'INPUT' ||
