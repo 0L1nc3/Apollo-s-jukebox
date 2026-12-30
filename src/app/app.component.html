@@ -128,10 +128,7 @@
 
     <div class="progress-row">
       <span class="time">{{ formatTime(currentTime$ | async) }}</span>
-      <div class="seekbar" (click)="seek($event)">
-        <div class="seek-fill" [style.width.%]="progress()"></div>
-        <div class="seek-thumb" [style.left.%]="progress()"></div>
-      </div>
+      <app-seek-bar />
       <span class="time">{{ formatTime(duration$ | async) }}</span>
     </div>
 

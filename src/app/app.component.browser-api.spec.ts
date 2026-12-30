@@ -191,20 +191,6 @@ describe('AppComponent (browser-api)', () => {
     expect(prefs.saveVolume).toHaveBeenCalledWith(0.25);
   });
 
-  it('seek computes relative position', () => {
-    const bar: any = { getBoundingClientRect: () => ({ left: 0, width: 200 }) };
-    component.seek({ currentTarget: bar, clientX: 100 } as any);
-    expect(player.seek).toHaveBeenCalledWith(50);
-  });
-
-  it('progress with zero and positive duration', () => {
-    (player as any).durationValue = 0;
-    expect(component.progress()).toBe(0);
-    (player as any).durationValue = 100;
-    (player as any).currentTimeValue = 25;
-    expect(component.progress()).toBe(25);
-  });
-
   it('setMode toggles to sequential when same mode', () => {
     const orch = TestBed.inject(PLAYBACK_ORCHESTRATOR) as any;
     orch.playModeValue = 'random';

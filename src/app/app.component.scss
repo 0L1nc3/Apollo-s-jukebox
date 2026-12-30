@@ -284,41 +284,13 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-width: 160px;
+  min-width: 290px;
 }
 .time {
   color: var(--text-dim);
   font-size: var(--font-md);
   font-variant-numeric: tabular-nums;
   min-width: 36px;
-}
-.seekbar {
-  flex: 1;
-  height: 8px;
-  background: var(--control-track);
-  border-radius: 4px;
-  cursor: pointer;
-  position: relative;
-}
-.seek-fill {
-  height: 100%;
-  background: var(--gradient-seekbar);
-  border-radius: 4px;
-  transition: width 0.1s linear;
-}
-.seek-thumb {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 16px;
-  height: 16px;
-  background: var(--brand);
-  border-radius: 50%;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.seekbar:hover .seek-thumb {
-  opacity: 1;
 }
 
 .vol-wrap {
@@ -679,7 +651,8 @@
     flex-shrink: 0;
   }
   .progress-row {
-    flex: 1;
+    flex: 1 1 100%;
+    width: 100%;
     min-width: 0;
   }
   .vol-wrap {

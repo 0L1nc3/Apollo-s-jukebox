@@ -1,0 +1,27 @@
+<div
+  #track
+  class="seekbar"
+  [class.dragging]="dragging()"
+  [class.touch]="touch"
+  [class.disabled]="disabled()"
+  role="slider"
+  tabindex="0"
+  [attr.aria-label]="t('controls.seek')"
+  aria-valuemin="0"
+  [attr.aria-valuemax]="duration()"
+  [attr.aria-valuenow]="displayTime()"
+  [attr.aria-valuetext]="valueText()"
+  [attr.aria-disabled]="disabled() ? 'true' : null"
+  (pointerdown)="onPointerDown($event)"
+  (keydown)="onKeydown($event)"
+>
+  @if (dragging()) {
+    <span class="seek-preview" [style.left.%]="progressPercent()" aria-hidden="true">
+      {{ valueText() }}
+    </span>
+  }
+  <div class="seek-track">
+    <div class="seek-fill" [style.width.%]="progressPercent()"></div>
+    <div class="seek-thumb" [style.left.%]="progressPercent()"></div>
+  </div>
+</div>

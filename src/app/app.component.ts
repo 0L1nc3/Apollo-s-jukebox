@@ -9,6 +9,7 @@ import { QueuePanelComponent } from './components/queue-panel/queue-panel.compon
 import { LyricsBatchEmbedComponent } from './components/lyrics-batch-embed/lyrics-batch-embed.component';
 import { KaraokePanelComponent } from './components/karaoke-panel/karaoke-panel.component';
 import { KaraokeScorePopupComponent } from './components/karaoke-score-popup/karaoke-score-popup.component';
+import { SeekBarComponent } from './components/seek-bar/seek-bar.component';
 import { NowPlayingDirective } from './directives/now-playing.directive';
 import { IAudioPlayer } from './interfaces/audio-player.interface';
 import { IPlaybackOrchestrator } from './interfaces/playback-orchestrator.interface';
@@ -56,6 +57,7 @@ import {
     LyricsBatchEmbedComponent,
     KaraokePanelComponent,
     KaraokeScorePopupComponent,
+    SeekBarComponent,
     NowPlayingDirective,
   ],
   templateUrl: 'app.component.html',
@@ -290,12 +292,6 @@ export class AppComponent implements OnInit, OnDestroy {
     this.player.setVolume(v);
     this.preferences.saveVolume(v);
   }
-  seek(e: MouseEvent): void {
-    const bar = e.currentTarget as HTMLElement;
-    const rect = bar.getBoundingClientRect();
-    const pct = (e.clientX - rect.left) / rect.width;
-    this.player.seek(pct * this.player.durationValue);
-  }
   formatTime(s: number | null): string {
     return this.player.formatTime(s ?? 0);
   }
@@ -375,11 +371,6 @@ export class AppComponent implements OnInit, OnDestroy {
         }
       });
   }
-  progress(): number {
-    const dur = this.player.durationValue;
-    return dur > 0 ? (this.player.currentTimeValue / dur) * 100 : 0;
-  }
-
   @HostListener('document:keydown', ['$event'])
   handleKeyboard(event: KeyboardEvent): void {
     if (this.karaoke.result()) return;

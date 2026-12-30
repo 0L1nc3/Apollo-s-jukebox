@@ -69,6 +69,9 @@ class StubSpectrogramComponent {
 @Component({ selector: 'app-karaoke-panel', standalone: true, template: '' })
 class StubKaraokePanelComponent {}
 
+@Component({ selector: 'app-seek-bar', standalone: true, template: '' })
+class StubSeekBarComponent {}
+
 describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
   let component: any;
@@ -192,6 +195,7 @@ describe('AppComponent', () => {
             StubLyricsDisplayComponent,
             StubSpectrogramComponent,
             StubKaraokePanelComponent,
+            StubSeekBarComponent,
             KaraokeScorePopupComponent,
           ],
           schemas: [NO_ERRORS_SCHEMA],
@@ -403,9 +407,11 @@ describe('AppComponent', () => {
     expect(pwa.applyUpdate).toHaveBeenCalled();
   });
 
-  it('formatTime and progress work', () => {
+  it('formatTime works and the progress row renders the seek bar', () => {
     expect(component.formatTime(12)).toBe('12s');
-    expect(component.progress()).toBe(10);
+    fixture.detectChanges();
+    const row = (fixture.nativeElement as HTMLElement).querySelector('.progress-row');
+    expect(row?.querySelector('app-seek-bar')).not.toBeNull();
   });
 
   it('onSongChanged handles non-dynamic theme without error', () => {
@@ -414,22 +420,10 @@ describe('AppComponent', () => {
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('seek computes position and delegates', () => {
-    const bar = { getBoundingClientRect: () => ({ left: 0, width: 100 }) } as any;
-    component.seek({ currentTarget: bar, clientX: 25 } as any);
-    expect(player.seek).toHaveBeenCalledWith(25);
-  });
-
   it('isDarkTheme and resolveTheme', () => {
     component.setTheme('dark');
     expect(component.isDarkTheme()).toBeTrue();
     expect(component.resolveTheme()).toBe('dark');
-  });
-
-  it('progress returns 0 when there is no duration', () => {
-    player.durationValue = 0;
-    player.currentTimeValue = 10;
-    expect(component.progress()).toBe(0);
   });
 
   it('setMode toggles to sequential on same mode', () => {
