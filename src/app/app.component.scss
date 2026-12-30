@@ -596,10 +596,10 @@
 }
 
 .mobile-tabs {
-  display: flex;
+  display: none;
   flex-shrink: 0;
   gap: 2px;
-  padding: 0.4rem 0.6rem;
+  padding: 0.25rem 0.5rem;
   background: var(--bg-controls);
   border-bottom: 1px solid var(--border-default);
 }
@@ -772,23 +772,32 @@
     font-size: var(--font-4xl);
   }
   .player-page {
-    flex-direction: column;
-    overflow-y: auto;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
   }
-  .player-page .panel-viz {
-    order: 1;
-    flex: 0 0 55vh;
-    min-height: 260px;
+  .mobile-tabs {
+    display: flex;
+    grid-row: 1;
+    grid-column: 1;
   }
-  .player-page .panel-lyrics {
-    order: 2;
-    flex: 0 0 55vh;
-    min-height: 240px;
+  .mob-tab {
+    min-height: 44px;
   }
+  .player-page .panel {
+    grid-row: 2;
+    grid-column: 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    border-right: none;
+  }
+  .player-page .panel-viz,
+  .player-page .panel-lyrics,
   .player-page .panel-queue {
-    order: 3;
-    flex: 0 0 45vh;
-    min-height: 200px;
+    order: initial;
+    flex: none;
   }
   .panel {
     width: 100%;
@@ -801,6 +810,9 @@
   }
   .panel-lyrics {
     border-right: none;
+  }
+  .right-panel-switch {
+    display: none;
   }
   .update-banner {
     bottom: calc(124px + env(safe-area-inset-bottom, 0px));

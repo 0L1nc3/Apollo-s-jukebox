@@ -9,6 +9,9 @@ describe('UI dictionaries', () => {
       'controls.volume',
       'songlist.search',
       'viz.resizeCover',
+      'tabs.lyrics',
+      'tabs.viz',
+      'tabs.queue',
     ];
     for (const key of keys) {
       expect(I18N_KEYS as readonly string[]).toContain(key);

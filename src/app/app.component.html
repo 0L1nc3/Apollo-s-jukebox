@@ -286,8 +286,45 @@
         [attr.aria-hidden]="mainView() !== 'player'"
         [attr.inert]="mainView() !== 'player' ? '' : null"
       >
+        <div class="mobile-tabs" role="tablist" [attr.aria-label]="t('tabs.player')">
+          <button
+            type="button"
+            role="tab"
+            class="mob-tab"
+            [class.active]="mobilePanel() === 'lyrics'"
+            [attr.aria-selected]="mobilePanel() === 'lyrics'"
+            (click)="setMobilePanel('lyrics')"
+          >
+            <span class="material-icons" aria-hidden="true">lyrics</span>
+            <span class="mob-tab-label">{{ t('tabs.lyrics') }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="mob-tab"
+            [class.active]="mobilePanel() === 'viz'"
+            [attr.aria-selected]="mobilePanel() === 'viz'"
+            (click)="setMobilePanel('viz')"
+          >
+            <span class="material-icons" aria-hidden="true">album</span>
+            <span class="mob-tab-label">{{ t('tabs.viz') }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="mob-tab"
+            [class.active]="mobilePanel() === 'list'"
+            [attr.aria-selected]="mobilePanel() === 'list'"
+            (click)="setMobilePanel('list')"
+          >
+            <span class="material-icons" aria-hidden="true">queue_music</span>
+            <span class="mob-tab-label">{{ t('tabs.queue') }}</span>
+          </button>
+        </div>
+
         <section
           class="panel panel-queue"
+          [class.hidden]="isMobile() && mobilePanel() !== 'list'"
           [style.flex-basis.%]="isMobile() ? null : listWidth()"
         >
           <app-queue-panel />
@@ -307,9 +344,10 @@
 
         <section
           class="panel panel-lyrics"
+          [class.hidden]="isMobile() && mobilePanel() !== 'lyrics'"
           [style.flex-basis.%]="isMobile() ? null : lyricsWidth()"
         >
-          <app-lyrics-display (collapse)="setMainView('library')" />
+          <app-lyrics-display #lyricsDisplay (collapse)="setMainView('library')" />
         </section>
 
         @if (!isMobile() && !isTouch()) {
@@ -324,34 +362,39 @@
           ></div>
         }
 
-        <section class="panel panel-viz">
+        <section
+          class="panel panel-viz"
+          [class.hidden]="isMobile() && mobilePanel() !== 'viz'"
+        >
           <div class="right-panel-switch" role="tablist" [attr.aria-label]="t('karaoke.tab')">
             <button
               type="button"
               role="tab"
               class="right-tab"
+              [disabled]="isMobile()"
               [class.active]="rightPanel() === 'viz'"
               [attr.aria-selected]="rightPanel() === 'viz'"
               (click)="setRightPanel('viz')"
             >
-              <span class="material-icons">graphic_eq</span>
+              <span class="material-icons" aria-hidden="true">graphic_eq</span>
               <span>{{ t('karaoke.tabViz') }}</span>
             </button>
             <button
               type="button"
               role="tab"
               class="right-tab"
+              [disabled]="isMobile()"
               [class.active]="rightPanel() === 'karaoke'"
               [attr.aria-selected]="rightPanel() === 'karaoke'"
               (click)="setRightPanel('karaoke')"
             >
-              <span class="material-icons">mic</span>
+              <span class="material-icons" aria-hidden="true">mic</span>
               <span>{{ t('karaoke.tab') }}</span>
             </button>
           </div>
           <div class="right-panel-body">
-            <app-spectrogram [hidden]="rightPanel() !== 'viz'" />
-            <app-karaoke-panel [hidden]="rightPanel() !== 'karaoke'" />
+            <app-spectrogram #spectrogram [hidden]="!isMobile() && rightPanel() !== 'viz'" />
+            <app-karaoke-panel [hidden]="isMobile() || rightPanel() !== 'karaoke'" />
           </div>
         </section>
       </section>

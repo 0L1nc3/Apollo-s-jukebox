@@ -467,6 +467,10 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     return this.i18n.t(key, params);
   }
 
+  centerActiveLine(): void {
+    this.scrollToActive();
+  }
+
   private scrollToActive(): void {
     requestAnimationFrame(() => {
       const body = this.lyricsBodyRef?.nativeElement;

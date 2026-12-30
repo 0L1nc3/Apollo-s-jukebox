@@ -80,7 +80,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private metaCache = inject(MetadataCacheService);
 
   @ViewChild('themeCustomizer') private themeCustomizer?: ThemeCustomizerComponent;
-  @ViewChild(SpectrogramComponent) private spectrogram?: SpectrogramComponent;
+  @ViewChild('spectrogram') private spectrogram?: SpectrogramComponent;
+  @ViewChild('lyricsDisplay') private lyricsDisplay?: LyricsDisplayComponent;
   @ViewChild('fileLoader') private fileLoader?: FileLoaderComponent;
   @ViewChild('batchEmbed') private batchEmbed?: LyricsBatchEmbedComponent;
   @ViewChild('moreButton') private moreButton?: ElementRef<HTMLButtonElement>;
@@ -165,7 +166,13 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   setMobilePanel(panel: 'list' | 'lyrics' | 'viz'): void {
+    if (this.mobilePanel() === panel) return;
     this.mobilePanel.set(panel);
+    if (panel === 'lyrics') {
+      this.lyricsDisplay?.centerActiveLine();
+    } else if (panel === 'viz') {
+      this.spectrogram?.refresh();
+    }
   }
 
   setMainView(view: 'player' | 'library'): void {

@@ -168,6 +168,34 @@ it('translates according to current mode and language', async () => {
     expect(component.searchError() || component.activeRaw === '').toBeTruthy();
   });
 
+  it('centers the active line when requested', async () => {
+    currentSong$.next({
+      ...entry('s1', ''),
+      lrcTimings: [
+        { time: 0, text: 'one' },
+        { time: 5, text: 'two' },
+      ],
+    });
+    await flush();
+    const body = fixture.nativeElement.querySelector('.lyrics-body') as HTMLElement;
+    const active = document.createElement('div');
+    active.className = 'lyric-line active';
+    body.appendChild(active);
+    const scrollSpy = spyOn(body, 'scrollBy');
+    const originalRaf = window.requestAnimationFrame;
+    spyOn(window, 'requestAnimationFrame').and.callFake((cb: FrameRequestCallback) => {
+      cb(0);
+      return 0;
+    });
+    body.getBoundingClientRect = () => ({ top: 0, height: 200 }) as DOMRect;
+    active.getBoundingClientRect = () => ({ top: 40, height: 20 }) as DOMRect;
+
+    component.centerActiveLine();
+    expect(scrollSpy).toHaveBeenCalled();
+
+    window.requestAnimationFrame = originalRaf;
+  });
+
   it('switches to original mode without triggering translation', async () => {
     currentSong$.next(entry('s1', 'one'));
     await setMode('original');

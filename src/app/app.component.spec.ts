@@ -65,6 +65,10 @@ class StubQueuePanelComponent {}
 @Component({ selector: 'app-lyrics-display', standalone: true, template: '' })
 class StubLyricsDisplayComponent {
   @Output() collapse = new EventEmitter<void>();
+  centerCalls = 0;
+  centerActiveLine(): void {
+    this.centerCalls++;
+  }
 }
 
 @Component({ selector: 'app-spectrogram', standalone: true, template: '' })
@@ -288,6 +292,8 @@ describe('AppComponent', () => {
   });
 
   it('switches to karaoke without destroying the visualizer and refreshes it on return', () => {
+    fixture.detectChanges();
+    component.isMobile.set(false);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const spectrogramEl = host.querySelector('app-spectrogram') as HTMLElement;
@@ -644,6 +650,146 @@ describe('AppComponent', () => {
       fixture.detectChanges();
       expect(fileLoader.refreshed).toBe(1);
       expect(host.querySelector('.more-sheet')).toBeNull();
+    });
+  });
+
+  describe('mobile player tabs (U05)', () => {
+    const stubViewport = (mobile: boolean, compact: boolean): void => {
+      spyOn(window, 'matchMedia').and.callFake((query: string) => ({
+        matches: query.includes('767')
+          ? mobile
+          : query.includes('1023')
+            ? compact
+            : false,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList);
+    };
+
+    const render = async (): Promise<HTMLElement> => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('defaults to lyrics on mobile and switches panels without recreating components', async () => {
+      stubViewport(true, true);
+      const host = await render();
+      component.setMainView('player');
+      fixture.detectChanges();
+
+      const tabs = Array.from(host.querySelectorAll('.mobile-tabs .mob-tab')) as HTMLButtonElement[];
+      expect(tabs.length).toBe(3);
+      expect(tabs[0].textContent).toContain('tabs.lyrics');
+      expect(tabs[1].textContent).toContain('tabs.viz');
+      expect(tabs[2].textContent).toContain('tabs.queue');
+      expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+
+      const player = host.querySelector('.player-page') as HTMLElement;
+      const queuePanel = player.querySelector('.panel-queue') as HTMLElement;
+      const lyricsPanel = player.querySelector('.panel-lyrics') as HTMLElement;
+      const vizPanel = player.querySelector('.panel-viz') as HTMLElement;
+      const spectrogramEl = host.querySelector('app-spectrogram') as HTMLElement;
+      const karaokeEl = host.querySelector('app-karaoke-panel') as HTMLElement;
+      const lyricsEl = host.querySelector('app-lyrics-display') as HTMLElement;
+      const lyrics = fixture.debugElement.query(
+        (de) => de.componentInstance instanceof StubLyricsDisplayComponent,
+      ).componentInstance as StubLyricsDisplayComponent;
+
+      expect(lyricsPanel.classList.contains('hidden')).toBeFalse();
+      expect(vizPanel.classList.contains('hidden')).toBeTrue();
+      expect(queuePanel.classList.contains('hidden')).toBeTrue();
+      expect(StubSpectrogramComponent.created).toBe(1);
+
+      tabs[1].click();
+      fixture.detectChanges();
+      expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+      expect(lyricsPanel.classList.contains('hidden')).toBeTrue();
+      expect(vizPanel.classList.contains('hidden')).toBeFalse();
+      expect(StubSpectrogramComponent.created).toBe(1);
+      expect(host.querySelector('app-spectrogram')).toBe(spectrogramEl);
+
+      tabs[2].click();
+      fixture.detectChanges();
+      expect(queuePanel.classList.contains('hidden')).toBeFalse();
+      expect(vizPanel.classList.contains('hidden')).toBeTrue();
+      expect(host.querySelector('app-queue-panel')).not.toBeNull();
+      expect(host.querySelector('app-queue-panel')).toBe(player.querySelector('app-queue-panel'));
+
+      tabs[0].click();
+      fixture.detectChanges();
+      expect(lyricsPanel.classList.contains('hidden')).toBeFalse();
+      expect(host.querySelector('app-lyrics-display')).toBe(lyricsEl);
+      expect(lyrics.centerCalls).toBe(1);
+      expect(StubSpectrogramComponent.created).toBe(1);
+      expect(StubSpectrogramComponent.destroyed).toBe(0);
+      expect(karaokeEl).not.toBeNull();
+    });
+
+    it('refreshes the cover when returning to the visual tab', async () => {
+      stubViewport(true, true);
+      const host = await render();
+      component.setMainView('player');
+      fixture.detectChanges();
+      const spectrogram = StubSpectrogramComponent.last!;
+      const tabs = Array.from(host.querySelectorAll('.mobile-tabs .mob-tab')) as HTMLButtonElement[];
+
+      tabs[1].click();
+      fixture.detectChanges();
+      expect(spectrogram.refreshCalls).toBe(1);
+
+      tabs[0].click();
+      fixture.detectChanges();
+      tabs[1].click();
+      fixture.detectChanges();
+      expect(spectrogram.refreshCalls).toBe(2);
+      expect(component.mobilePanel()).toBe('viz');
+    });
+
+    it('shows all three panels on desktop', async () => {
+      stubViewport(false, false);
+      const host = await render();
+      component.setMainView('player');
+      fixture.detectChanges();
+      const panels = Array.from(host.querySelectorAll('.player-page > .panel')) as HTMLElement[];
+      expect(panels.length).toBe(3);
+      expect(panels.some((p) => p.classList.contains('hidden'))).toBeFalse();
+      expect(host.querySelector('.mobile-tabs')).not.toBeNull();
+    });
+
+    it('disables the visualizer/karaoke switch on phones and keeps both enabled on tablets', async () => {
+      stubViewport(true, true);
+      const host = await render();
+      component.setMainView('player');
+      fixture.detectChanges();
+      component.mobilePanel.set('viz');
+      component.rightPanel.set('karaoke');
+      fixture.detectChanges();
+
+      const rightTabs = Array.from(host.querySelectorAll('.right-tab')) as HTMLButtonElement[];
+      expect(rightTabs.length).toBe(2);
+      expect(rightTabs.every((tab) => tab.disabled)).toBeTrue();
+      const spectrogramEl = host.querySelector('app-spectrogram') as HTMLElement;
+      const karaokeEl = host.querySelector('app-karaoke-panel') as HTMLElement;
+      expect(spectrogramEl.hidden).toBeFalse();
+      expect(karaokeEl.hidden).toBeTrue();
+
+      component.isMobile.set(false);
+      fixture.detectChanges();
+      expect(rightTabs.every((tab) => tab.disabled)).toBeFalse();
+      expect(spectrogramEl.hidden).toBeTrue();
+      expect(karaokeEl.hidden).toBeFalse();
+      rightTabs[0].click();
+      fixture.detectChanges();
+      expect(component.rightPanel()).toBe('viz');
+      expect(spectrogramEl.hidden).toBeFalse();
+      expect(karaokeEl.hidden).toBeTrue();
     });
   });
 
