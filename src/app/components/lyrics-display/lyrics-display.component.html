@@ -165,7 +165,13 @@
       </div>
 
       @if (searchError()) {
-        <div class="error-msg">{{ searchError() }}</div>
+        <div class="error-msg" role="alert">{{ searchError() }}</div>
+        <div class="actions">
+          <button class="action-btn" (click)="openSearchEditor()">
+            <span class="material-icons">tune</span>
+            {{ t('lyrics.changeSearch') }}
+          </button>
+        </div>
       }
 
       @if (activeSource) {

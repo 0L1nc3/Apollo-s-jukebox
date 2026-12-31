@@ -202,4 +202,26 @@ it('translates according to current mode and language', async () => {
     expect(translateSpy).not.toHaveBeenCalled();
     expect(component.lyricsMode()).toBe('original');
   });
+
+  it('offers to edit the search from the lyrics-not-found notice', async () => {
+    const lyrics = TestBed.inject(LYRICS_SERVICE) as any;
+    lyrics.searchLyricsOnline = () => Promise.resolve(null);
+    lyrics.searchLyricsCandidates = () => Promise.resolve([]);
+    currentSong$.next({ ...entry('s1', ''), title: 'Song', artist: 'Artist' });
+    await flush();
+    component.searchLyricsOnline();
+    await flush();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.error-msg')?.textContent).toContain('lyrics.errorTitle');
+    const button = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.no-lyrics .action-btn'),
+    ).find((b) => b.textContent?.includes('lyrics.changeSearch'))!;
+    expect(button).toBeTruthy();
+    button.click();
+    await flush();
+    expect(component.showPicker()).toBeTrue();
+    expect(component.queryEditOpen()).toBeTrue();
+    expect(component.qArtist()).toBe('Artist');
+    expect(component.qTitle()).toBe('Song');
+  });
 });

@@ -378,6 +378,11 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  openSearchEditor(): void {
+    this.openPicker();
+    this.queryEditOpen.set(true);
+  }
+
   openPicker(): void {
     const song = this.currentSong;
     if (!song || this.showPicker()) return;

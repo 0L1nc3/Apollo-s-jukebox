@@ -27,6 +27,7 @@ import { Song, PlayMode, ThemeName, LanguageCode } from './models/song.model';
 import { LANGUAGES } from './models/language.model';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
+import { SavedFolder } from './services/persistence-db';
 import { ThemeCustomizerComponent } from './components/theme-customizer/theme-customizer.component';
 import { adjustPanelWidths, PANEL_COLLAPSE, PANEL_DEFAULTS, PANEL_VIZ_MIN } from './panel-layout.util';
 import {
@@ -94,6 +95,7 @@ export class AppComponent implements OnInit, OnDestroy {
   protected moreOpen = signal(false);
   protected volumeAdjustable = signal(true);
   protected mainView = signal<'player' | 'library'>('library');
+  protected catalogState = signal<'ready' | 'noFolder' | 'noAudio' | 'permissionLost'>('noFolder');
   protected rightPanel = signal<'viz' | 'karaoke'>('viz');
   protected mobilePanel = signal<'list' | 'lyrics' | 'viz'>('lyrics');
   protected tabletQueueOpen = signal(false);
@@ -171,10 +173,60 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private async restoreFolder(): Promise<void> {
     const folder = await this.persistence.loadFolder();
-    if (!folder) return;
+    if (!folder) {
+      this.catalogState.set('noFolder');
+      return;
+    }
+    if (folder.handle) {
+      const handle = folder.handle as FileSystemDirectoryHandle & {
+        queryPermission?: (options: { mode: 'read' }) => Promise<string>;
+      };
+      if (typeof handle.queryPermission === 'function') {
+        try {
+          const state = await handle.queryPermission({ mode: 'read' });
+          if (state && state !== 'granted') {
+            this.catalogState.set('permissionLost');
+            return;
+          }
+        } catch {
+          this.catalogState.set('permissionLost');
+          return;
+        }
+      }
+    }
+    await this.applyRestoredFolder(folder);
+  }
+
+  private async applyRestoredFolder(folder: SavedFolder): Promise<void> {
     const songs = await this.catalogService.restoreSongs(folder);
     const hydrated = await this.metaCache.hydrateSongs(songs);
     this.songRepo.setSongs(hydrated);
+    this.catalogState.set(hydrated.length > 0 ? 'ready' : 'noAudio');
+  }
+
+  protected onFolderApplied(count: number): void {
+    this.catalogState.set(count > 0 ? 'ready' : 'noAudio');
+  }
+
+  protected chooseFolderFromEmpty(): void {
+    this.fileLoader?.pickFolder();
+  }
+
+  protected async reauthorizeFolder(): Promise<void> {
+    const folder = await this.persistence.loadFolder();
+    const handle = folder?.handle as
+      | (FileSystemDirectoryHandle & {
+          requestPermission?: (options: { mode: 'read' }) => Promise<string>;
+        })
+      | undefined;
+    if (!folder || !handle) return;
+    try {
+      const state = await handle.requestPermission?.({ mode: 'read' });
+      if (state && state !== 'granted') return;
+    } catch {
+      return;
+    }
+    await this.applyRestoredFolder(folder);
   }
 
   setMobilePanel(panel: 'list' | 'lyrics' | 'viz'): void {

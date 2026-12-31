@@ -9,7 +9,12 @@
     hidden
   />
   @if (compact()) {
-    @if (savedFolderName() || loadedCount() > 0) {
+    @if (noCompatibleAudio()) {
+      <div class="folder-compact">
+        <span class="material-icons" aria-hidden="true">folder_off</span>
+        <span class="folder-text">{{ i18n.t('fileloader.noCompatibleAudio') }}</span>
+      </div>
+    } @else if (savedFolderName() || loadedCount() > 0) {
       <div class="folder-compact">
         <span class="material-icons" aria-hidden="true">folder_open</span>
         <span class="folder-text">
@@ -26,14 +31,18 @@
       </div>
     }
   } @else {
-    @if (savedFolderName() || loadedCount() > 0) {
+    @if (noCompatibleAudio() || savedFolderName() || loadedCount() > 0) {
       <div class="folder-info">
-        <span class="folder-text">
-          <strong>{{ loadedCount() }}</strong> {{ i18n.t('common.songs') }}
-          @if (savedFolderName(); as name) {
-            — {{ name }}
-          }
-        </span>
+        @if (noCompatibleAudio()) {
+          <span class="folder-text">{{ i18n.t('fileloader.noCompatibleAudio') }}</span>
+        } @else {
+          <span class="folder-text">
+            <strong>{{ loadedCount() }}</strong> {{ i18n.t('common.songs') }}
+            @if (savedFolderName(); as name) {
+              — {{ name }}
+            }
+          </span>
+        }
         <button class="change-btn" (click)="pickFolder()">
           <span class="material-icons">folder_open</span>
           {{ i18n.t('fileloader.changeFolder') }}

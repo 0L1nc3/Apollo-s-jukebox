@@ -41,7 +41,7 @@ La auditoría mide la vista Reproductor con canciones de prueba; no cubre la Lis
 | U05 | Lyrics first on mobile | U03 | U05 | [x] |
 | U06 | Tablet layout | U02 | U06 | [x] |
 | U07 | Mobile song list | U04 | - | [x] |
-| U08 | Estados vacíos y errores | - | - | [ ] |
+| U08 | Empty and error states | - | - | [x] |
 | U09 | Legibilidad y accesibilidad | - | - | [ ] |
 | U10 | Atajos y silencio | U01 | - | [ ] |
 | U11 | Retomar donde quedaste | - | - | [ ] |

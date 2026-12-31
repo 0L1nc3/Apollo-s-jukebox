@@ -24,6 +24,7 @@ import { makeSong } from './testing/test-helpers';
 @Component({ selector: 'app-file-loader', standalone: true, template: '' })
 class StubFileLoaderComponent {
   @Input() compact = false;
+  @Output() folderApplied = new EventEmitter<number>();
   notice = signal('');
   picked = 0;
   refreshed = 0;
@@ -60,7 +61,10 @@ class StubLyricsBatchEmbedComponent {
   template: '<div class="stub-song-scroll" style="height: 40px; overflow-y: auto"><div style="height: 400px"></div></div>',
 })
 class StubSongListComponent {
+  @Input() catalogState = 'noFolder';
   @Output() collapse = new EventEmitter<void>();
+  @Output() chooseFolder = new EventEmitter<void>();
+  @Output() reauthorizeFolder = new EventEmitter<void>();
 }
 
 @Component({ selector: 'app-queue-panel', standalone: true, template: '' })
@@ -798,6 +802,68 @@ describe('AppComponent', () => {
       expect(component.rightPanel()).toBe('viz');
       expect(spectrogramEl.hidden).toBeFalse();
       expect(karaokeEl.hidden).toBeTrue();
+    });
+  });
+
+  describe('folder states (U08)', () => {
+    it('enters the no-compatible-audio state for an empty restored folder', async () => {
+      persistence.loadFolder.and.resolveTo({ id: 'default', catalog: [] });
+      catalog.restoreSongs.and.resolveTo([]);
+      await component.ngOnInit();
+      expect(component.catalogState()).toBe('noAudio');
+    });
+
+    it('offers to reauthorize when saved folder permission is lost and restores afterwards', async () => {
+      let permission = 'denied';
+      const handle = {
+        queryPermission: jasmine.createSpy('queryPermission').and.callFake(() => Promise.resolve(permission)),
+        requestPermission: jasmine.createSpy('requestPermission').and.callFake(() => {
+          permission = 'granted';
+          return Promise.resolve('granted');
+        }),
+      };
+      const songs = [makeSong({ id: '1' })];
+      persistence.loadFolder.and.resolveTo({
+        id: 'default',
+        name: 'Music',
+        handle,
+        catalog: [{ id: '1', fileName: 'a.mp3', relativePath: 'a.mp3' }],
+      });
+      catalog.restoreSongs.and.resolveTo(songs);
+      metaCache.hydrateSongs.and.resolveTo(songs);
+
+      await component.ngOnInit();
+      expect(component.catalogState()).toBe('permissionLost');
+      expect(catalog.restoreSongs).not.toHaveBeenCalled();
+
+      await component.reauthorizeFolder();
+      expect(handle.requestPermission).toHaveBeenCalledWith({ mode: 'read' });
+      expect(catalog.restoreSongs).toHaveBeenCalledWith(
+        jasmine.objectContaining({ name: 'Music' }),
+      );
+      expect(songRepo.setSongs).toHaveBeenCalledWith(songs);
+      expect(component.catalogState()).toBe('ready');
+    });
+
+    it('wires empty-state actions to the folder picker and updates state when a folder is applied', () => {
+      fixture.detectChanges();
+      const fileLoader = fixture.debugElement.query(
+        (de) => de.componentInstance instanceof StubFileLoaderComponent,
+      ).componentInstance as StubFileLoaderComponent;
+      const songList = fixture.debugElement.query(
+        (de) => de.componentInstance instanceof StubSongListComponent,
+      ).componentInstance as StubSongListComponent;
+
+      songList.chooseFolder.emit();
+      expect(fileLoader.picked).toBe(1);
+      fileLoader.folderApplied.emit(0);
+      fixture.detectChanges();
+      expect(component.catalogState()).toBe('noAudio');
+      expect(songList.catalogState).toBe('noAudio');
+      fileLoader.folderApplied.emit(3);
+      fixture.detectChanges();
+      expect(component.catalogState()).toBe('ready');
+      expect(songList.catalogState).toBe('ready');
     });
   });
 

@@ -5,6 +5,7 @@ import {
   OnInit,
   OnDestroy,
   signal,
+  input,
   Output,
   EventEmitter,
   HostListener,
@@ -84,7 +85,10 @@ export class SongListComponent implements OnInit, OnDestroy {
   protected activeGroupId = signal<string | null>(null);
   protected collapsedGroups = signal<ReadonlySet<string>>(new Set());
   @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
+  readonly catalogState = input<'ready' | 'noFolder' | 'noAudio' | 'permissionLost'>('noFolder');
   @Output() readonly collapse = new EventEmitter<void>();
+  @Output() readonly chooseFolder = new EventEmitter<void>();
+  @Output() readonly reauthorizeFolder = new EventEmitter<void>();
 
   private allSongs$ = this.songRepo.songs$;
   private search$ = new BehaviorSubject<string>(this.prefs.loadSearch());

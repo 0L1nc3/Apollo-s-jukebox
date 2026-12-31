@@ -1,4 +1,28 @@
 <div class="song-list" [class.mobile]="isMobile()">
+  <ng-template #emptyState>
+    <div class="empty-state">
+      @if (catalogState() === 'permissionLost') {
+        <span class="empty-text">{{ i18n.t('songlist.permissionLost') }}</span>
+        <button
+          type="button"
+          class="empty-action"
+          (click)="reauthorizeFolder.emit()"
+        >
+          {{ i18n.t('fileloader.reauthorize') }}
+        </button>
+      } @else if (catalogState() === 'noAudio') {
+        <span class="empty-text">{{ i18n.t('fileloader.noCompatibleAudio') }}</span>
+        <button type="button" class="empty-action" (click)="chooseFolder.emit()">
+          {{ i18n.t('fileloader.chooseFolder') }}
+        </button>
+      } @else {
+        <span class="empty-text">{{ i18n.t('songlist.emptyNoSongs') }}</span>
+        <button type="button" class="empty-action" (click)="chooseFolder.emit()">
+          {{ i18n.t('fileloader.chooseFolder') }}
+        </button>
+      }
+    </div>
+  </ng-template>
   <div class="list-header">
     <button
       type="button"
@@ -173,13 +197,13 @@
             </span>
           </div>
         } @empty {
-          <p class="grid-empty">
+          <div class="grid-empty">
             @if (searchTerm) {
-              {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
+              <span class="empty-text">{{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}</span>
             } @else {
-              {{ i18n.t('songlist.emptyNoSongs') }}
+              <ng-container [ngTemplateOutlet]="emptyState" />
             }
-          </p>
+          </div>
         }
       </div>
     </div>
@@ -261,7 +285,7 @@
                   @if (searchTerm) {
                     {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
                   } @else {
-                    {{ i18n.t('songlist.emptyNoSongs') }}
+                    <ng-container [ngTemplateOutlet]="emptyState" />
                   }
                 </td>
               </tr>
@@ -381,7 +405,7 @@
                   @if (searchTerm) {
                     {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
                   } @else {
-                    {{ i18n.t('songlist.emptyNoSongs') }}
+                    <ng-container [ngTemplateOutlet]="emptyState" />
                   }
                 </td>
               </tr>

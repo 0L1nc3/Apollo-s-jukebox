@@ -1,4 +1,4 @@
-import { Component, input, signal, inject, OnInit } from '@angular/core';
+import { Component, input, signal, inject, OnInit, Output, EventEmitter } from '@angular/core';
 import { ISongRepository } from '../../interfaces/song-repository.interface';
 import { IPersistenceStore } from '../../interfaces/persistence-store.interface';
 import { IUiI18nService } from '../../i18n/i18n.interface';
@@ -24,16 +24,23 @@ export class FileLoaderComponent implements OnInit {
   private catalog = inject(CatalogService);
   private metaCache = inject(MetadataCacheService);
 
+  @Output() readonly folderApplied = new EventEmitter<number>();
+
   loading = signal(false);
   loadedCount = signal(0);
   notice = signal('');
   savedFolderName = signal<string | null>(null);
+  noCompatibleAudio = signal(false);
 
   async ngOnInit(): Promise<void> {
     const folder = await this.persistence.loadFolder();
-    if (folder && folder.catalog.length > 0) {
+    if (folder) {
       this.savedFolderName.set(folder.name || null);
-      this.loadedCount.set(folder.catalog.length);
+      if (folder.catalog.length > 0) {
+        this.loadedCount.set(folder.catalog.length);
+      } else {
+        this.noCompatibleAudio.set(true);
+      }
     }
   }
 
@@ -150,7 +157,9 @@ export class FileLoaderComponent implements OnInit {
     this.songRepo.setSongs(hydrated);
     this.loadedCount.set(songs.length);
     this.savedFolderName.set(folder.name ?? null);
+    this.noCompatibleAudio.set(songs.length === 0);
     this.notice.set('');
+    this.folderApplied.emit(songs.length);
   }
 
   private async cleanOrphanMeta(folder: SavedFolder): Promise<void> {

@@ -400,6 +400,55 @@ describe('SongListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Alpha');
   });
 
+  describe('empty and error states (U08)', () => {
+    it('offers to choose a folder when there are no songs', () => {
+      songs$.next([]);
+      fixture.componentRef.setInput('catalogState', 'noFolder');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('songlist.emptyNoSongs');
+      const chooseSpy = spyOn(component.chooseFolder, 'emit');
+      const button = q<HTMLButtonElement>(host, '.empty-action')!;
+      expect(button.textContent).toContain('fileloader.chooseFolder');
+      button.click();
+      expect(chooseSpy).toHaveBeenCalled();
+    });
+
+    it('explains when a folder has no compatible audio', () => {
+      songs$.next([]);
+      fixture.componentRef.setInput('catalogState', 'noAudio');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('fileloader.noCompatibleAudio');
+      expect(host.textContent).not.toContain('songlist.emptyNoSongs');
+      expect(host.querySelector('.empty-action')?.textContent).toContain(
+        'fileloader.chooseFolder',
+      );
+    });
+
+    it('offers to grant access again when folder permission is lost', () => {
+      songs$.next([]);
+      fixture.componentRef.setInput('catalogState', 'permissionLost');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('songlist.permissionLost');
+      const reauthSpy = spyOn(component.reauthorizeFolder, 'emit');
+      const button = q<HTMLButtonElement>(host, '.empty-action')!;
+      expect(button.textContent).toContain('fileloader.reauthorize');
+      button.click();
+      expect(reauthSpy).toHaveBeenCalled();
+    });
+
+    it('shows no notices when songs are present', () => {
+      fixture.componentRef.setInput('catalogState', 'ready');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(qa(host, 'tbody tr').length).toBe(3);
+      expect(host.querySelector('.empty-state')).toBeNull();
+      expect(host.querySelector('.empty-action')).toBeNull();
+    });
+  });
+
   describe('mobile list (U07)', () => {
     it('renders two-line mobile rows with title and artist · album', () => {
       (component as any).isMobile.set(true);

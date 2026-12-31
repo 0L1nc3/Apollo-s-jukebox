@@ -4,7 +4,11 @@
       <img class="brand-logo" src="logo/logo-header.png" width="28" height="28" alt="" />
       <h1>Apollo's jukebox</h1>
     </div>
-    <app-file-loader #fileLoader [compact]="isCompact()" />
+    <app-file-loader
+      #fileLoader
+      [compact]="isCompact()"
+      (folderApplied)="onFolderApplied($event)"
+    />
     @if (!isCompact()) {
       @if ((canInstall$ | async) || iosInstallHint) {
         <button
@@ -277,7 +281,12 @@
         [attr.aria-hidden]="mainView() !== 'library'"
         [attr.inert]="mainView() !== 'library' ? '' : null"
       >
-        <app-song-list (collapse)="setMainView('player')" />
+        <app-song-list
+          [catalogState]="catalogState()"
+          (collapse)="setMainView('player')"
+          (chooseFolder)="chooseFolderFromEmpty()"
+          (reauthorizeFolder)="reauthorizeFolder()"
+        />
       </section>
 
       <section

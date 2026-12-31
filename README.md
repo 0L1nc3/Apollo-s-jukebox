@@ -9,7 +9,7 @@ A Progressive Web App (PWA) for local music playback and karaoke. It loads local
 ## Features
 
 - **Local folder loading** via folder picker and drag & drop (File System Access API / `webkitdirectory` where available)
-- **Multi-format audio support**: MP3, FLAC, AAC/M4A, OGG, WAV (browser-dependent playback support)
+- **MP3 and FLAC support**: loads `.mp3` and `.flac` audio files from local folders
 - **Automatic metadata extraction**: title, artist, album, year, genre, duration, and embedded cover art
 - **Synchronized LRC lyrics** with active-line highlighting, auto-scroll, and smooth transitions
 - **Online lyrics search** with provider fallback (LRCLIB → lyrics.ovh) and lyrics embedded in the audio tags

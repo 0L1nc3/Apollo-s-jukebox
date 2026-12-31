@@ -9,6 +9,11 @@ describe('UI dictionaries', () => {
       'controls.volume',
       'songlist.search',
       'songlist.clearSearch',
+      'songlist.emptyNoSongs',
+      'songlist.permissionLost',
+      'fileloader.chooseFolder',
+      'fileloader.reauthorize',
+      'fileloader.noCompatibleAudio',
       'viz.resizeCover',
       'tabs.lyrics',
       'tabs.viz',
@@ -18,6 +23,16 @@ describe('UI dictionaries', () => {
       expect(I18N_KEYS as readonly string[]).toContain(key);
       for (const dict of Object.values(UI_DICTIONARIES)) {
         expect((dict as Record<string, string>)[key]).toBeTruthy();
+      }
+    }
+  });
+
+  it('mentions MP3 and FLAC in every empty/no-compatible-audio message', () => {
+    for (const dict of Object.values(UI_DICTIONARIES)) {
+      for (const key of ['songlist.emptyNoSongs', 'fileloader.noCompatibleAudio']) {
+        const value = (dict as Record<string, string>)[key] ?? '';
+        expect(value).toContain('MP3');
+        expect(value).toContain('FLAC');
       }
     }
   });

@@ -317,6 +317,33 @@ tr.active td {
 tr.active td.num {
   color: var(--brand-text);
 }
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+.empty-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border-brand);
+  border-radius: 8px;
+  background: var(--brand-tint-2);
+  color: var(--brand-text);
+  font-size: var(--font-md);
+  font-weight: var(--font-w-semibold);
+  cursor: pointer;
+}
+.empty-action:hover {
+  background: var(--brand-tint-strong);
+}
+.empty-action:focus-visible {
+  outline: 2px solid var(--border-brand);
+  outline-offset: 2px;
+}
 .empty {
   text-align: center !important;
   color: var(--text-faint) !important;
