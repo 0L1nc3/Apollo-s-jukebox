@@ -44,7 +44,7 @@ La auditoría mide la vista Reproductor con canciones de prueba; no cubre la Lis
 | U08 | Empty and error states | - | - | [x] |
 | U09 | Accessibility and readability | - | - | [x] |
 | U10 | Shortcuts and mute | U01 | - | [x] |
-| U11 | Retomar donde quedaste | - | - | [ ] |
+| U11 | Resume where you left off | - | - | [x] |
 | U12 | Pantalla encendida con la letra | - | - | [ ] |
 
 ## Cruce con karaoke

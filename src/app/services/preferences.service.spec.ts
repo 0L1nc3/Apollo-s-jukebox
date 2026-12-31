@@ -310,4 +310,41 @@ describe('PreferencesService', () => {
     service.savePanelLayout({ list: 30, lyrics: 40 } as any);
     expect(service.loadPanelLayout()).toEqual({ list: 30, lyrics: 40 });
   });
+
+  it('persists, validates and clears the resume state', () => {
+    const state = {
+      songId: 'song-1',
+      seconds: 75,
+      view: {
+        mainView: 'player' as const,
+        mobilePanel: 'lyrics' as const,
+        rightPanel: 'karaoke' as const,
+      },
+    };
+    expect(service.loadResumeState()).toBeNull();
+    service.saveResumeState(state);
+    expect(service.loadResumeState()).toEqual(state);
+
+    localStorage.setItem('apollo.resume', '{no-es-json');
+    expect(service.loadResumeState()).toBeNull();
+
+    localStorage.setItem(
+      'apollo.resume',
+      JSON.stringify({ songId: 'song-1', seconds: 10 }),
+    );
+    expect(service.loadResumeState()).toBeNull();
+
+    service.saveResumeState(state);
+    service.saveResumeState({ ...state, seconds: -2 });
+    expect(service.loadResumeState()).toEqual(state);
+
+    service.clearResumeState();
+    expect(service.loadResumeState()).toBeNull();
+    expect(localStorage.getItem('apollo.resume')).toBeNull();
+  });
+
+  it('tolerates storage errors when clearing resume state', () => {
+    spyOn(Storage.prototype, 'removeItem').and.throwError('quota');
+    expect(() => service.clearResumeState()).not.toThrow();
+  });
 });

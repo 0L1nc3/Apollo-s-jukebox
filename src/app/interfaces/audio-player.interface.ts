@@ -14,6 +14,7 @@ export interface IAudioPlayer {
   get volumeValue(): number;
 
   play(song: Song, allSongs: Song[]): void;
+  loadPaused(song: Song, allSongs: Song[], startTime: number): void;
   togglePlay(): void;
   seek(time: number): void;
   setVolume(v: number): void;

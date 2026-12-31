@@ -501,6 +501,73 @@
   background: var(--bg-solid);
 }
 
+.resume-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.5rem 1rem;
+  background: var(--brand-tint-2);
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-high);
+  flex-shrink: 0;
+}
+.resume-notice > .material-icons {
+  font-size: var(--font-5xl);
+  color: var(--brand-text);
+}
+.resume-text {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-size: var(--font-md);
+  font-weight: var(--font-w-medium);
+}
+.resume-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.resume-continue,
+.resume-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 40px;
+  padding: 0.35rem 0.85rem;
+  border-radius: 6px;
+  font-size: var(--font-md);
+  font-weight: var(--font-w-semibold);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.resume-continue .material-icons {
+  font-size: var(--font-4xl);
+}
+.resume-continue {
+  background: var(--brand);
+  color: var(--brand-contrast);
+  border: none;
+}
+.resume-continue:hover {
+  background: var(--brand-hover);
+}
+.resume-dismiss {
+  background: var(--bg-surface);
+  color: var(--text-high);
+  border: 1px solid var(--border-control);
+}
+.resume-dismiss:hover {
+  background: var(--bg-hover);
+  border-color: var(--brand);
+}
+.resume-continue:focus-visible,
+.resume-dismiss:focus-visible {
+  outline: 2px solid var(--border-brand);
+  outline-offset: 2px;
+}
+
 .update-banner {
   position: fixed;
   bottom: 1rem;
@@ -1084,6 +1151,10 @@
 @media (pointer: coarse) {
   .resize-handle {
     display: none;
+  }
+  .resume-continue,
+  .resume-dismiss {
+    min-height: 44px;
   }
 }
 

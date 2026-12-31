@@ -1,6 +1,7 @@
 import { Component, ElementRef, computed, inject, OnInit, OnDestroy, HostListener, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { FileLoaderComponent } from './components/file-loader/file-loader.component';
 import { supportsVolumeControl } from './utils/volume.util';
 import { SongListComponent } from './components/song-list/song-list.component';
@@ -36,6 +37,12 @@ import {
   isTextEntryTarget,
   shortcutActionFor,
 } from './utils/keyboard-shortcuts.util';
+import {
+  RESUME_SAVE_INTERVAL_MS,
+  ResumeState,
+  ResumeViewState,
+} from './utils/resume.util';
+import { formatTime } from './utils/lrc-utils';
 import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
@@ -103,6 +110,11 @@ export class AppComponent implements OnInit, OnDestroy {
   protected moreOpen = signal(false);
   protected shortcutsOpen = signal(false);
   protected muted = signal(false);
+  protected resumeOffer = signal<{
+    song: Song;
+    seconds: number;
+    view: ResumeViewState;
+  } | null>(null);
   protected volumeAdjustable = signal(true);
   protected shortcutHelp = SHORTCUT_HELP_ITEMS;
   protected mainView = signal<'player' | 'library'>('library');
@@ -173,11 +185,89 @@ export class AppComponent implements OnInit, OnDestroy {
     }
 
     await this.restoreFolder();
-    this.player.currentSong$.subscribe((song) => this.onSongChanged(song));
+    this.songSub = this.player.currentSong$.subscribe((song) =>
+      this.onSongChanged(song),
+    );
+    this.timeSub = this.player.currentTime$.subscribe(() =>
+      this.maybeSaveResume(),
+    );
+    await this.maybeOfferResume();
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
 
     window.addEventListener('pointermove', this.onResizeMove);
     window.addEventListener('pointerup', this.onResizeEnd);
     window.addEventListener('pointercancel', this.onResizeEnd);
+  }
+
+  private songSub?: Subscription;
+  private timeSub?: Subscription;
+  private resumePending: ResumeState | null = null;
+  private resumeLastSavedAt = 0;
+  private onVisibilityChange = (): void => {
+    if (document.visibilityState === 'hidden') {
+      this.maybeSaveResume(true);
+    }
+  };
+
+  private async maybeOfferResume(): Promise<void> {
+    const saved = this.preferences.loadResumeState();
+    if (!saved) return;
+    const song = this.songRepo.songsValue.find(
+      (item) => item.id === saved.songId,
+    );
+    if (!song) return;
+    const file = await this.player.resolveFile(song);
+    if (!file) return;
+    this.resumeOffer.set({
+      song,
+      seconds: saved.seconds,
+      view: saved.view,
+    });
+  }
+
+  continueResume(): void {
+    const offer = this.resumeOffer();
+    if (!offer) return;
+    this.resumeOffer.set(null);
+    this.mainView.set(offer.view.mainView);
+    this.mobilePanel.set(offer.view.mobilePanel);
+    this.rightPanel.set(offer.view.rightPanel);
+    if (offer.view.mainView === 'library') this.tabletQueueOpen.set(false);
+    this.player.loadPaused(offer.song, this.songRepo.songsValue, offer.seconds);
+  }
+
+  dismissResume(): void {
+    this.resumeOffer.set(null);
+    this.resumePending = null;
+    this.resumeLastSavedAt = 0;
+    this.preferences.clearResumeState();
+  }
+
+  protected formatResumeTime(seconds: number): string {
+    return formatTime(seconds);
+  }
+
+  private captureResumeState(): void {
+    const song = this.activeSong;
+    if (!song) return;
+    this.resumePending = {
+      songId: song.id,
+      seconds: Math.max(0, Math.floor(this.player.currentTimeValue)),
+      view: {
+        mainView: this.mainView(),
+        mobilePanel: this.mobilePanel(),
+        rightPanel: this.rightPanel(),
+      },
+    };
+  }
+
+  private maybeSaveResume(force = false): void {
+    this.captureResumeState();
+    if (!this.resumePending) return;
+    const now = Date.now();
+    if (!force && now - this.resumeLastSavedAt < RESUME_SAVE_INTERVAL_MS) return;
+    this.preferences.saveResumeState(this.resumePending);
+    this.resumeLastSavedAt = now;
   }
 
   private async restoreFolder(): Promise<void> {
@@ -289,11 +379,13 @@ export class AppComponent implements OnInit, OnDestroy {
     } else if (panel === 'viz') {
       this.spectrogram?.refresh();
     }
+    this.maybeSaveResume();
   }
 
   setMainView(view: 'player' | 'library'): void {
     this.mainView.set(view);
     if (view === 'library') this.tabletQueueOpen.set(false);
+    this.maybeSaveResume();
   }
 
   toggleTabletQueue(): void {
@@ -358,6 +450,7 @@ export class AppComponent implements OnInit, OnDestroy {
   setRightPanel(panel: 'viz' | 'karaoke'): void {
     this.rightPanel.set(panel);
     if (panel === 'viz') this.spectrogram?.refresh();
+    this.maybeSaveResume();
   }
 
   startResize(divider: 0 | 1, e: PointerEvent): void {
@@ -565,6 +658,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.resolveTheme() === 'dynamic') {
       this.applyDynamicPalette(song);
     }
+    this.captureResumeState();
   }
 
   private applyDynamicPalette(song: Song | null): void {
@@ -660,6 +754,9 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.songSub?.unsubscribe();
+    this.timeSub?.unsubscribe();
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     if (this.mqMobile && this.mqMobileHandler) {
       this.mqMobile.removeEventListener('change', this.mqMobileHandler);
     }

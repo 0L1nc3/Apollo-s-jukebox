@@ -121,6 +121,9 @@ describe('FileLoaderComponent', () => {
     await Promise.resolve();
     expect(catalog.buildSongsFromFiles).toHaveBeenCalled();
     expect(persistence.saveFolder).toHaveBeenCalled();
+    const savedFolder = persistence.saveFolder.calls.mostRecent().args[0];
+    expect(savedFolder.catalog.map((entry: any) => entry.id)).toEqual(['a', 'b']);
+    expect(savedFolder.handle).toBeUndefined();
     expect(songRepo.setSongs).toHaveBeenCalled();
     expect(component.loadedCount()).toBe(2);
   });

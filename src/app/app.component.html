@@ -328,6 +328,37 @@
     }
   </div>
 
+  @if (resumeOffer(); as offer) {
+    <div class="resume-notice" role="status">
+      <span class="material-icons" aria-hidden="true">history</span>
+      <span class="resume-text">
+        {{
+          t('resume.offer', {
+            title: offer.song.title || offer.song.fileName,
+            time: formatResumeTime(offer.seconds),
+          })
+        }}
+      </span>
+      <div class="resume-actions">
+        <button
+          type="button"
+          class="resume-continue"
+          (click)="continueResume()"
+        >
+          <span class="material-icons" aria-hidden="true">play_arrow</span>
+          {{ t('resume.continue') }}
+        </button>
+        <button
+          type="button"
+          class="resume-dismiss"
+          (click)="dismissResume()"
+        >
+          {{ t('resume.dismiss') }}
+        </button>
+      </div>
+    </div>
+  }
+
   <main class="main" [class.is-mobile]="isMobile()">
     <div class="view-switch" role="tablist" [attr.aria-label]="t('tabs.list')">
       <button

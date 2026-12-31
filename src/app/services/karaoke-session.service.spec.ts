@@ -88,6 +88,7 @@ describe('KaraokeSessionService', () => {
       isPlayingValue: false,
       volumeValue: 0.8,
       play: jasmine.createSpy('player.play'),
+      loadPaused: jasmine.createSpy('player.loadPaused'),
       togglePlay: env.togglePlay,
       seek: env.seek,
       setVolume: jasmine.createSpy('player.setVolume'),

@@ -26,9 +26,11 @@ describe('AppComponent (browser-api)', () => {
       currentSong$: new BehaviorSubject(null), isPlaying$: new BehaviorSubject(false),
       currentTime$: new BehaviorSubject(0), duration$: new BehaviorSubject(100),
       volume$: new BehaviorSubject(0.5), currentTimeValue: 10, durationValue: 100, volumeValue: 0.5,
-      play: jasmine.createSpy('play'), togglePlay: jasmine.createSpy('togglePlay'),
+      play: jasmine.createSpy('play'), loadPaused: jasmine.createSpy('loadPaused'),
+      togglePlay: jasmine.createSpy('togglePlay'),
       seek: jasmine.createSpy('seek'), setVolume: jasmine.createSpy('setVolume'),
       formatTime: (s: number) => `${s}`,
+      resolveFile: jasmine.createSpy('resolveFile').and.resolveTo(null),
     };
     prefs = {
       loadTheme: () => 'dark', saveTheme: jasmine.createSpy('saveTheme'),
@@ -37,6 +39,8 @@ describe('AppComponent (browser-api)', () => {
       loadPlayMode: () => 'sequential', savePlayMode: jasmine.createSpy('savePlayMode'),
       loadPanelLayout: () => ({ list: 40, lyrics: 30 }), savePanelLayout: jasmine.createSpy('savePanelLayout'),
       loadCustomTheme: () => null, saveLanguage: jasmine.createSpy('saveLanguage'),
+      loadResumeState: () => null, saveResumeState: jasmine.createSpy('saveResumeState'),
+      clearResumeState: jasmine.createSpy('clearResumeState'),
     };
     bg = { apply: jasmine.createSpy('apply') };
 

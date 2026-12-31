@@ -20,6 +20,7 @@ import { IPreferencesService } from '../interfaces/preferences.interface';
 import { GroupMode, GroupView } from '../models/group.model';
 import { PanelLayout, sanitizePanelLayout } from '../panel-layout.util';
 import { clampCoverHeight } from '../cover-layout.util';
+import { ResumeState, isResumeState } from '../utils/resume.util';
 
 const THEMES: ThemeName[] = ['dark', 'light', 'dynamic'];
 const PLAY_MODES: PlayMode[] = ['sequential', 'random', 'loop', 'loop-one'];
@@ -48,6 +49,7 @@ const KEYS = {
   vizEnabled: 'apollo.vizEnabled',
   panelLayout: 'apollo.panelLayout',
   coverPercent: 'apollo.coverPercent',
+  resume: 'apollo.resume',
 } as const;
 
 @Injectable({ providedIn: 'root' })
@@ -261,6 +263,27 @@ export class PreferencesService implements IPreferencesService {
     this.safeSet(KEYS.coverPercent, String(clampCoverHeight(pct)));
   }
 
+  loadResumeState(): ResumeState | null {
+    const raw = this.safeGet(KEYS.resume);
+    if (raw === null) return null;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      return isResumeState(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  saveResumeState(state: ResumeState): void {
+    if (isResumeState(state)) {
+      this.safeSet(KEYS.resume, JSON.stringify(state));
+    }
+  }
+
+  clearResumeState(): void {
+    this.safeRemove(KEYS.resume);
+  }
+
   private safeGet(key: string): string | null {
     try {
       return localStorage.getItem(key);
@@ -272,6 +295,13 @@ export class PreferencesService implements IPreferencesService {
   private safeSet(key: string, value: string): void {
     try {
       localStorage.setItem(key, value);
+    } catch {
+    }
+  }
+
+  private safeRemove(key: string): void {
+    try {
+      localStorage.removeItem(key);
     } catch {
     }
   }

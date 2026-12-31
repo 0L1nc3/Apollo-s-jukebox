@@ -615,6 +615,44 @@ describe('AudioService (browser-api)', () => {
     expect(service.isPlayingValue).toBeFalse();
   });
 
+  it('loadPaused loads the song without autoplay and seeks on metadata', async () => {
+    const a = song('a');
+    const b = song('b');
+    service.loadPaused(b, [a, b], 42);
+    await flush();
+    expect(lastAudio.play).not.toHaveBeenCalled();
+    expect(service.isPlayingValue).toBeFalse();
+    const current = await firstValueFrom(service.currentSong$.pipe(take(1)));
+    expect(current?.id).toBe('b');
+    expect(service.currentTimeValue).toBe(42);
+    lastAudio.dispatch('loadedmetadata');
+    expect(lastAudio.currentTime).toBe(42);
+    expect(service.currentTimeValue).toBe(42);
+    expect(service.durationValue).toBe(120);
+    expect(service.isPlayingValue).toBeFalse();
+
+    service.togglePlay();
+    await flush();
+    expect(lastAudio.play).toHaveBeenCalled();
+    expect(service.isPlayingValue).toBeTrue();
+  });
+
+  it('loadPaused clamps start time and tolerates non-finite duration', async () => {
+    const a = song('a');
+    service.loadPaused(a, [a], 500);
+    await flush();
+    lastAudio.dispatch('loadedmetadata');
+    expect(lastAudio.currentTime).toBe(120);
+    expect(service.currentTimeValue).toBe(120);
+
+    service.loadPaused(a, [a], 30);
+    await flush();
+    lastAudio.duration = NaN;
+    lastAudio.dispatch('loadedmetadata');
+    expect(lastAudio.currentTime).toBe(30);
+    expect(service.currentTimeValue).toBe(30);
+  });
+
   it('re-enabling auto-advance restores ended behavior', async () => {
     const a = song('a');
     const b = song('b');

@@ -146,9 +146,13 @@ describe('AppComponent', () => {
       volumeValue: 0.8,
       setVolume: jasmine.createSpy('setVolume'),
       play: jasmine.createSpy('play'),
+      loadPaused: jasmine.createSpy('loadPaused'),
       togglePlay: jasmine.createSpy('togglePlay'),
       seek: jasmine.createSpy('seek'),
       formatTime: (s: number | null) => `${s ?? 0}s`,
+      resolveFile: jasmine
+        .createSpy('resolveFile')
+        .and.resolveTo(new File(['x'], 'song.mp3')),
     };
     orchestrator = {
       playMode$: new BehaviorSubject('sequential'),
@@ -176,6 +180,9 @@ describe('AppComponent', () => {
       savePanelLayout: jasmine.createSpy('savePanelLayout'),
       saveLanguage: jasmine.createSpy('saveLanguage'),
       loadCustomTheme: jasmine.createSpy('loadCustomTheme').and.returnValue(null),
+      loadResumeState: jasmine.createSpy('loadResumeState').and.returnValue(null),
+      saveResumeState: jasmine.createSpy('saveResumeState'),
+      clearResumeState: jasmine.createSpy('clearResumeState'),
     };
     customTheme = {
       loadStored: jasmine.createSpy('loadStored').and.returnValue({}),
@@ -1478,6 +1485,220 @@ describe('AppComponent', () => {
       }
       component.handleKeyboard(keyEvent('m', 'KeyM'));
       expect(component.muted()).toBeTrue();
+    });
+  });
+
+  describe('resume playback (U11)', () => {
+    const savedView = {
+      mainView: 'player' as const,
+      mobilePanel: 'viz' as const,
+      rightPanel: 'karaoke' as const,
+    };
+
+    function setupFolderWith(songs: any[]): void {
+      persistence.loadFolder.and.resolveTo({ id: 'default', catalog: [] });
+      catalog.restoreSongs.and.resolveTo(songs);
+      metaCache.hydrateSongs.and.resolveTo(songs);
+      songRepo.songsValue = songs;
+    }
+
+    async function initWithResume(
+      songs: any[],
+      state: any,
+    ): Promise<HTMLElement> {
+      setupFolderWith(songs);
+      prefs.loadResumeState.and.returnValue(state);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('offers to resume the saved song with title and timestamp without autoplay', async () => {
+      const song = makeSong({ id: 'resume-1', title: 'Mi Canción' });
+      ui.t = (key: string, params?: Record<string, string | number>) =>
+        key === 'resume.offer'
+          ? `Continue with ${params?.['title']} at ${params?.['time']}`
+          : key;
+      const host = await initWithResume([song], {
+        songId: song.id,
+        seconds: 75,
+        view: savedView,
+      });
+
+      expect(player.resolveFile).toHaveBeenCalledWith(song);
+      const notice = host.querySelector('.resume-notice');
+      expect(notice).not.toBeNull();
+      expect(notice?.textContent).toContain('Continue with Mi Canción at 1:15');
+      expect(notice?.querySelector('.resume-continue')?.textContent).toContain('resume.continue');
+      expect(notice?.querySelector('.resume-dismiss')?.textContent).toContain('resume.dismiss');
+      expect(player.play).not.toHaveBeenCalled();
+      expect(player.loadPaused).not.toHaveBeenCalled();
+      expect(player.togglePlay).not.toHaveBeenCalled();
+    });
+
+    it('continues paused at the saved second and restores the saved view', async () => {
+      const song = makeSong({ id: 'resume-1', title: 'Mi Canción' });
+      const songs = [song];
+      const host = await initWithResume(songs, {
+        songId: song.id,
+        seconds: 75,
+        view: savedView,
+      });
+
+      const continueBtn = host.querySelector('.resume-continue') as HTMLButtonElement;
+      expect(continueBtn).not.toBeNull();
+      continueBtn.click();
+      fixture.detectChanges();
+
+      expect(player.loadPaused).toHaveBeenCalledWith(song, songs, 75);
+      expect(player.play).not.toHaveBeenCalled();
+      expect(player.togglePlay).not.toHaveBeenCalled();
+      expect(component.mainView()).toBe('player');
+      expect(component.mobilePanel()).toBe('viz');
+      expect(component.rightPanel()).toBe('karaoke');
+      expect(component.resumeOffer()).toBeNull();
+      expect(host.querySelector('.resume-notice')).toBeNull();
+
+      component.continueResume();
+      expect(player.loadPaused).toHaveBeenCalledTimes(1);
+    });
+
+    it('restores library view and closes the tablet queue when continuing', async () => {
+      const song = makeSong({ id: 'resume-1' });
+      const host = await initWithResume([song], {
+        songId: song.id,
+        seconds: 12,
+        view: {
+          mainView: 'library',
+          mobilePanel: 'list',
+          rightPanel: 'viz',
+        },
+      });
+      component.tabletQueueOpen.set(true);
+      (host.querySelector('.resume-continue') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(component.mainView()).toBe('library');
+      expect(component.mobilePanel()).toBe('list');
+      expect(component.rightPanel()).toBe('viz');
+      expect(component.tabletQueueOpen()).toBeFalse();
+      expect(player.loadPaused).toHaveBeenCalledWith(song, [song], 12);
+    });
+
+    it('dismisses the offer and clears the saved state', async () => {
+      const song = makeSong({ id: 'resume-1' });
+      const host = await initWithResume([song], {
+        songId: song.id,
+        seconds: 30,
+        view: savedView,
+      });
+      const dismissBtn = host.querySelector('.resume-dismiss') as HTMLButtonElement;
+      expect(dismissBtn).not.toBeNull();
+      dismissBtn.click();
+      fixture.detectChanges();
+
+      expect(component.resumeOffer()).toBeNull();
+      expect(prefs.clearResumeState).toHaveBeenCalled();
+      expect(host.querySelector('.resume-notice')).toBeNull();
+    });
+
+    it('does not offer when the song or its file is no longer available', async () => {
+      const song = makeSong({ id: 'resume-1' });
+      const host = await initWithResume([], {
+        songId: song.id,
+        seconds: 30,
+        view: savedView,
+      });
+      expect(component.resumeOffer()).toBeNull();
+      expect(host.querySelector('.resume-notice')).toBeNull();
+      expect(player.resolveFile).not.toHaveBeenCalled();
+
+      player.resolveFile.calls.reset();
+      player.resolveFile.and.resolveTo(null);
+      fixture.destroy();
+      fixture = TestBed.createComponent(AppComponent);
+      component = fixture.componentInstance;
+      const second = await initWithResume([song], {
+        songId: song.id,
+        seconds: 30,
+        view: savedView,
+      });
+      expect(player.resolveFile).toHaveBeenCalledWith(song);
+      expect(component.resumeOffer()).toBeNull();
+      expect(second.querySelector('.resume-notice')).toBeNull();
+    });
+
+    it('saves the current song, second and view at most every five seconds', async () => {
+      let now = 1_000_000;
+      spyOn(Date, 'now').and.callFake(() => now);
+      const song = makeSong({ id: 'resume-1' });
+      setupFolderWith([song]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      prefs.saveResumeState.calls.reset();
+
+      (player.currentTime$ as BehaviorSubject<number>).next(5);
+      expect(prefs.saveResumeState).not.toHaveBeenCalled();
+
+      component.setMainView('player');
+      component.setMobilePanel('viz');
+      component.setRightPanel('karaoke');
+      currentSong$.next(song);
+      player.currentTimeValue = 12;
+      (player.currentTime$ as BehaviorSubject<number>).next(12);
+      expect(prefs.saveResumeState).toHaveBeenCalledTimes(1);
+      expect(prefs.saveResumeState.calls.mostRecent().args[0]).toEqual({
+        songId: song.id,
+        seconds: 12,
+        view: savedView,
+      });
+
+      now += 1000;
+      player.currentTimeValue = 13;
+      (player.currentTime$ as BehaviorSubject<number>).next(13);
+      expect(prefs.saveResumeState).toHaveBeenCalledTimes(1);
+
+      now += 4000;
+      player.currentTimeValue = 14;
+      (player.currentTime$ as BehaviorSubject<number>).next(14);
+      expect(prefs.saveResumeState).toHaveBeenCalledTimes(2);
+      expect(prefs.saveResumeState.calls.mostRecent().args[0].seconds).toBe(14);
+
+      now += 500;
+      component.setMobilePanel('list');
+      expect(prefs.saveResumeState).toHaveBeenCalledTimes(2);
+
+      let visibility: DocumentVisibilityState = 'visible';
+      spyOnProperty(document, 'visibilityState', 'get').and.callFake(() => visibility);
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(prefs.saveResumeState).toHaveBeenCalledTimes(2);
+
+      player.currentTimeValue = 15;
+      visibility = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(prefs.saveResumeState).toHaveBeenCalledTimes(3);
+      expect(prefs.saveResumeState.calls.mostRecent().args[0]).toEqual({
+        songId: song.id,
+        seconds: 15,
+        view: {
+          mainView: 'player',
+          mobilePanel: 'list',
+          rightPanel: 'karaoke',
+        },
+      });
+    });
+
+    it('removes the visibility listener when destroyed', async () => {
+      setupFolderWith([makeSong({ id: 'resume-1' })]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      prefs.saveResumeState.calls.reset();
+      spyOnProperty(document, 'visibilityState', 'get').and.returnValue('hidden');
+      component.ngOnDestroy();
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(prefs.saveResumeState).not.toHaveBeenCalled();
     });
   });
 

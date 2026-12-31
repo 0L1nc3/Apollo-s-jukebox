@@ -3,6 +3,7 @@ import { GroupMode, GroupView } from '../models/group.model';
 import { CustomTheme } from '../models/custom-theme.model';
 import { BackgroundConfig } from '../models/background.model';
 import { PanelLayout } from '../panel-layout.util';
+import { ResumeState } from '../utils/resume.util';
 
 export interface IPreferencesService {
   loadLanguage(): LanguageCode;
@@ -37,4 +38,7 @@ export interface IPreferencesService {
   savePanelLayout(layout: PanelLayout): void;
   loadCoverPercent(): number | null;
   saveCoverPercent(pct: number): void;
+  loadResumeState(): ResumeState | null;
+  saveResumeState(state: ResumeState): void;
+  clearResumeState(): void;
 }
