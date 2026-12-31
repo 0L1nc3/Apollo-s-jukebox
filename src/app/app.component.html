@@ -173,6 +173,19 @@
           </div>
         }
         <div class="more-actions">
+          <button
+            type="button"
+            class="more-action wake-lock-toggle"
+            role="switch"
+            [attr.aria-checked]="keepAwakeEnabled()"
+            (click)="toggleKeepAwake()"
+          >
+            <span class="material-icons" aria-hidden="true">light_mode</span>
+            <span>{{ t('wakeLock.keepOn') }}</span>
+            @if (keepAwakeEnabled()) {
+              <span class="active-check material-icons" aria-hidden="true">check</span>
+            }
+          </button>
           <button type="button" class="more-action" (click)="openShortcutsFromMore()">
             <span class="material-icons" aria-hidden="true">keyboard</span>
             <span>{{ t('shortcuts.title') }}</span>

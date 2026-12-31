@@ -16,6 +16,7 @@ import {
   PWA_SERVICE,
   UI_I18N,
   KARAOKE_SESSION,
+  WAKE_LOCK_SERVICE,
 } from './interfaces/tokens';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
@@ -128,6 +129,7 @@ describe('AppComponent', () => {
   let catalog: any;
   let metaCache: any;
   let karaoke: any;
+  let wakeLock: any;
   let currentSong$: BehaviorSubject<any>;
 
   beforeEach(async () => {
@@ -144,6 +146,7 @@ describe('AppComponent', () => {
       currentTimeValue: 10,
       durationValue: 100,
       volumeValue: 0.8,
+      isPlayingValue: false,
       setVolume: jasmine.createSpy('setVolume'),
       play: jasmine.createSpy('play'),
       loadPaused: jasmine.createSpy('loadPaused'),
@@ -183,6 +186,12 @@ describe('AppComponent', () => {
       loadResumeState: jasmine.createSpy('loadResumeState').and.returnValue(null),
       saveResumeState: jasmine.createSpy('saveResumeState'),
       clearResumeState: jasmine.createSpy('clearResumeState'),
+      loadKeepAwake: jasmine.createSpy('loadKeepAwake').and.returnValue(false),
+      saveKeepAwake: jasmine.createSpy('saveKeepAwake'),
+    };
+    wakeLock = {
+      request: jasmine.createSpy('request').and.resolveTo(),
+      release: jasmine.createSpy('release').and.resolveTo(),
     };
     customTheme = {
       loadStored: jasmine.createSpy('loadStored').and.returnValue({}),
@@ -231,6 +240,7 @@ describe('AppComponent', () => {
         { provide: CatalogService, useValue: catalog },
         { provide: MetadataCacheService, useValue: metaCache },
         { provide: KARAOKE_SESSION, useValue: karaoke },
+        { provide: WAKE_LOCK_SERVICE, useValue: wakeLock },
       ],
     })
       .overrideComponent(AppComponent, {
@@ -1699,6 +1709,167 @@ describe('AppComponent', () => {
       component.ngOnDestroy();
       document.dispatchEvent(new Event('visibilitychange'));
       expect(prefs.saveResumeState).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('keep awake (U12)', () => {
+    const syncedSong = () =>
+      makeSong({
+        id: 'wake-1',
+        lrcTimings: [{ time: 0, text: 'Hola' }],
+      });
+
+    async function initWithKeepAwake(enabled: boolean): Promise<HTMLElement> {
+      prefs.loadKeepAwake.and.returnValue(enabled);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function setPlaying(playing: boolean): void {
+      player.isPlayingValue = playing;
+      (player.isPlaying$ as BehaviorSubject<boolean>).next(playing);
+    }
+
+    function activate(song: any = syncedSong()): void {
+      player.currentSong$.next(song);
+      component.setMainView('player');
+      setPlaying(true);
+    }
+
+    it('shows a default-off switch in More and persists its state', async () => {
+      const host = await initWithKeepAwake(false);
+      expect(component.keepAwakeEnabled()).toBeFalse();
+      component.isCompact.set(true);
+      fixture.detectChanges();
+      (host.querySelector('.more-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      const toggle = host.querySelector('.wake-lock-toggle') as HTMLButtonElement;
+      expect(toggle).not.toBeNull();
+      expect(toggle.getAttribute('role')).toBe('switch');
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+      expect(toggle.textContent).toContain('wakeLock.keepOn');
+
+      toggle.click();
+      fixture.detectChanges();
+      expect(component.keepAwakeEnabled()).toBeTrue();
+      expect(prefs.saveKeepAwake).toHaveBeenCalledWith(true);
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+
+      toggle.click();
+      fixture.detectChanges();
+      expect(component.keepAwakeEnabled()).toBeFalse();
+      expect(prefs.saveKeepAwake).toHaveBeenCalledWith(false);
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('restores the persisted switch state', async () => {
+      await initWithKeepAwake(true);
+      expect(component.keepAwakeEnabled()).toBeTrue();
+    });
+
+    it('acquires only when enabled, playing, with synced lyrics and player visible', async () => {
+      await initWithKeepAwake(true);
+      expect(wakeLock.request).not.toHaveBeenCalled();
+
+      const plain = makeSong({ id: 'plain', lrcTimings: [] });
+      const synced = syncedSong();
+      component.setMainView('player');
+      player.currentSong$.next(plain);
+      setPlaying(true);
+      expect(wakeLock.request).not.toHaveBeenCalled();
+
+      setPlaying(false);
+      player.currentSong$.next(synced);
+      expect(wakeLock.request).not.toHaveBeenCalled();
+
+      setPlaying(true);
+      expect(wakeLock.request).toHaveBeenCalledTimes(1);
+
+      component.setMainView('library');
+      expect(wakeLock.release).toHaveBeenCalledTimes(1);
+      component.setMainView('player');
+      expect(wakeLock.request).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not acquire when the switch is off', async () => {
+      await initWithKeepAwake(false);
+      activate();
+      expect(wakeLock.request).not.toHaveBeenCalled();
+      expect(wakeLock.release).not.toHaveBeenCalled();
+    });
+
+    it('stays active across mobile sub-tabs and releases on pause', async () => {
+      await initWithKeepAwake(true);
+      activate();
+      expect(wakeLock.request).toHaveBeenCalledTimes(1);
+
+      component.setMobilePanel('list');
+      component.setMobilePanel('viz');
+      component.setMobilePanel('lyrics');
+      expect(wakeLock.release).not.toHaveBeenCalled();
+      expect(wakeLock.request).toHaveBeenCalledTimes(1);
+
+      setPlaying(false);
+      expect(wakeLock.release).toHaveBeenCalledTimes(1);
+      setPlaying(true);
+      expect(wakeLock.request).toHaveBeenCalledTimes(2);
+    });
+
+    it('releases when switched off and reacquires when switched back on', async () => {
+      await initWithKeepAwake(true);
+      activate();
+      expect(wakeLock.request).toHaveBeenCalledTimes(1);
+
+      component.toggleKeepAwake();
+      expect(prefs.saveKeepAwake).toHaveBeenCalledWith(false);
+      expect(wakeLock.release).toHaveBeenCalledTimes(1);
+
+      component.toggleKeepAwake();
+      expect(prefs.saveKeepAwake).toHaveBeenCalledWith(true);
+      expect(wakeLock.request).toHaveBeenCalledTimes(2);
+    });
+
+    it('acquires when synced lyrics arrive during playback', async () => {
+      await initWithKeepAwake(true);
+      const song = makeSong({ id: 'late', lrcTimings: [] });
+      player.currentSong$.next(song);
+      component.setMainView('player');
+      setPlaying(true);
+      expect(wakeLock.request).not.toHaveBeenCalled();
+
+      song.lrcTimings = [{ time: 0, text: 'Ahora sí' }];
+      (player.currentTime$ as BehaviorSubject<number>).next(11);
+      expect(wakeLock.request).toHaveBeenCalledTimes(1);
+    });
+
+    it('releases when the tab hides, reacquires when it returns and releases on destroy', async () => {
+      let visibility: DocumentVisibilityState = 'visible';
+      spyOnProperty(document, 'visibilityState', 'get').and.callFake(
+        () => visibility,
+      );
+      await initWithKeepAwake(true);
+      activate();
+      expect(wakeLock.request).toHaveBeenCalledTimes(1);
+
+      visibility = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(wakeLock.release).toHaveBeenCalledTimes(1);
+
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(wakeLock.request).toHaveBeenCalledTimes(2);
+
+      fixture.destroy();
+      expect(wakeLock.release).toHaveBeenCalledTimes(2);
+
+      visibility = 'hidden';
+      document.dispatchEvent(new Event('visibilitychange'));
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(wakeLock.request).toHaveBeenCalledTimes(2);
     });
   });
 

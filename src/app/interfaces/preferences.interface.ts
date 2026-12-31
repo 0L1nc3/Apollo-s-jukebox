@@ -41,4 +41,6 @@ export interface IPreferencesService {
   loadResumeState(): ResumeState | null;
   saveResumeState(state: ResumeState): void;
   clearResumeState(): void;
+  loadKeepAwake(): boolean;
+  saveKeepAwake(active: boolean): void;
 }

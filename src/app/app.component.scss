@@ -1323,6 +1323,15 @@
   flex-direction: column;
   gap: 0.45rem;
 }
+.wake-lock-toggle[aria-checked="true"] {
+  border-color: var(--brand);
+  background: var(--brand-tint-2);
+  color: var(--brand-text);
+}
+.wake-lock-toggle .active-check {
+  margin-left: auto;
+  font-size: var(--font-lg);
+}
 .shortcuts-backdrop {
   position: fixed;
   inset: 0;

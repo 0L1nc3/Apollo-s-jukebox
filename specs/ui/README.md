@@ -45,7 +45,7 @@ La auditoría mide la vista Reproductor con canciones de prueba; no cubre la Lis
 | U09 | Accessibility and readability | - | - | [x] |
 | U10 | Shortcuts and mute | U01 | - | [x] |
 | U11 | Resume where you left off | - | - | [x] |
-| U12 | Pantalla encendida con la letra | - | - | [ ] |
+| U12 | Keep the screen on with lyrics | - | - | [x] |
 
 ## Cruce con karaoke
 `specs/karaoke/06-panel.md` pone el conmutador en `panel-viz`. Haz U05 antes: en móvil el karaoke irá dentro de

@@ -19,6 +19,7 @@ import { IPwaService } from './pwa.interface';
 import { ITranslationService } from './translation-service.interface';
 import { ITranslationProvider } from './translation-provider.interface';
 import { IUiI18nService } from '../i18n/i18n.interface';
+import { IWakeLockService } from './wake-lock.interface';
 
 export const AUDIO_PLAYER = new InjectionToken<IAudioPlayer>('AUDIO_PLAYER');
 export const PLAYBACK_ORCHESTRATOR = new InjectionToken<IPlaybackOrchestrator>('PLAYBACK_ORCHESTRATOR');
@@ -40,3 +41,4 @@ export const PWA_SERVICE = new InjectionToken<IPwaService>('PWA_SERVICE');
 export const TRANSLATION_SERVICE = new InjectionToken<ITranslationService>('TRANSLATION_SERVICE');
 export const TRANSLATION_PROVIDER = new InjectionToken<ITranslationProvider[]>('TRANSLATION_PROVIDER');
 export const UI_I18N = new InjectionToken<IUiI18nService>('UI_I18N');
+export const WAKE_LOCK_SERVICE = new InjectionToken<IWakeLockService>('WAKE_LOCK_SERVICE');

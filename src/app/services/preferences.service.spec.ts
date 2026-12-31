@@ -347,4 +347,14 @@ describe('PreferencesService', () => {
     spyOn(Storage.prototype, 'removeItem').and.throwError('quota');
     expect(() => service.clearResumeState()).not.toThrow();
   });
+
+  it('persists the keep-awake switch with off as the default', () => {
+    expect(service.loadKeepAwake()).toBeFalse();
+    service.saveKeepAwake(true);
+    expect(service.loadKeepAwake()).toBeTrue();
+    service.saveKeepAwake(false);
+    expect(service.loadKeepAwake()).toBeFalse();
+    localStorage.setItem('apollo.keepAwake', 'corrupt');
+    expect(service.loadKeepAwake()).toBeFalse();
+  });
 });

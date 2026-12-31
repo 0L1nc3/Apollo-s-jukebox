@@ -24,6 +24,7 @@ import { ICustomThemeService } from './interfaces/custom-theme.interface';
 import { IBackgroundService } from './interfaces/background.interface';
 import { IUiI18nService } from './i18n/i18n.interface';
 import { IKaraokeSession } from './interfaces/karaoke-session.interface';
+import { IWakeLockService } from './interfaces/wake-lock.interface';
 import { Song, PlayMode, ThemeName, LanguageCode } from './models/song.model';
 import { LANGUAGES } from './models/language.model';
 import { CatalogService } from './services/catalog.service';
@@ -55,6 +56,7 @@ import {
   PWA_SERVICE,
   UI_I18N,
   KARAOKE_SESSION,
+  WAKE_LOCK_SERVICE,
 } from './interfaces/tokens';
 
 @Component({
@@ -90,6 +92,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private pwa = inject<IPwaService>(PWA_SERVICE);
   private ui = inject<IUiI18nService>(UI_I18N);
   protected karaoke = inject<IKaraokeSession>(KARAOKE_SESSION);
+  private wakeLock = inject<IWakeLockService>(WAKE_LOCK_SERVICE);
   private catalogService = inject(CatalogService);
   private metaCache = inject(MetadataCacheService);
 
@@ -110,6 +113,7 @@ export class AppComponent implements OnInit, OnDestroy {
   protected moreOpen = signal(false);
   protected shortcutsOpen = signal(false);
   protected muted = signal(false);
+  protected keepAwakeEnabled = signal(false);
   protected resumeOffer = signal<{
     song: Song;
     seconds: number;
@@ -169,6 +173,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.mqCoarse.addEventListener('change', this.mqCoarseHandler);
 
     this.volumeAdjustable.set(supportsVolumeControl());
+    this.keepAwakeEnabled.set(this.preferences.loadKeepAwake());
     const savedTheme = this.preferences.loadTheme();
     if (savedTheme) this.setTheme(savedTheme);
     else this.background.apply(this.resolveTheme());
@@ -188,11 +193,16 @@ export class AppComponent implements OnInit, OnDestroy {
     this.songSub = this.player.currentSong$.subscribe((song) =>
       this.onSongChanged(song),
     );
-    this.timeSub = this.player.currentTime$.subscribe(() =>
-      this.maybeSaveResume(),
+    this.timeSub = this.player.currentTime$.subscribe(() => {
+      this.maybeSaveResume();
+      this.syncWakeLock();
+    });
+    this.playingSub = this.player.isPlaying$.subscribe(() =>
+      this.syncWakeLock(),
     );
     await this.maybeOfferResume();
     document.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.syncWakeLock();
 
     window.addEventListener('pointermove', this.onResizeMove);
     window.addEventListener('pointerup', this.onResizeEnd);
@@ -201,13 +211,45 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private songSub?: Subscription;
   private timeSub?: Subscription;
+  private playingSub?: Subscription;
   private resumePending: ResumeState | null = null;
   private resumeLastSavedAt = 0;
+  private wakeLockActive = false;
   private onVisibilityChange = (): void => {
     if (document.visibilityState === 'hidden') {
       this.maybeSaveResume(true);
     }
+    this.syncWakeLock();
   };
+
+  protected toggleKeepAwake(): void {
+    const next = !this.keepAwakeEnabled();
+    this.keepAwakeEnabled.set(next);
+    this.preferences.saveKeepAwake(next);
+    this.syncWakeLock();
+  }
+
+  private hasSyncedLyrics(song: Song | null): boolean {
+    return !!song?.lrcTimings && song.lrcTimings.length > 0;
+  }
+
+  private shouldHoldWakeLock(): boolean {
+    return (
+      this.keepAwakeEnabled() &&
+      document.visibilityState === 'visible' &&
+      this.mainView() === 'player' &&
+      this.player.isPlayingValue &&
+      this.hasSyncedLyrics(this.activeSong)
+    );
+  }
+
+  private syncWakeLock(): void {
+    const shouldHold = this.shouldHoldWakeLock();
+    if (shouldHold === this.wakeLockActive) return;
+    this.wakeLockActive = shouldHold;
+    if (shouldHold) void this.wakeLock.request();
+    else void this.wakeLock.release();
+  }
 
   private async maybeOfferResume(): Promise<void> {
     const saved = this.preferences.loadResumeState();
@@ -386,6 +428,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.mainView.set(view);
     if (view === 'library') this.tabletQueueOpen.set(false);
     this.maybeSaveResume();
+    this.syncWakeLock();
   }
 
   toggleTabletQueue(): void {
@@ -659,6 +702,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.applyDynamicPalette(song);
     }
     this.captureResumeState();
+    this.syncWakeLock();
   }
 
   private applyDynamicPalette(song: Song | null): void {
@@ -756,7 +800,10 @@ export class AppComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.songSub?.unsubscribe();
     this.timeSub?.unsubscribe();
+    this.playingSub?.unsubscribe();
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.wakeLockActive = false;
+    void this.wakeLock.release();
     if (this.mqMobile && this.mqMobileHandler) {
       this.mqMobile.removeEventListener('change', this.mqMobileHandler);
     }

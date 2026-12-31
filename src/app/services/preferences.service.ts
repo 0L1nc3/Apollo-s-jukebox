@@ -50,6 +50,7 @@ const KEYS = {
   panelLayout: 'apollo.panelLayout',
   coverPercent: 'apollo.coverPercent',
   resume: 'apollo.resume',
+  keepAwake: 'apollo.keepAwake',
 } as const;
 
 @Injectable({ providedIn: 'root' })
@@ -282,6 +283,14 @@ export class PreferencesService implements IPreferencesService {
 
   clearResumeState(): void {
     this.safeRemove(KEYS.resume);
+  }
+
+  loadKeepAwake(): boolean {
+    return this.safeGet(KEYS.keepAwake) === '1';
+  }
+
+  saveKeepAwake(active: boolean): void {
+    this.safeSet(KEYS.keepAwake, active ? '1' : '0');
   }
 
   private safeGet(key: string): string | null {

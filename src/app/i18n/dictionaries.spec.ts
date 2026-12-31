@@ -21,6 +21,7 @@ describe('UI dictionaries', () => {
       'resume.offer',
       'resume.continue',
       'resume.dismiss',
+      'wakeLock.keepOn',
       'songlist.search',
       'songlist.clearSearch',
       'songlist.emptyNoSongs',
