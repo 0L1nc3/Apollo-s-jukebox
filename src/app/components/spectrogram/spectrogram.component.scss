@@ -92,6 +92,7 @@
 .viz-toggle.on {
   color: var(--brand-text);
   border-color: var(--border-brand);
+  border-width: 2px;
 }
 .viz-disabled {
   position: absolute;

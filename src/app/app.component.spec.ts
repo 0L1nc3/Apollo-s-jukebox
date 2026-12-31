@@ -372,14 +372,20 @@ describe('AppComponent', () => {
     expect(preventDefault).not.toHaveBeenCalled();
   });
 
-  it('setTheme saves and applies per theme', () => {
+  it('setTheme saves and applies per theme and falls back custom to dark', () => {
     component.setTheme('dark');
     expect(prefs.saveTheme).toHaveBeenCalledWith('dark');
     expect(customTheme.clear).toHaveBeenCalled();
     expect(bg.apply).toHaveBeenCalled();
 
+    customTheme.clear.calls.reset();
+    bg.apply.calls.reset();
     component.setTheme('custom');
-    expect(customTheme.apply).toHaveBeenCalled();
+    expect(prefs.saveTheme).toHaveBeenCalledWith('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(customTheme.clear).toHaveBeenCalled();
+    expect(customTheme.apply).not.toHaveBeenCalled();
+    expect(bg.apply).toHaveBeenCalledWith('dark');
   });
 
   it('setLanguage delegates to UI i18n', () => {
@@ -624,10 +630,14 @@ describe('AppComponent', () => {
       expect(prefs.saveLanguage).toHaveBeenCalledWith('es');
 
       const themeButtons = Array.from(sheet.querySelectorAll('.more-theme')) as HTMLButtonElement[];
-      expect(themeButtons.length).toBe(4);
+      expect(themeButtons.length).toBe(3);
       themeButtons[1].click();
       expect(prefs.saveTheme).toHaveBeenCalledWith('light');
       expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      fixture.detectChanges();
+      expect(themeButtons[1].getAttribute('aria-pressed')).toBe('true');
+      expect(themeButtons[0].getAttribute('aria-pressed')).toBe('false');
+      expect(themeButtons[1].querySelector('.active-check')).not.toBeNull();
       document.documentElement.removeAttribute('data-theme');
 
       const theme = fixture.debugElement.query((de) => de.componentInstance instanceof StubThemeCustomizerComponent).componentInstance as StubThemeCustomizerComponent;
@@ -1142,4 +1152,42 @@ describe('AppComponent', () => {
       expect(host.querySelector('.update-banner')).not.toBeNull();
     });
   });
+  describe('readability and accessibility (U09)', () => {
+    it('shows three themes without custom and marks pressed state with a non-color check', () => {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      fixture.detectChanges();
+      component.isCompact.set(false);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const buttons = Array.from(host.querySelectorAll('.theme-opt')) as HTMLButtonElement[];
+      expect(buttons.length).toBe(3);
+      expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+        'header.themeDark',
+        'header.themeLight',
+        'header.themeDynamic',
+      ]);
+      expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+      expect(buttons[0].querySelector('.active-mark')).not.toBeNull();
+      expect(buttons[1].querySelector('.active-mark')).toBeNull();
+
+      buttons[1].click();
+      fixture.detectChanges();
+      expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+      expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+      expect(buttons[1].querySelector('.active-mark')).not.toBeNull();
+      document.documentElement.removeAttribute('data-theme');
+    });
+
+    it('exposes aria-pressed and a check mark on playback mode buttons', () => {
+      orchestrator.playMode$.next('loop');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const buttons = Array.from(host.querySelectorAll('.mode-btn')) as HTMLButtonElement[];
+      expect(buttons.length).toBe(3);
+      expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+      expect(buttons[1].querySelector('.active-check')).not.toBeNull();
+      expect(buttons[0].querySelector('.active-check')).toBeNull();
+    });
+  });
+
 });

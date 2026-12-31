@@ -217,6 +217,10 @@ describe('PreferencesService', () => {
     expect(service.loadTheme()).toBe('dark');
     localStorage.setItem('apollo.theme', 'bad');
     expect(service.loadTheme()).toBeNull();
+    localStorage.setItem('apollo.theme', 'custom');
+    expect(service.loadTheme()).toBe('dark');
+    service.saveTheme('custom');
+    expect(localStorage.getItem('apollo.theme')).toBe('dark');
   });
 
   it('load/save volume', () => {

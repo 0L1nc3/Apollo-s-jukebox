@@ -347,10 +347,12 @@ describe('SongListComponent', () => {
     fixture.detectChanges();
     const viewButtons = qa<HTMLButtonElement>(fixture.nativeElement, '.view-opt');
     expect(viewButtons.length).toBe(2);
+    expect(viewButtons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
 
     viewButtons[1].click();
     fixture.detectChanges();
     expect((component as any).groupView()).toBe('grid');
+    expect(viewButtons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
     expect(saveGroupViewSpy).toHaveBeenCalledWith('grid');
     expect(qa(fixture.nativeElement, '.group-card').length).toBe(3);
     expect(q<HTMLElement>(fixture.nativeElement, 'table')).toBeNull();

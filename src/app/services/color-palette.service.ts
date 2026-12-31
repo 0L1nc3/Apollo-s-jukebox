@@ -3,6 +3,18 @@ import {
   ColorPalette,
   IColorPaletteService,
 } from '../interfaces/color-palette.interface';
+import {
+  READABLE_LIGHT,
+  TEXT_CONTRAST_THRESHOLD,
+  minContrastOf,
+  mixHexColors,
+  parseHexToRgb,
+  readableTextColor,
+  readableTone,
+  wcagLuminanceOf,
+} from '../utils/contrast.util';
+
+const BACKDROP_CONTRAST_TARGET = 5.5;
 
 interface Rgb {
   r: number;
@@ -91,13 +103,34 @@ export class ColorPaletteService implements IColorPaletteService {
   apply(palette: ColorPalette): void {
     const root = document.documentElement.style;
     const p = palette;
-    const gradient = `linear-gradient(135deg, ${p.primary}, ${p.accent})`;
+    const baseText = readableTextColor(
+      [p.background],
+      p.text,
+      TEXT_CONTRAST_THRESHOLD,
+    );
+    const bgPrimary = this.adjustBackdrop(
+      p.primary,
+      baseText,
+      BACKDROP_CONTRAST_TARGET,
+    );
+    const bgAccent = this.adjustBackdrop(
+      p.accent,
+      baseText,
+      BACKDROP_CONTRAST_TARGET,
+    );
+    const gradient = `linear-gradient(135deg, ${bgPrimary}, ${bgAccent})`;
     const brandRgb = this.parseRgb(p.brandRgb);
     const accentRgb = this.parseRgb(p.accentRgb);
-    const brandText = this.pickBrandText(brandRgb, [brandRgb, accentRgb]);
-    const brandContrast = this.chooseTextColor(brandRgb, brandRgb);
+    const backdrops = this.dynamicBackdrops(p.background, bgPrimary, bgAccent);
+    const brandText = this.pickBrandText(brandRgb, backdrops);
+    const accentText = this.pickBrandText(accentRgb, backdrops);
+    const brandContrast = readableTextColor(
+      [this.toHex(brandRgb)],
+      READABLE_LIGHT,
+      TEXT_CONTRAST_THRESHOLD,
+    );
     root.setProperty('--brand-text', this.toHex(brandText));
-    root.setProperty('--brand-contrast', this.toHex(brandContrast));
+    root.setProperty('--brand-contrast', brandContrast);
     root.setProperty('--bg-app', gradient);
     root.setProperty('--bg-header', gradient);
     root.setProperty('--bg-controls', gradient);
@@ -109,21 +142,29 @@ export class ColorPaletteService implements IColorPaletteService {
     root.setProperty('--bg-hover', this.rgba(p.textRgb, 0.08));
     root.setProperty('--bg-active', this.rgba(p.textRgb, 0.12));
 
-    root.setProperty('--text-highest', p.text);
-    root.setProperty('--text-high', this.mix(p.text, p.primary, 0.05));
-    root.setProperty('--text-base', this.rgba(p.textRgb, 0.92));
-    root.setProperty('--text-soft', this.rgba(p.textRgb, 0.82));
-    root.setProperty('--text-muted', this.rgba(p.textRgb, 0.74));
-    root.setProperty('--text-dim', this.rgba(p.textRgb, 0.7));
-    root.setProperty('--text-fainter', this.rgba(p.textRgb, 0.64));
-    root.setProperty('--text-faint', this.rgba(p.textRgb, 0.58));
-    root.setProperty('--text-subtle', this.rgba(p.textRgb, 0.52));
+    const textTokens: Array<[string, number]> = [
+      ['--text-highest', 0],
+      ['--text-high', 0.08],
+      ['--text-base', 0.14],
+      ['--text-soft', 0.22],
+      ['--text-muted', 0.3],
+      ['--text-dim', 0.36],
+      ['--text-fainter', 0.42],
+      ['--text-faint', 0.48],
+      ['--text-subtle', 0.54],
+    ];
+    for (const [token, dim] of textTokens) {
+      root.setProperty(
+        token,
+        readableTone(backdrops, baseText, dim, TEXT_CONTRAST_THRESHOLD),
+      );
+    }
 
     root.setProperty('--brand', p.primary);
     root.setProperty('--brand-hover', this.rgba(p.brandRgb, 0.8));
     root.setProperty('--brand-dark', this.mix(p.primary, p.background, 0.4));
     root.setProperty('--brand-dimmer', this.mix(p.primary, p.background, 0.7));
-    root.setProperty('--brand-accent', p.accent);
+    root.setProperty('--brand-accent', this.toHex(accentText));
 
     root.setProperty('--brand-tint-soft', this.rgba(p.brandRgb, 0.06));
     root.setProperty('--brand-tint-2', this.rgba(p.brandRgb, 0.09));
@@ -313,32 +354,57 @@ export class ColorPaletteService implements IColorPaletteService {
     return palette;
   }
 
-  private pickBrandText(brand: Rgb, backgrounds: Rgb[]): Rgb {
-    const [h, s, l] = this.toHsl(brand);
-    const avgLum =
-      backgrounds.reduce((sum, c) => sum + this.wcagLuminance(c), 0) /
-      backgrounds.length;
-    const darken = avgLum >= 0.5;
-    const target = 4.5;
-    let best = brand;
-    let bestMin = 0;
-    for (let i = 1; i <= 24; i++) {
-      const lum = darken
-        ? l * (1 - i * 0.04)
-        : l + (1 - l) * (i * 0.04);
-      const c = this.fromHsl(h, s, Math.max(0.02, Math.min(0.98, lum)));
-      const minC = Math.min(
-        ...backgrounds.map((bg) =>
-          this.contrastRatio(this.wcagLuminance(bg), this.wcagLuminance(c)),
-        ),
-      );
-      if (minC > bestMin) {
-        bestMin = minC;
-        best = c;
-      }
-      if (minC >= target) break;
+  private dynamicBackdrops(
+    background: string,
+    bgPrimary: string,
+    bgAccent: string,
+  ): string[] {
+    const backdrops = new Set<string>([background, bgPrimary, bgAccent]);
+    for (const stop of [bgPrimary, bgAccent, background]) {
+      backdrops.add(mixHexColors(stop, background, 0.4));
+      backdrops.add(mixHexColors(stop, background, 0.55));
     }
-    return best;
+    return [...backdrops];
+  }
+
+  private adjustBackdrop(color: string, text: string, target: number): string {
+    if (minContrastOf(color, [text]) >= target) return color;
+    const away = wcagLuminanceOf(text) > 0.5 ? '#000000' : '#ffffff';
+    let last = color;
+    for (let i = 1; i <= 100; i++) {
+      const candidate = mixHexColors(color, away, i / 100);
+      last = candidate;
+      if (minContrastOf(candidate, [text]) >= target) return candidate;
+    }
+    return last;
+  }
+
+  private pickBrandText(brand: Rgb, backdrops: string[]): Rgb {
+    const [h, s, l] = this.toHsl(brand);
+    const brandHex = this.toHex(brand);
+    if (minContrastOf(brandHex, backdrops) >= TEXT_CONTRAST_THRESHOLD) {
+      return brand;
+    }
+    let best = brand;
+    let bestMin = minContrastOf(brandHex, backdrops);
+    for (let i = 1; i <= 48; i++) {
+      const step = i / 50;
+      const candidates: Rgb[] = [
+        this.fromHsl(h, s, Math.max(0.02, l * (1 - step))),
+        this.fromHsl(h, s, Math.min(0.98, l + (1 - l) * step)),
+      ];
+      for (const candidate of candidates) {
+        const contrast = minContrastOf(this.toHex(candidate), backdrops);
+        if (contrast >= TEXT_CONTRAST_THRESHOLD) return candidate;
+        if (contrast > bestMin) {
+          bestMin = contrast;
+          best = candidate;
+        }
+      }
+    }
+    return parseHexToRgb(
+      readableTextColor(backdrops, this.toHex(best), TEXT_CONTRAST_THRESHOLD),
+    );
   }
 
   private chooseTextColor(background: Rgb, surface: Rgb): Rgb {

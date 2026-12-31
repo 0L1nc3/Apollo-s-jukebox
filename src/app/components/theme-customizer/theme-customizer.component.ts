@@ -12,7 +12,7 @@ import {
   customThemeBackdrops,
 } from '../../models/custom-theme.model';
 import { BackgroundConfig, DEFAULT_BACKGROUND_CONFIG } from '../../models/background.model';
-import { readableTextColor } from '../../utils/contrast.util';
+import { TEXT_CONTRAST_THRESHOLD, readableTextColor } from '../../utils/contrast.util';
 import { ICustomThemeService } from '../../interfaces/custom-theme.interface';
 import { IBackgroundService } from '../../interfaces/background.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
@@ -61,7 +61,10 @@ export class ThemeCustomizerComponent {
 
   protected readonly contrastAdjusted = computed(() => {
     const theme = this.draft();
-    return readableTextColor(customThemeBackdrops(theme), theme.text) !== theme.text;
+    return (
+      readableTextColor(customThemeBackdrops(theme), theme.text, TEXT_CONTRAST_THRESHOLD) !==
+      theme.text
+    );
   });
 
   protected readonly imageOpacityLabel = computed(() => {

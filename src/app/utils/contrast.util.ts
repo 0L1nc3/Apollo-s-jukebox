@@ -2,6 +2,8 @@ export const READABLE_DARK = '#141418';
 export const READABLE_LIGHT = '#ffffff';
 
 export const CONTRAST_THRESHOLD = 4;
+export const TEXT_CONTRAST_THRESHOLD = 4.5;
+export const ICON_CONTRAST_THRESHOLD = 3;
 
 interface Rgb {
   r: number;
@@ -14,6 +16,23 @@ export function parseHexToRgb(hex: string): Rgb {
   if (!m) return { r: 0, g: 0, b: 0 };
   const n = parseInt(m[1], 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+export function rgbToHex({ r, g, b }: Rgb): string {
+  const clamp = (v: number): number => Math.max(0, Math.min(255, Math.round(v)));
+  const h = (v: number): string => clamp(v).toString(16).padStart(2, '0');
+  return `#${h(r)}${h(g)}${h(b)}`;
+}
+
+export function mixHexColors(from: string, to: string, amount: number): string {
+  const a = parseHexToRgb(from);
+  const b = parseHexToRgb(to);
+  const mix = Math.max(0, Math.min(1, amount));
+  return rgbToHex({
+    r: a.r + (b.r - a.r) * mix,
+    g: a.g + (b.g - a.g) * mix,
+    b: a.b + (b.b - a.b) * mix,
+  });
 }
 
 export function wcagLuminanceOf(hex: string): number {
@@ -45,9 +64,37 @@ export function minContrastOf(text: string, backdrops: string[]): number {
 export function readableTextColor(
   backdrops: string[],
   preferred: string,
+  threshold: number = CONTRAST_THRESHOLD,
 ): string {
-  if (minContrastOf(preferred, backdrops) >= CONTRAST_THRESHOLD) return preferred;
+  if (minContrastOf(preferred, backdrops) >= threshold) return preferred;
   const lightMin = minContrastOf(READABLE_LIGHT, backdrops);
   const darkMin = minContrastOf(READABLE_DARK, backdrops);
-  return lightMin >= darkMin ? READABLE_LIGHT : READABLE_DARK;
+  if (Math.max(lightMin, darkMin) >= threshold) {
+    return lightMin >= darkMin ? READABLE_LIGHT : READABLE_DARK;
+  }
+  const blackMin = minContrastOf('#000000', backdrops);
+  return blackMin > Math.max(lightMin, darkMin) ? '#000000' : READABLE_LIGHT;
+}
+
+/**
+ * Returns a readable color derived from `preferred`, dimmed toward its opposite
+ * polarity by at most `dim` while keeping the requested contrast on every backdrop.
+ */
+export function readableTone(
+  backdrops: string[],
+  preferred: string,
+  dim: number,
+  threshold: number = TEXT_CONTRAST_THRESHOLD,
+): string {
+  const base = readableTextColor(backdrops, preferred, threshold);
+  if (dim <= 0) return base;
+  const away = wcagLuminanceOf(base) > 0.5 ? '#000000' : '#ffffff';
+  let maxDim = 0;
+  for (let i = 1; i <= 100; i++) {
+    const candidate = mixHexColors(base, away, i / 100);
+    if (minContrastOf(candidate, backdrops) < threshold) break;
+    maxDim = i / 100;
+  }
+  const candidate = mixHexColors(base, away, maxDim * dim);
+  return minContrastOf(candidate, backdrops) >= threshold ? candidate : base;
 }

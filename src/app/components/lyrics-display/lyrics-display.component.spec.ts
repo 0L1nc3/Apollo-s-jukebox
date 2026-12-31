@@ -196,6 +196,21 @@ it('translates according to current mode and language', async () => {
     window.requestAnimationFrame = originalRaf;
   });
 
+  it('exposes aria-pressed and a check mark on the lyrics mode buttons', async () => {
+    fixture.detectChanges();
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('.mode-opt'),
+    ) as HTMLButtonElement[];
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    expect(buttons[0].querySelector('.active-check')).not.toBeNull();
+    expect(buttons[1].querySelector('.active-check')).toBeNull();
+
+    buttons[1].click();
+    await flush();
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    expect(buttons[1].querySelector('.active-check')).not.toBeNull();
+  });
+
   it('switches to original mode without triggering translation', async () => {
     currentSong$.next(entry('s1', 'one'));
     await setMode('original');

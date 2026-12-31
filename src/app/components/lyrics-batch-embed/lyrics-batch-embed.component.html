@@ -32,18 +32,27 @@
 
       <div class="modal-body">
         <div class="filter-row">
-          <div class="seg">
-            <button [class.active]="filterMode() === 'all'" (click)="setFilterMode('all')">
+          <div class="seg" role="group" [attr.aria-label]="t('batch.filterAll')">
+            <button
+              type="button"
+              [class.active]="filterMode() === 'all'"
+              [attr.aria-pressed]="filterMode() === 'all'"
+              (click)="setFilterMode('all')"
+            >
               {{ t('batch.filterAll') }}
             </button>
             <button
+              type="button"
               [class.active]="filterMode() === 'artist'"
+              [attr.aria-pressed]="filterMode() === 'artist'"
               (click)="setFilterMode('artist')"
             >
               {{ t('batch.filterArtist') }}
             </button>
             <button
+              type="button"
               [class.active]="filterMode() === 'album'"
+              [attr.aria-pressed]="filterMode() === 'album'"
               (click)="setFilterMode('album')"
             >
               {{ t('batch.filterAlbum') }}

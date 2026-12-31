@@ -21,7 +21,7 @@ import { GroupMode, GroupView } from '../models/group.model';
 import { PanelLayout, sanitizePanelLayout } from '../panel-layout.util';
 import { clampCoverHeight } from '../cover-layout.util';
 
-const THEMES: ThemeName[] = ['dark', 'light', 'dynamic', 'custom'];
+const THEMES: ThemeName[] = ['dark', 'light', 'dynamic'];
 const PLAY_MODES: PlayMode[] = ['sequential', 'random', 'loop', 'loop-one'];
 const SORT_FIELDS: SortField[] = ['title', 'artist', 'album', 'track', 'year', 'genre', 'duration', 'lastModified'];
 const SORT_DIRECTIONS: SortDirection[] = ['asc', 'desc'];
@@ -62,11 +62,13 @@ export class PreferencesService implements IPreferencesService {
 
   loadTheme(): ThemeName | null {
     const value = this.safeGet(KEYS.theme) as ThemeName | null;
+    if (value === 'custom') return 'dark';
     return value && THEMES.includes(value) ? value : null;
   }
 
   saveTheme(t: ThemeName): void {
-    this.safeSet(KEYS.theme, t);
+    const theme: ThemeName = t === 'custom' ? 'dark' : t;
+    if (THEMES.includes(theme)) this.safeSet(KEYS.theme, theme);
   }
 
   loadCustomTheme(): CustomTheme | null {

@@ -114,7 +114,6 @@ export class AppComponent implements OnInit, OnDestroy {
     { value: 'dark', icon: 'brightness_4', labelKey: 'header.themeDark' },
     { value: 'light', icon: 'wb_sunny', labelKey: 'header.themeLight' },
     { value: 'dynamic', icon: 'auto_awesome', labelKey: 'header.themeDynamic' },
-    { value: 'custom', icon: 'palette', labelKey: 'header.themeCustom' },
   ];
   private mqMobile: MediaQueryList | null = null;
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
@@ -460,27 +459,22 @@ export class AppComponent implements OnInit, OnDestroy {
 
   resolveTheme(): ThemeName {
     const active = document.documentElement.getAttribute('data-theme');
-    return (active as ThemeName) || 'dark';
+    if (active === 'light' || active === 'dynamic') return active;
+    return 'dark';
   }
 
   setTheme(theme: ThemeName): void {
+    const next: ThemeName = theme === 'custom' ? 'dark' : theme;
     this.paletteRequest++;
-    document.documentElement.setAttribute('data-theme', theme);
-    this.preferences.saveTheme(theme);
-    if (theme === 'dynamic') {
-      this.customTheme.clear();
+    document.documentElement.setAttribute('data-theme', next);
+    this.preferences.saveTheme(next);
+    this.customTheme.clear();
+    if (next === 'dynamic') {
       this.applyDynamicPalette(this.activeSong);
-    } else if (theme === 'custom') {
-      this.colorPalette.clear();
-      this.customTheme.apply(this.customTheme.loadStored());
-      if (!this.preferences.loadCustomTheme()) {
-        this.themeCustomizer?.openModal();
-      }
     } else {
-      this.customTheme.clear();
       this.colorPalette.clear();
     }
-    this.background.apply(theme);
+    this.background.apply(next);
   }
 
   private activeSong: Song | null = null;

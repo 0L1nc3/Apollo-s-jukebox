@@ -44,13 +44,18 @@
       <div class="theme-bar" role="group" [attr.aria-label]="t('header.theme')">
         @for (th of themes; track th.value) {
           <button
+            type="button"
             class="theme-opt"
             [class.active]="resolveTheme() === th.value"
+            [attr.aria-pressed]="resolveTheme() === th.value"
             (click)="setTheme(th.value)"
             [title]="t(th.labelKey)"
             [attr.aria-label]="t(th.labelKey)"
           >
             <span class="material-icons">{{ th.icon }}</span>
+            @if (resolveTheme() === th.value) {
+              <span class="active-mark material-icons" aria-hidden="true">check</span>
+            }
           </button>
         }
       </div>
@@ -123,6 +128,9 @@
               >
                 <span class="material-icons">{{ th.icon }}</span>
                 <span>{{ t(th.labelKey) }}</span>
+                @if (resolveTheme() === th.value) {
+                  <span class="active-check material-icons" aria-hidden="true">check</span>
+                }
               </button>
             }
           </div>
@@ -217,12 +225,17 @@
     <div class="mode-row">
       @for (m of modes; track m.value) {
         <button
+          type="button"
           class="mode-btn"
           [class.active]="(playMode$ | async) === m.value"
+          [attr.aria-pressed]="(playMode$ | async) === m.value"
           (click)="setMode(m.value)"
           [title]="t(m.labelKey)"
         >
           <span class="material-icons">{{ m.icon }}</span>
+          @if ((playMode$ | async) === m.value) {
+            <span class="active-check material-icons" aria-hidden="true">check</span>
+          }
         </button>
       }
     </div>

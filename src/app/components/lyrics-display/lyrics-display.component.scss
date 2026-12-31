@@ -129,6 +129,7 @@
   border-radius: 8px;
 }
 .mode-opt {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -155,6 +156,11 @@
 .mode-opt.active {
   background: var(--brand);
   color: var(--brand-contrast);
+  box-shadow: inset 0 0 0 1px var(--text-highest);
+}
+.mode-opt .active-check {
+  font-size: var(--font-lg);
+  flex-shrink: 0;
 }
 .lang-badge {
   font-size: var(--font-xs);

@@ -74,10 +74,12 @@ describe('AppComponent (browser-api)', () => {
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('setTheme custom opens customizer when no saved config', () => {
+  it('setTheme custom falls back to dark without opening the customizer', () => {
     (component as any).themeCustomizer = { openModal: jasmine.createSpy('openModal') };
     component.setTheme('custom');
-    expect((component as any).themeCustomizer.openModal).toHaveBeenCalled();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(prefs.saveTheme).toHaveBeenCalledWith('dark');
+    expect((component as any).themeCustomizer.openModal).not.toHaveBeenCalled();
   });
 
   it('handleKeyboard controls shortcuts', () => {
@@ -350,12 +352,10 @@ describe('AppComponent (browser-api)', () => {
     expect(cp.clear).toHaveBeenCalled();
   });
 
-  it('setTheme custom with saved config does not open modal', () => {
-    const prefsAny = prefs as any;
-    prefsAny.loadCustomTheme = () => ({ accent: '#fff' });
-    (component as any).themeCustomizer = { openModal: jasmine.createSpy('openModal') };
-    component.setTheme('custom');
-    expect((component as any).themeCustomizer.openModal).not.toHaveBeenCalled();
+  it('resolveTheme falls back to dark for a legacy custom attribute', () => {
+    document.documentElement.setAttribute('data-theme', 'custom');
+    expect(component.resolveTheme()).toBe('dark');
+    expect(component.isDarkTheme()).toBeTrue();
   });
 
   it('restoreFolder restores songs', async () => {
