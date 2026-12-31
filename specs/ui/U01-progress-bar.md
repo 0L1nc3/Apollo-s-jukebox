@@ -1,18 +1,18 @@
-# U01. Barra de progreso utilizable
+# U01. Usable progress bar
 
-## Archivos
-Nuevo `components/seek-bar/` (usa `AUDIO_PLAYER`); `app.component.*` lo usa en lugar de `.seekbar`.
+## Files
+New `components/seek-bar/` (uses `AUDIO_PLAYER`); `app.component.*` uses it instead of `.seekbar`.
 
-## Reglas
-- `role="slider"`, `tabindex="0"`, `aria-label`, `aria-valuemin/max/now`, `aria-valuetext` con `formatTime`.
-- Arrastre con pointer events; durante el arrastre muestra el tiempo destino y hace `seek` al soltar.
-- `pointercancel` descarta el arrastre.
-- Teclado: flechas ±5 s, Inicio, Fin. El atajo global no debe duplicar el salto (`stopPropagation`).
-- Zona táctil de 44 px de alto aunque la línea visible sea delgada; pulgar siempre visible en táctil.
-- En móvil ocupa una fila propia. Con duración 0, `aria-disabled` y sin `seek`.
+## Rules
+- `role="slider"`, `tabindex="0"`, `aria-label`, `aria-valuemin/max/now`, `aria-valuetext` with `formatTime`.
+- Drag with pointer events; while dragging show the target time and `seek` on release.
+- `pointercancel` discards the drag.
+- Keyboard: arrows ±5 s, Home, End. The global shortcut must not duplicate the jump (`stopPropagation`).
+- 44 px tall touch area even if the visible line is thin; thumb always visible on touch.
+- On mobile it takes its own row. With duration 0, `aria-disabled` and no `seek`.
 
 ## Tests
-Clic, arrastre, cancelación, cada tecla, límites 0 y duración, duración 0, atributos ARIA.
+Click, drag, cancel, each key, limits 0 and duration, duration 0, ARIA attributes.
 
-## Aceptación
-`audit.mjs U01` en verde.
+## Acceptance
+`audit.mjs U01` passes.
