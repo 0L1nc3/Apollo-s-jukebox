@@ -182,6 +182,13 @@ export class SongListComponent implements OnInit, OnDestroy {
     this.searchInput?.nativeElement.focus();
   }
 
+  focusSearch(): void {
+    const input = this.searchInput?.nativeElement;
+    if (!input) return;
+    input.focus();
+    input.select();
+  }
+
   songMeta(song: Song): string {
     return `${song.artist || '—'} · ${song.album || '—'}`;
   }

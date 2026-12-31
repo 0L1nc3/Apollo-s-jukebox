@@ -33,6 +33,7 @@ describe('AppComponent (browser-api)', () => {
     prefs = {
       loadTheme: () => 'dark', saveTheme: jasmine.createSpy('saveTheme'),
       loadVolume: () => 0.5, saveVolume: jasmine.createSpy('saveVolume'),
+      loadPreviousVolume: () => null, savePreviousVolume: jasmine.createSpy('savePreviousVolume'),
       loadPlayMode: () => 'sequential', savePlayMode: jasmine.createSpy('savePlayMode'),
       loadPanelLayout: () => ({ list: 40, lyrics: 30 }), savePanelLayout: jasmine.createSpy('savePanelLayout'),
       loadCustomTheme: () => null, saveLanguage: jasmine.createSpy('saveLanguage'),

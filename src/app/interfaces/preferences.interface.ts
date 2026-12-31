@@ -15,6 +15,8 @@ export interface IPreferencesService {
   saveBackgroundConfig(config: BackgroundConfig): void;
   loadVolume(): number | null;
   saveVolume(v: number): void;
+  loadPreviousVolume(): number | null;
+  savePreviousVolume(v: number): void;
   loadPlayMode(): PlayMode | null;
   savePlayMode(m: PlayMode): void;
   loadSort(): { field: SortField; direction: SortDirection } | null;

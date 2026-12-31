@@ -31,6 +31,12 @@ import { SavedFolder } from './services/persistence-db';
 import { ThemeCustomizerComponent } from './components/theme-customizer/theme-customizer.component';
 import { adjustPanelWidths, PANEL_COLLAPSE, PANEL_DEFAULTS, PANEL_VIZ_MIN } from './panel-layout.util';
 import {
+  SHORTCUT_HELP_ITEMS,
+  isButtonLikeTarget,
+  isTextEntryTarget,
+  shortcutActionFor,
+} from './utils/keyboard-shortcuts.util';
+import {
   AUDIO_PLAYER,
   PLAYBACK_ORCHESTRATOR,
   SONG_REPOSITORY,
@@ -86,6 +92,8 @@ export class AppComponent implements OnInit, OnDestroy {
   @ViewChild('fileLoader') private fileLoader?: FileLoaderComponent;
   @ViewChild('batchEmbed') private batchEmbed?: LyricsBatchEmbedComponent;
   @ViewChild('moreButton') private moreButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('shortcutsClose') private shortcutsClose?: ElementRef<HTMLButtonElement>;
+  @ViewChild('songList') private songList?: SongListComponent;
 
   protected isMobile = signal(false);
   protected isCompact = signal(false);
@@ -93,7 +101,10 @@ export class AppComponent implements OnInit, OnDestroy {
   protected isTabletNarrow = signal(false);
   protected isTouch = signal(false);
   protected moreOpen = signal(false);
+  protected shortcutsOpen = signal(false);
+  protected muted = signal(false);
   protected volumeAdjustable = signal(true);
+  protected shortcutHelp = SHORTCUT_HELP_ITEMS;
   protected mainView = signal<'player' | 'library'>('library');
   protected catalogState = signal<'ready' | 'noFolder' | 'noAudio' | 'permissionLost'>('noFolder');
   protected rightPanel = signal<'viz' | 'karaoke'>('viz');
@@ -150,8 +161,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (savedTheme) this.setTheme(savedTheme);
     else this.background.apply(this.resolveTheme());
 
-    const savedVolume = this.preferences.loadVolume();
-    if (savedVolume !== null) this.player.setVolume(savedVolume);
+    this.restoreVolume();
 
     const savedMode = this.preferences.loadPlayMode();
     if (savedMode) this.orchestrator.setPlayMode(savedMode);
@@ -201,6 +211,49 @@ export class AppComponent implements OnInit, OnDestroy {
     const hydrated = await this.metaCache.hydrateSongs(songs);
     this.songRepo.setSongs(hydrated);
     this.catalogState.set(hydrated.length > 0 ? 'ready' : 'noAudio');
+  }
+
+  private previousVolume = 0.8;
+  private currentVolume = 0.8;
+
+  private restoreVolume(): void {
+    const savedPrevious = this.preferences.loadPreviousVolume();
+    this.previousVolume = savedPrevious !== null && savedPrevious > 0 ? savedPrevious : 0.8;
+    this.currentVolume = this.player.volumeValue;
+    this.muted.set(this.currentVolume <= 0);
+    const savedVolume = this.preferences.loadVolume();
+    if (savedVolume === null) return;
+    if (savedVolume > 0) {
+      this.currentVolume = savedVolume;
+      this.previousVolume = savedVolume;
+      this.muted.set(false);
+      this.player.setVolume(savedVolume);
+      this.preferences.savePreviousVolume(savedVolume);
+    } else {
+      this.currentVolume = 0;
+      this.muted.set(true);
+      this.player.setVolume(0);
+      this.preferences.savePreviousVolume(this.previousVolume);
+    }
+  }
+
+  toggleMute(): void {
+    if (!this.muted()) {
+      if (this.currentVolume > 0) this.previousVolume = this.currentVolume;
+      this.currentVolume = 0;
+      this.muted.set(true);
+      this.preferences.savePreviousVolume(this.previousVolume);
+      this.preferences.saveVolume(0);
+      this.player.setVolume(0);
+      return;
+    }
+    const restore = this.previousVolume > 0 ? this.previousVolume : 0.8;
+    this.previousVolume = restore;
+    this.currentVolume = restore;
+    this.muted.set(false);
+    this.preferences.savePreviousVolume(restore);
+    this.preferences.saveVolume(restore);
+    this.player.setVolume(restore);
   }
 
   protected onFolderApplied(count: number): void {
@@ -260,6 +313,21 @@ export class AppComponent implements OnInit, OnDestroy {
     if (!this.moreOpen()) return;
     this.moreOpen.set(false);
     this.moreButton?.nativeElement.focus();
+  }
+
+  protected openShortcuts(): void {
+    this.shortcutsOpen.set(true);
+    Promise.resolve().then(() => this.shortcutsClose?.nativeElement.focus());
+  }
+
+  protected closeShortcuts(): void {
+    if (!this.shortcutsOpen()) return;
+    this.shortcutsOpen.set(false);
+  }
+
+  protected openShortcutsFromMore(): void {
+    this.closeMore();
+    this.openShortcuts();
   }
 
   protected openBackgroundFromMore(): void {
@@ -446,8 +514,19 @@ export class AppComponent implements OnInit, OnDestroy {
     this.setVolumeValue(parseFloat((e.target as HTMLInputElement).value));
   }
   private setVolumeValue(v: number): void {
-    this.player.setVolume(v);
-    this.preferences.saveVolume(v);
+    if (!Number.isFinite(v)) return;
+    const next = Math.min(1, Math.max(0, v));
+    this.currentVolume = next;
+    if (next > 0) {
+      this.previousVolume = next;
+      this.muted.set(false);
+      this.preferences.savePreviousVolume(next);
+    } else {
+      this.muted.set(true);
+      this.preferences.savePreviousVolume(this.previousVolume);
+    }
+    this.player.setVolume(next);
+    this.preferences.saveVolume(next);
   }
   formatTime(s: number | null): string {
     return this.player.formatTime(s ?? 0);
@@ -525,54 +604,57 @@ export class AppComponent implements OnInit, OnDestroy {
   }
   @HostListener('document:keydown', ['$event'])
   handleKeyboard(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.moreOpen()) {
-      event.preventDefault();
-      this.closeMore();
-      return;
+    if (event.key === 'Escape') {
+      if (this.shortcutsOpen()) {
+        event.preventDefault();
+        this.closeShortcuts();
+        return;
+      }
+      if (this.moreOpen()) {
+        event.preventDefault();
+        this.closeMore();
+        return;
+      }
     }
     if (this.karaoke.result()) return;
-    const target = event.target as HTMLElement;
-    if (
-      target.tagName === 'INPUT' ||
-      target.tagName === 'TEXTAREA' ||
-      target.tagName === 'BUTTON' ||
-      target.tagName === 'A' ||
-      target.isContentEditable
-    )
-      return;
-
-    switch (event.code) {
-      case 'Space':
-        event.preventDefault();
+    if (document.querySelector('[aria-modal="true"]')) return;
+    if (isTextEntryTarget(event.target) || isButtonLikeTarget(event.target)) return;
+    const action = shortcutActionFor(event);
+    if (!action) return;
+    event.preventDefault();
+    switch (action) {
+      case 'playPause':
         this.togglePlay();
         break;
-      case 'ArrowLeft':
-        event.preventDefault();
+      case 'mute':
+        this.toggleMute();
+        break;
+      case 'search':
+        this.setMainView('library');
+        this.songList?.focusSearch();
+        break;
+      case 'next':
+        this.next();
+        break;
+      case 'prev':
+        this.prev();
+        break;
+      case 'seekBack':
         this.player.seek(Math.max(0, this.player.currentTimeValue - 5));
         break;
-      case 'ArrowRight':
-        event.preventDefault();
+      case 'seekForward':
         this.player.seek(
           Math.min(this.player.durationValue, this.player.currentTimeValue + 5),
         );
         break;
-      case 'ArrowUp':
-        event.preventDefault();
-        this.setVolumeValue(Math.min(1, this.player.volumeValue + 0.05));
+      case 'volumeUp':
+        this.setVolumeValue(Math.min(1, this.currentVolume + 0.05));
         break;
-      case 'ArrowDown':
-        event.preventDefault();
-        this.setVolumeValue(Math.max(0, this.player.volumeValue - 0.05));
+      case 'volumeDown':
+        this.setVolumeValue(Math.max(0, this.currentVolume - 0.05));
         break;
-      case 'MediaPlayPause':
-        event.preventDefault();
-        this.togglePlay();
-        break;
-      case 'MediaTrackPrevious':
-      case 'MediaTrackNext':
-        event.preventDefault();
-        if (event.code === 'MediaTrackPrevious') this.prev();
-        else this.next();
+      case 'help':
+        this.openShortcuts();
         break;
     }
   }

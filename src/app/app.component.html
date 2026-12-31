@@ -59,6 +59,15 @@
           </button>
         }
       </div>
+      <button
+        type="button"
+        class="help-btn"
+        (click)="openShortcuts()"
+        [title]="t('shortcuts.title')"
+        [attr.aria-label]="t('shortcuts.title')"
+      >
+        <span class="material-icons" aria-hidden="true">keyboard</span>
+      </button>
     } @else {
       <button
         #moreButton
@@ -139,7 +148,16 @@
           <div class="more-group">
             <label class="more-group-label" for="more-volume">{{ t('controls.volume') }}</label>
             <div class="more-volume">
-              <span class="vol-icon material-icons" aria-hidden="true">volume_up</span>
+              <button
+                type="button"
+                class="mute-btn"
+                (click)="toggleMute()"
+                [title]="muted() ? t('controls.unmute') : t('controls.mute')"
+                [attr.aria-label]="muted() ? t('controls.unmute') : t('controls.mute')"
+                [attr.aria-pressed]="muted()"
+              >
+                <span class="material-icons" aria-hidden="true">{{ muted() ? 'volume_off' : 'volume_up' }}</span>
+              </button>
               <input
                 id="more-volume"
                 type="range"
@@ -155,6 +173,10 @@
           </div>
         }
         <div class="more-actions">
+          <button type="button" class="more-action" (click)="openShortcutsFromMore()">
+            <span class="material-icons" aria-hidden="true">keyboard</span>
+            <span>{{ t('shortcuts.title') }}</span>
+          </button>
           <button type="button" class="more-action" (click)="openBackgroundFromMore()">
             <span class="material-icons">image</span>
             <span>{{ t('header.background') }}</span>
@@ -178,6 +200,40 @@
             <span>{{ t('fileloader.refresh') }}</span>
           </button>
         </div>
+      </section>
+    </div>
+  }
+
+  @if (shortcutsOpen()) {
+    <div class="shortcuts-backdrop" (click)="closeShortcuts()">
+      <section
+        class="shortcuts-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="more-head">
+          <h2 id="shortcuts-title" class="shortcuts-title">{{ t('shortcuts.title') }}</h2>
+          <button
+            #shortcutsClose
+            type="button"
+            class="more-close"
+            (click)="closeShortcuts()"
+            [title]="t('header.close')"
+            [attr.aria-label]="t('header.close')"
+          >
+            <span class="material-icons">close</span>
+          </button>
+        </div>
+        <dl class="shortcuts-list">
+          @for (item of shortcutHelp; track item.labelKey) {
+            <div class="shortcut-row">
+              <dt><kbd>{{ item.keys }}</kbd></dt>
+              <dd>{{ t(item.labelKey) }}</dd>
+            </div>
+          }
+        </dl>
       </section>
     </div>
   }
@@ -248,7 +304,16 @@
 
     @if (!isCompact() && volumeAdjustable()) {
       <div class="vol-wrap">
-        <span class="vol-icon material-icons" aria-hidden="true">volume_up</span>
+        <button
+          type="button"
+          class="mute-btn"
+          (click)="toggleMute()"
+          [title]="muted() ? t('controls.unmute') : t('controls.mute')"
+          [attr.aria-label]="muted() ? t('controls.unmute') : t('controls.mute')"
+          [attr.aria-pressed]="muted()"
+        >
+          <span class="material-icons" aria-hidden="true">{{ muted() ? 'volume_off' : 'volume_up' }}</span>
+        </button>
         <input
           type="range"
           min="0"
@@ -295,6 +360,7 @@
         [attr.inert]="mainView() !== 'library' ? '' : null"
       >
         <app-song-list
+          #songList
           [catalogState]="catalogState()"
           (collapse)="setMainView('player')"
           (chooseFolder)="chooseFolderFromEmpty()"

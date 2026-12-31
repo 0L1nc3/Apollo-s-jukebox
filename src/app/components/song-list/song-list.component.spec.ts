@@ -600,4 +600,15 @@ describe('SongListComponent', () => {
     expect((component as any).activeGroupId()).toBeNull();
     expect(saveGroupViewSpy).toHaveBeenCalledWith('list');
   });
+  it('focusSearch focuses and selects the search input', () => {
+    const input = q<HTMLInputElement>(fixture.nativeElement, '.search-input')!;
+    input.value = 'abc';
+    input.focus();
+    input.blur();
+    component.focusSearch();
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(3);
+  });
+
 });

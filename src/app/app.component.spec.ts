@@ -65,6 +65,10 @@ class StubSongListComponent {
   @Output() collapse = new EventEmitter<void>();
   @Output() chooseFolder = new EventEmitter<void>();
   @Output() reauthorizeFolder = new EventEmitter<void>();
+  focusCalls = 0;
+  focusSearch(): void {
+    this.focusCalls++;
+  }
 }
 
 @Component({ selector: 'app-queue-panel', standalone: true, template: '' })
@@ -164,6 +168,8 @@ describe('AppComponent', () => {
       saveTheme: jasmine.createSpy('saveTheme'),
       loadVolume: jasmine.createSpy('loadVolume').and.returnValue(0.5),
       saveVolume: jasmine.createSpy('saveVolume'),
+      loadPreviousVolume: jasmine.createSpy('loadPreviousVolume').and.returnValue(null),
+      savePreviousVolume: jasmine.createSpy('savePreviousVolume'),
       loadPlayMode: jasmine.createSpy('loadPlayMode').and.returnValue('loop'),
       savePlayMode: jasmine.createSpy('savePlayMode'),
       loadPanelLayout: jasmine.createSpy('loadPanelLayout').and.returnValue({ list: 40, lyrics: 30 }),
@@ -1187,6 +1193,291 @@ describe('AppComponent', () => {
       expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
       expect(buttons[1].querySelector('.active-check')).not.toBeNull();
       expect(buttons[0].querySelector('.active-check')).toBeNull();
+    });
+  });
+
+  describe('shortcuts and mute (U10)', () => {
+    const keyEvent = (
+      key: string,
+      code = '',
+      extra: Record<string, unknown> = {},
+      target: EventTarget = document.body,
+    ): KeyboardEvent =>
+      ({
+        key,
+        code,
+        target,
+        preventDefault: jasmine.createSpy('preventDefault'),
+        ...extra,
+      }) as unknown as KeyboardEvent;
+
+    it('mutes, remembers the previous volume and restores it', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      player.setVolume.calls.reset();
+      prefs.saveVolume.calls.reset();
+      prefs.savePreviousVolume.calls.reset();
+
+      component.toggleMute();
+      expect(component.muted()).toBeTrue();
+      expect(player.setVolume).toHaveBeenCalledWith(0);
+      expect(prefs.saveVolume).toHaveBeenCalledWith(0);
+      expect(prefs.savePreviousVolume).toHaveBeenCalledWith(0.5);
+
+      component.toggleMute();
+      expect(component.muted()).toBeFalse();
+      expect(player.setVolume).toHaveBeenCalledWith(0.5);
+      expect(prefs.saveVolume).toHaveBeenCalledWith(0.5);
+      expect(prefs.savePreviousVolume).toHaveBeenCalledWith(0.5);
+    });
+
+    it('restores from volume 0 using the persisted previous volume or 0.8', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      prefs.loadVolume.and.returnValue(0);
+      prefs.loadPreviousVolume.and.returnValue(null);
+      player.setVolume.calls.reset();
+      prefs.savePreviousVolume.calls.reset();
+      (component as any).restoreVolume();
+      expect(component.muted()).toBeTrue();
+      expect(player.setVolume).toHaveBeenCalledWith(0);
+      expect(prefs.savePreviousVolume).toHaveBeenCalledWith(0.8);
+      player.setVolume.calls.reset();
+      component.toggleMute();
+      expect(player.setVolume).toHaveBeenCalledWith(0.8);
+
+      prefs.loadVolume.and.returnValue(0);
+      prefs.loadPreviousVolume.and.returnValue(0.35);
+      player.setVolume.calls.reset();
+      (component as any).restoreVolume();
+      player.setVolume.calls.reset();
+      component.toggleMute();
+      expect(player.setVolume).toHaveBeenCalledWith(0.35);
+    });
+
+    it('handles the volume slider through zero and remembers the last non-zero value', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      prefs.savePreviousVolume.calls.reset();
+
+      component.setVolume({ target: { value: '0.3' } } as unknown as Event);
+      expect(component.muted()).toBeFalse();
+      expect(prefs.savePreviousVolume).toHaveBeenCalledWith(0.3);
+
+      component.setVolume({ target: { value: '0' } } as unknown as Event);
+      expect(component.muted()).toBeTrue();
+      expect(prefs.saveVolume).toHaveBeenCalledWith(0);
+      expect(prefs.savePreviousVolume).toHaveBeenCalledWith(0.3);
+
+      player.setVolume.calls.reset();
+      component.toggleMute();
+      expect(player.setVolume).toHaveBeenCalledWith(0.3);
+
+      player.setVolume.calls.reset();
+      component.setVolume({ target: { value: 'not-a-number' } } as unknown as Event);
+      expect(player.setVolume).not.toHaveBeenCalled();
+    });
+
+    it('starts muted when the player is already at zero and no volume is saved', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      player.volumeValue = 0;
+      prefs.loadVolume.and.returnValue(null);
+      prefs.loadPreviousVolume.and.returnValue(null);
+      (component as any).restoreVolume();
+      expect(component.muted()).toBeTrue();
+      player.setVolume.calls.reset();
+      component.toggleMute();
+      expect(player.setVolume).toHaveBeenCalledWith(0.8);
+    });
+
+    it('toggles mute from the desktop and mobile More buttons with accessible state', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.isCompact.set(false);
+      component.isMobile.set(false);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const desktopBtn = host.querySelector('.vol-wrap .mute-btn') as HTMLButtonElement;
+      expect(desktopBtn).not.toBeNull();
+      expect(desktopBtn.getAttribute('aria-pressed')).toBe('false');
+      expect(desktopBtn.getAttribute('aria-label')).toBe('controls.mute');
+      desktopBtn.click();
+      fixture.detectChanges();
+      expect(component.muted()).toBeTrue();
+      expect(desktopBtn.getAttribute('aria-pressed')).toBe('true');
+      expect(desktopBtn.getAttribute('aria-label')).toBe('controls.unmute');
+      expect(desktopBtn.textContent).toContain('volume_off');
+
+      component.isCompact.set(true);
+      component.isMobile.set(true);
+      fixture.detectChanges();
+      (host.querySelector('.more-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const mobileBtn = host.querySelector('.more-volume .mute-btn') as HTMLButtonElement;
+      expect(mobileBtn).not.toBeNull();
+      mobileBtn.click();
+      fixture.detectChanges();
+      expect(component.muted()).toBeFalse();
+    });
+
+    it('handles M, /, N, P and ? shortcuts', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.isCompact.set(false);
+      component.setMainView('player');
+      fixture.detectChanges();
+      const stubSongList = (component as any).songList as StubSongListComponent;
+      expect(stubSongList).toBeTruthy();
+
+      component.handleKeyboard(keyEvent('m', 'KeyM'));
+      expect(component.muted()).toBeTrue();
+      component.handleKeyboard(keyEvent('m', 'KeyM'));
+      expect(component.muted()).toBeFalse();
+
+      component.handleKeyboard(keyEvent('n', 'KeyN'));
+      expect(orchestrator.next).toHaveBeenCalled();
+      component.handleKeyboard(keyEvent('p', 'KeyP'));
+      expect(orchestrator.prev).toHaveBeenCalled();
+
+      const slash = keyEvent('/', 'Slash');
+      component.handleKeyboard(slash);
+      expect(component.mainView()).toBe('library');
+      expect(stubSongList.focusCalls).toBe(1);
+      expect(slash.preventDefault).toHaveBeenCalled();
+
+      const help = keyEvent('?', 'Slash', { shiftKey: true });
+      component.handleKeyboard(help);
+      fixture.detectChanges();
+      expect(component.shortcutsOpen()).toBeTrue();
+      expect(help.preventDefault).toHaveBeenCalled();
+      const host = fixture.nativeElement as HTMLElement;
+      const dialog = host.querySelector('.shortcuts-dialog[role="dialog"][aria-modal="true"]') as HTMLElement;
+      expect(dialog).not.toBeNull();
+      expect(dialog.textContent).toContain('shortcuts.title');
+      const keys = Array.from(dialog.querySelectorAll('kbd')).map((el) => el.textContent ?? '');
+      for (const expected of [
+        'Space',
+        'MediaPlayPause',
+        'M',
+        '/',
+        'N',
+        'MediaTrackNext',
+        'P',
+        'MediaTrackPrevious',
+        '←',
+        '→',
+        '↑',
+        '↓',
+        '?',
+      ]) {
+        expect(keys.join(' ')).toContain(expected);
+      }
+      expect(dialog.querySelectorAll('.shortcut-row').length).toBe(
+        component.shortcutHelp.length,
+      );
+      expect(dialog.textContent).toContain('shortcuts.playPause');
+      expect(dialog.textContent).toContain('shortcuts.volume');
+
+      const dismiss = keyEvent('Escape', 'Escape');
+      component.handleKeyboard(dismiss);
+      fixture.detectChanges();
+      expect(component.shortcutsOpen()).toBeFalse();
+      expect(host.querySelector('.shortcuts-dialog')).toBeNull();
+    });
+
+    it('opens the shortcut help from the header and More actions', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.isCompact.set(false);
+      fixture.detectChanges();
+      let host = fixture.nativeElement as HTMLElement;
+      (host.querySelector('.help-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(component.shortcutsOpen()).toBeTrue();
+      (host.querySelector('.shortcuts-dialog .more-close') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(component.shortcutsOpen()).toBeFalse();
+
+      component.isCompact.set(true);
+      fixture.detectChanges();
+      (host.querySelector('.more-btn') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const helpAction = Array.from(
+        host.querySelectorAll('.more-actions .more-action'),
+      ).find((el) => el.textContent?.includes('shortcuts.title')) as HTMLButtonElement;
+      expect(helpAction).toBeTruthy();
+      helpAction.click();
+      fixture.detectChanges();
+      expect(component.moreOpen()).toBeFalse();
+      expect(component.shortcutsOpen()).toBeTrue();
+    });
+
+    it('ignores shortcuts in text fields', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const input = document.createElement('input');
+      const textarea = document.createElement('textarea');
+      const select = document.createElement('select');
+      const editable = document.createElement('div');
+      editable.contentEditable = 'true';
+      for (const target of [input, textarea, select, editable]) {
+        component.handleKeyboard(keyEvent('m', 'KeyM', {}, target));
+        component.handleKeyboard(keyEvent('n', 'KeyN', {}, target));
+        component.handleKeyboard(keyEvent('?', 'Slash', { shiftKey: true }, target));
+      }
+      expect(component.muted()).toBeFalse();
+      expect(orchestrator.next).not.toHaveBeenCalled();
+      expect(component.shortcutsOpen()).toBeFalse();
+    });
+
+    it('ignores shortcuts with modifiers, allowing Shift only for help', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.setMainView('player');
+      fixture.detectChanges();
+      for (const mod of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey']) {
+        component.handleKeyboard(keyEvent('m', 'KeyM', { [mod]: true }));
+        component.handleKeyboard(keyEvent('n', 'KeyN', { [mod]: true }));
+        component.handleKeyboard(keyEvent('p', 'KeyP', { [mod]: true }));
+        component.handleKeyboard(keyEvent('/', 'Slash', { [mod]: true }));
+      }
+      expect(component.muted()).toBeFalse();
+      expect(orchestrator.next).not.toHaveBeenCalled();
+      expect(orchestrator.prev).not.toHaveBeenCalled();
+      expect(component.mainView()).toBe('player');
+      expect(component.shortcutsOpen()).toBeFalse();
+
+      for (const mod of ['ctrlKey', 'metaKey', 'altKey']) {
+        component.handleKeyboard(keyEvent('?', 'Slash', { shiftKey: true, [mod]: true }));
+      }
+      expect(component.shortcutsOpen()).toBeFalse();
+
+      component.handleKeyboard(keyEvent('?', 'Slash', { shiftKey: true }));
+      expect(component.shortcutsOpen()).toBeTrue();
+    });
+
+    it('ignores shortcuts while any aria-modal dialog is open', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.setMainView('player');
+      fixture.detectChanges();
+      const modal = document.createElement('div');
+      modal.setAttribute('aria-modal', 'true');
+      document.body.appendChild(modal);
+      try {
+        component.handleKeyboard(keyEvent('m', 'KeyM'));
+        component.handleKeyboard(keyEvent('n', 'KeyN'));
+        component.handleKeyboard(keyEvent('?', '?', { shiftKey: true }));
+        expect(component.muted()).toBeFalse();
+        expect(orchestrator.next).not.toHaveBeenCalled();
+        expect(component.shortcutsOpen()).toBeFalse();
+      } finally {
+        modal.remove();
+      }
+      component.handleKeyboard(keyEvent('m', 'KeyM'));
+      expect(component.muted()).toBeTrue();
     });
   });
 

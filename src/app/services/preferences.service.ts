@@ -36,6 +36,7 @@ const KEYS = {
   customTheme: 'apollo.customTheme',
   background: 'apollo.background',
   volume: 'apollo.volume',
+  previousVolume: 'apollo.previousVolume',
   mode: 'apollo.playMode',
   sortField: 'apollo.sort.field',
   sortDirection: 'apollo.sort.direction',
@@ -132,6 +133,19 @@ export class PreferencesService implements IPreferencesService {
 
   saveVolume(v: number): void {
     this.safeSet(KEYS.volume, String(v));
+  }
+
+  loadPreviousVolume(): number | null {
+    const raw = this.safeGet(KEYS.previousVolume);
+    if (raw === null) return null;
+    const v = Number(raw);
+    return Number.isFinite(v) && v > 0 && v <= 1 ? v : null;
+  }
+
+  savePreviousVolume(v: number): void {
+    if (Number.isFinite(v) && v > 0 && v <= 1) {
+      this.safeSet(KEYS.previousVolume, String(v));
+    }
   }
 
   loadPlayMode(): PlayMode | null {

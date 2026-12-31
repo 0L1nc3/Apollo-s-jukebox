@@ -233,6 +233,18 @@ describe('PreferencesService', () => {
     expect(service.loadVolume()).toBeNull();
   });
 
+  it('load/save previous non-zero volume', () => {
+    expect(service.loadPreviousVolume()).toBeNull();
+    service.savePreviousVolume(0.6);
+    expect(service.loadPreviousVolume()).toBe(0.6);
+    service.savePreviousVolume(0);
+    expect(service.loadPreviousVolume()).toBe(0.6);
+    service.savePreviousVolume(2);
+    expect(service.loadPreviousVolume()).toBe(0.6);
+    localStorage.setItem('apollo.previousVolume', 'nope');
+    expect(service.loadPreviousVolume()).toBeNull();
+  });
+
   it('load/save play mode', () => {
     expect(service.loadPlayMode()).toBeNull();
     service.savePlayMode('loop');
