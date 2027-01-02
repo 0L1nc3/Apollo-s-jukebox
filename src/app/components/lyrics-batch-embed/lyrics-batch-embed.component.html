@@ -1,11 +1,13 @@
-<button
-  class="batch-btn"
-  (click)="openModal()"
-  [title]="t('batch.title')"
-  [attr.aria-label]="t('batch.title')"
->
-  <span class="material-icons">playlist_add</span>
-</button>
+@if (showTrigger()) {
+  <button
+    class="batch-btn"
+    (click)="openModal()"
+    [title]="t('batch.title')"
+    [attr.aria-label]="t('batch.title')"
+  >
+    <span class="material-icons">playlist_add</span>
+  </button>
+}
 
 @if (open()) {
   <div class="batch-modal-backdrop" (click)="closeModal()">
@@ -30,18 +32,27 @@
 
       <div class="modal-body">
         <div class="filter-row">
-          <div class="seg">
-            <button [class.active]="filterMode() === 'all'" (click)="setFilterMode('all')">
+          <div class="seg" role="group" [attr.aria-label]="t('batch.filterAll')">
+            <button
+              type="button"
+              [class.active]="filterMode() === 'all'"
+              [attr.aria-pressed]="filterMode() === 'all'"
+              (click)="setFilterMode('all')"
+            >
               {{ t('batch.filterAll') }}
             </button>
             <button
+              type="button"
               [class.active]="filterMode() === 'artist'"
+              [attr.aria-pressed]="filterMode() === 'artist'"
               (click)="setFilterMode('artist')"
             >
               {{ t('batch.filterArtist') }}
             </button>
             <button
+              type="button"
               [class.active]="filterMode() === 'album'"
+              [attr.aria-pressed]="filterMode() === 'album'"
               (click)="setFilterMode('album')"
             >
               {{ t('batch.filterAlbum') }}

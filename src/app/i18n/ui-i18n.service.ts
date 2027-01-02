@@ -15,6 +15,7 @@ export class UiI18nService implements IUiI18nService {
 
   constructor() {
     this.langSignal.set(this.preferences.loadLanguage());
+    this.applyDocumentLang(this.langSignal());
   }
 
   t(key: string, params?: Record<string, string | number>): string {
@@ -35,6 +36,14 @@ export class UiI18nService implements IUiI18nService {
   }
 
   setLang(lang: LanguageCode): void {
-    if (isLanguageCode(lang)) this.langSignal.set(lang);
+    if (!isLanguageCode(lang)) return;
+    this.langSignal.set(lang);
+    this.applyDocumentLang(lang);
+  }
+
+  private applyDocumentLang(lang: LanguageCode): void {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
   }
 }

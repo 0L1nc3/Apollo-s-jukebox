@@ -43,24 +43,32 @@
 
   <div class="lyrics-mode-bar" role="group" [attr.aria-label]="t('lyrics.modeOriginal')">
     <button
+      type="button"
       class="mode-opt"
       [class.active]="lyricsMode() === 'original'"
+      [attr.aria-pressed]="lyricsMode() === 'original'"
       (click)="setMode('original')"
       [title]="t('lyrics.modeOriginalTitle')"
     >
-      <span class="material-icons">lyrics</span>
+      <span class="material-icons" aria-hidden="true">lyrics</span>
       {{ t('lyrics.modeOriginal') }}
+      @if (lyricsMode() === 'original') {
+        <span class="active-check material-icons" aria-hidden="true">check</span>
+      }
     </button>
     <button
+      type="button"
       class="mode-opt"
       [class.active]="lyricsMode() === 'translated'"
+      [attr.aria-pressed]="lyricsMode() === 'translated'"
       (click)="setMode('translated')"
       [title]="t('lyrics.modeTranslatedTitle')"
     >
-      <span class="material-icons">translate</span>
+      <span class="material-icons" aria-hidden="true">translate</span>
       {{ t('lyrics.modeTranslated') }}
       @if (lyricsMode() === 'translated') {
         <span class="lang-badge">{{ t('lyrics.toLang', { lang: langName(i18n.lang()) }) }}</span>
+        <span class="active-check material-icons" aria-hidden="true">check</span>
       }
     </button>
   </div>
@@ -165,7 +173,13 @@
       </div>
 
       @if (searchError()) {
-        <div class="error-msg">{{ searchError() }}</div>
+        <div class="error-msg" role="alert">{{ searchError() }}</div>
+        <div class="actions">
+          <button class="action-btn" (click)="openSearchEditor()">
+            <span class="material-icons">tune</span>
+            {{ t('lyrics.changeSearch') }}
+          </button>
+        </div>
       }
 
       @if (activeSource) {

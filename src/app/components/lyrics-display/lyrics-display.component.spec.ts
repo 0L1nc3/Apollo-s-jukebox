@@ -168,10 +168,75 @@ it('translates according to current mode and language', async () => {
     expect(component.searchError() || component.activeRaw === '').toBeTruthy();
   });
 
+  it('centers the active line when requested', async () => {
+    currentSong$.next({
+      ...entry('s1', ''),
+      lrcTimings: [
+        { time: 0, text: 'one' },
+        { time: 5, text: 'two' },
+      ],
+    });
+    await flush();
+    const body = fixture.nativeElement.querySelector('.lyrics-body') as HTMLElement;
+    const active = document.createElement('div');
+    active.className = 'lyric-line active';
+    body.appendChild(active);
+    const scrollSpy = spyOn(body, 'scrollBy');
+    const originalRaf = window.requestAnimationFrame;
+    spyOn(window, 'requestAnimationFrame').and.callFake((cb: FrameRequestCallback) => {
+      cb(0);
+      return 0;
+    });
+    body.getBoundingClientRect = () => ({ top: 0, height: 200 }) as DOMRect;
+    active.getBoundingClientRect = () => ({ top: 40, height: 20 }) as DOMRect;
+
+    component.centerActiveLine();
+    expect(scrollSpy).toHaveBeenCalled();
+
+    window.requestAnimationFrame = originalRaf;
+  });
+
+  it('exposes aria-pressed and a check mark on the lyrics mode buttons', async () => {
+    fixture.detectChanges();
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('.mode-opt'),
+    ) as HTMLButtonElement[];
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    expect(buttons[0].querySelector('.active-check')).not.toBeNull();
+    expect(buttons[1].querySelector('.active-check')).toBeNull();
+
+    buttons[1].click();
+    await flush();
+    expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    expect(buttons[1].querySelector('.active-check')).not.toBeNull();
+  });
+
   it('switches to original mode without triggering translation', async () => {
     currentSong$.next(entry('s1', 'one'));
     await setMode('original');
     expect(translateSpy).not.toHaveBeenCalled();
     expect(component.lyricsMode()).toBe('original');
+  });
+
+  it('offers to edit the search from the lyrics-not-found notice', async () => {
+    const lyrics = TestBed.inject(LYRICS_SERVICE) as any;
+    lyrics.searchLyricsOnline = () => Promise.resolve(null);
+    lyrics.searchLyricsCandidates = () => Promise.resolve([]);
+    currentSong$.next({ ...entry('s1', ''), title: 'Song', artist: 'Artist' });
+    await flush();
+    component.searchLyricsOnline();
+    await flush();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.error-msg')?.textContent).toContain('lyrics.errorTitle');
+    const button = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('.no-lyrics .action-btn'),
+    ).find((b) => b.textContent?.includes('lyrics.changeSearch'))!;
+    expect(button).toBeTruthy();
+    button.click();
+    await flush();
+    expect(component.showPicker()).toBeTrue();
+    expect(component.queryEditOpen()).toBeTrue();
+    expect(component.qArtist()).toBe('Artist');
+    expect(component.qTitle()).toBe('Song');
   });
 });

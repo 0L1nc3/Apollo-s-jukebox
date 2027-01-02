@@ -6,7 +6,9 @@
 ## Location
 Inside `section.panel-viz`: Visualizer / Karaoke switch (`rightPanel` signal, default `viz`).
 `<app-spectrogram>` is hidden with `[hidden]`, **not** with `@if` (do not recreate the worker or canvas).
-No third tab in `view-switch`. On mobile `panel-viz` stays above the lyrics, as today.
+No third tab in `view-switch`. On mobile `panel-viz` lives inside the Visualizer sub-tab of the Player; the
+right-panel switch is disabled on phones (<768 px) where only the cover is shown, and stays enabled on
+tablets and desktop.
 
 ## Rules
 - The panel injects only `KARAOKE_SESSION`, `AUDIO_PLAYER`, `UI_I18N`. No scoring logic.

@@ -18,13 +18,13 @@ $themes: (
     'text-base': #cccccc,
     'text-soft': #aaaaaa,
     'text-muted': #999999,
-    'text-dim': #888888,
-    'text-fainter': #777777,
-    'text-faint': #555555,
-    'text-subtle': #444444,
+    'text-dim': #949494,
+    'text-fainter': #8f8f8f,
+    'text-faint': #898989,
+    'text-subtle': #858585,
 
     'brand': #dc143c,
-    'brand-text': #dc143c,
+    'brand-text': #f04563,
     'brand-hover': #b01030,
     'brand-dark': #8b0000,
     'brand-dimmer': #4a0000,
@@ -85,17 +85,17 @@ $themes: (
     'text-base': #2f2f33,
     'text-soft': #3f3f44,
     'text-muted': #55555a,
-    'text-dim': #6a6a70,
-    'text-fainter': #808086,
-    'text-faint': #9a9aa0,
-    'text-subtle': #b0b0b6,
+    'text-dim': #5f5f65,
+    'text-fainter': #63636a,
+    'text-faint': #66666d,
+    'text-subtle': #696970,
 
     'brand': #d6133a,
-    'brand-text': #d6133a,
+    'brand-text': #c10d34,
     'brand-hover': #a80e2d,
     'brand-dark': #7a0000,
     'brand-dimmer': #4a0000,
-    'brand-accent': #ff2040,
+    'brand-accent': #c10d34,
     'brand-contrast': #ffffff,
 
     'brand-tint-soft': 'rgba(214, 19, 58, 0.05)',
@@ -181,4 +181,10 @@ $themes: (
   --np-max-width: clamp(140px, 18vw, 360px);
   --lyric-max-width: 80%;
   --panel-list-w: clamp(220px, 30vw, 460px);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --font-root: clamp(15px, 0.55vw + 0.4vh, 21px);
+  }
 }

@@ -4,7 +4,7 @@ import { AppComponent } from './app.component';
 import {
   AUDIO_PLAYER, PLAYBACK_ORCHESTRATOR, SONG_REPOSITORY, PERSISTENCE_STORE,
   COLOR_PALETTE_SERVICE, CUSTOM_THEME_SERVICE, BACKGROUND_SERVICE,
-  PREFERENCES_SERVICE, PWA_SERVICE, UI_I18N, KARAOKE_SESSION,
+  PREFERENCES_SERVICE, PWA_SERVICE, UI_I18N, KARAOKE_SESSION, WAKE_LOCK_SERVICE,
 } from './interfaces/tokens';
 import { CatalogService } from './services/catalog.service';
 import { MetadataCacheService } from './services/metadata-cache.service';
@@ -26,16 +26,23 @@ describe('AppComponent (browser-api)', () => {
       currentSong$: new BehaviorSubject(null), isPlaying$: new BehaviorSubject(false),
       currentTime$: new BehaviorSubject(0), duration$: new BehaviorSubject(100),
       volume$: new BehaviorSubject(0.5), currentTimeValue: 10, durationValue: 100, volumeValue: 0.5,
-      play: jasmine.createSpy('play'), togglePlay: jasmine.createSpy('togglePlay'),
+      isPlayingValue: false,
+      play: jasmine.createSpy('play'), loadPaused: jasmine.createSpy('loadPaused'),
+      togglePlay: jasmine.createSpy('togglePlay'),
       seek: jasmine.createSpy('seek'), setVolume: jasmine.createSpy('setVolume'),
       formatTime: (s: number) => `${s}`,
+      resolveFile: jasmine.createSpy('resolveFile').and.resolveTo(null),
     };
     prefs = {
       loadTheme: () => 'dark', saveTheme: jasmine.createSpy('saveTheme'),
       loadVolume: () => 0.5, saveVolume: jasmine.createSpy('saveVolume'),
+      loadPreviousVolume: () => null, savePreviousVolume: jasmine.createSpy('savePreviousVolume'),
       loadPlayMode: () => 'sequential', savePlayMode: jasmine.createSpy('savePlayMode'),
       loadPanelLayout: () => ({ list: 40, lyrics: 30 }), savePanelLayout: jasmine.createSpy('savePanelLayout'),
       loadCustomTheme: () => null, saveLanguage: jasmine.createSpy('saveLanguage'),
+      loadResumeState: () => null, saveResumeState: jasmine.createSpy('saveResumeState'),
+      clearResumeState: jasmine.createSpy('clearResumeState'),
+      loadKeepAwake: () => false, saveKeepAwake: jasmine.createSpy('saveKeepAwake'),
     };
     bg = { apply: jasmine.createSpy('apply') };
 
@@ -55,6 +62,7 @@ describe('AppComponent (browser-api)', () => {
         { provide: CatalogService, useValue: { restoreSongs: () => Promise.resolve([]) } },
         { provide: MetadataCacheService, useValue: { hydrateSongs: async (s: any[]) => s } },
         { provide: KARAOKE_SESSION, useValue: { state: () => 'idle', error: () => null, level: () => 0, voice: () => false, progress: () => ({ sung: 0, total: 0 }), result: () => karaokeResult, canStart: () => false, start: () => Promise.resolve(), finish: () => {}, cancel: () => {}, dismiss: () => {} } },
+        { provide: WAKE_LOCK_SERVICE, useValue: { request: jasmine.createSpy('request').and.resolveTo(), release: jasmine.createSpy('release').and.resolveTo() } },
       ],
     }).overrideComponent(AppComponent, { set: { imports: [], template: '<div class="main"></div>' } }).compileComponents();
 
@@ -74,10 +82,12 @@ describe('AppComponent (browser-api)', () => {
     expect(bg.apply).toHaveBeenCalled();
   });
 
-  it('setTheme custom opens customizer when no saved config', () => {
+  it('setTheme custom falls back to dark without opening the customizer', () => {
     (component as any).themeCustomizer = { openModal: jasmine.createSpy('openModal') };
     component.setTheme('custom');
-    expect((component as any).themeCustomizer.openModal).toHaveBeenCalled();
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(prefs.saveTheme).toHaveBeenCalledWith('dark');
+    expect((component as any).themeCustomizer.openModal).not.toHaveBeenCalled();
   });
 
   it('handleKeyboard controls shortcuts', () => {
@@ -189,20 +199,6 @@ describe('AppComponent (browser-api)', () => {
     component.setVolume({ target: { value: '0.25' } } as any);
     expect(player.setVolume).toHaveBeenCalledWith(0.25);
     expect(prefs.saveVolume).toHaveBeenCalledWith(0.25);
-  });
-
-  it('seek computes relative position', () => {
-    const bar: any = { getBoundingClientRect: () => ({ left: 0, width: 200 }) };
-    component.seek({ currentTarget: bar, clientX: 100 } as any);
-    expect(player.seek).toHaveBeenCalledWith(50);
-  });
-
-  it('progress with zero and positive duration', () => {
-    (player as any).durationValue = 0;
-    expect(component.progress()).toBe(0);
-    (player as any).durationValue = 100;
-    (player as any).currentTimeValue = 25;
-    expect(component.progress()).toBe(25);
   });
 
   it('setMode toggles to sequential when same mode', () => {
@@ -364,12 +360,10 @@ describe('AppComponent (browser-api)', () => {
     expect(cp.clear).toHaveBeenCalled();
   });
 
-  it('setTheme custom with saved config does not open modal', () => {
-    const prefsAny = prefs as any;
-    prefsAny.loadCustomTheme = () => ({ accent: '#fff' });
-    (component as any).themeCustomizer = { openModal: jasmine.createSpy('openModal') };
-    component.setTheme('custom');
-    expect((component as any).themeCustomizer.openModal).not.toHaveBeenCalled();
+  it('resolveTheme falls back to dark for a legacy custom attribute', () => {
+    document.documentElement.setAttribute('data-theme', 'custom');
+    expect(component.resolveTheme()).toBe('dark');
+    expect(component.isDarkTheme()).toBeTrue();
   });
 
   it('restoreFolder restores songs', async () => {

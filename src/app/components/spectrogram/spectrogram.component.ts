@@ -70,8 +70,14 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(max-width: 767px)').matches;
+  isTouch =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches;
   private mqMobile: MediaQueryList | null = null;
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
+  private mqCoarse: MediaQueryList | null = null;
+  private mqCoarseHandler: ((e: MediaQueryListEvent) => void) | null = null;
   private coverState: {
     startY: number;
     height: number;
@@ -266,6 +272,9 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     this.mqMobile = window.matchMedia('(max-width: 767px)');
     this.mqMobileHandler = (e: MediaQueryListEvent) => (this.isNarrow = e.matches);
     this.mqMobile.addEventListener('change', this.mqMobileHandler);
+    this.mqCoarse = window.matchMedia('(pointer: coarse)');
+    this.mqCoarseHandler = (e: MediaQueryListEvent) => (this.isTouch = e.matches);
+    this.mqCoarse.addEventListener('change', this.mqCoarseHandler);
 
     window.addEventListener('pointermove', this.onCoverResizeMove);
     window.addEventListener('pointerup', this.onCoverResizeEnd);
@@ -291,6 +300,14 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
   resetCover(e: Event): void {
     e.preventDefault();
     this.coverPct = COVER_DEFAULT_PERCENT;
+    this.prefs.saveCoverPercent(this.coverPct);
+  }
+
+  onCoverResizeKeydown(e: KeyboardEvent): void {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const delta = e.key === 'ArrowDown' ? 5 : -5;
+    this.coverPct = clampCoverHeight(this.coverPct + delta);
     this.prefs.saveCoverPercent(this.coverPct);
   }
 
@@ -594,6 +611,9 @@ export class SpectrogramComponent implements AfterViewInit, OnDestroy {
     if (this.coverTimer !== null) clearTimeout(this.coverTimer);
     if (this.mqMobile && this.mqMobileHandler) {
       this.mqMobile.removeEventListener('change', this.mqMobileHandler);
+    }
+    if (this.mqCoarse && this.mqCoarseHandler) {
+      this.mqCoarse.removeEventListener('change', this.mqCoarseHandler);
     }
     window.removeEventListener('pointermove', this.onCoverResizeMove);
     window.removeEventListener('pointerup', this.onCoverResizeEnd);

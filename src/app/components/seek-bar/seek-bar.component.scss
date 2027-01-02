@@ -1,0 +1,80 @@
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.seekbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.seekbar.disabled {
+  cursor: default;
+}
+.seek-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--control-track);
+}
+.seek-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--gradient-seekbar);
+  transition: width 0.1s linear;
+}
+.seekbar.dragging .seek-fill {
+  transition: none;
+}
+.seek-thumb {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--brand);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.seekbar:hover .seek-thumb,
+.seekbar:focus-visible .seek-thumb,
+.seekbar.dragging .seek-thumb,
+.seekbar.touch .seek-thumb {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .seek-thumb {
+    opacity: 1;
+  }
+}
+.seekbar:focus-visible .seek-track {
+  box-shadow: 0 0 0 2px var(--border-brand);
+}
+.seekbar.disabled .seek-thumb {
+  display: none;
+}
+.seek-preview {
+  position: absolute;
+  bottom: calc(50% + 10px);
+  z-index: 2;
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--border-control);
+  border-radius: 4px;
+  background: var(--bg-surface);
+  color: var(--text-high);
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}

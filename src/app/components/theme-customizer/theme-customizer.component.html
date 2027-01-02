@@ -1,11 +1,13 @@
-<button
-  class="customize-btn"
-  (click)="openModal()"
-  [title]="t(modalTitle())"
-  [attr.aria-label]="t(modalTitle())"
->
-  <span class="material-icons">{{ customizeIcon() }}</span>
-</button>
+@if (showTrigger()) {
+  <button
+    class="customize-btn"
+    (click)="openModal()"
+    [title]="t(modalTitle())"
+    [attr.aria-label]="t(modalTitle())"
+  >
+    <span class="material-icons">{{ customizeIcon() }}</span>
+  </button>
+}
 
 @if (open()) {
   <div class="theme-modal-backdrop" (click)="closeModal()">

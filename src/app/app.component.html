@@ -1,77 +1,255 @@
 <div class="app-shell">
-  <header class="header">
+  <header class="header" [class.compact]="isCompact()">
     <div class="brand">
       <img class="brand-logo" src="logo/logo-header.png" width="28" height="28" alt="" />
       <h1>Apollo's jukebox</h1>
     </div>
-    <app-file-loader />
-    <span class="song-count"
-      >{{ (songRepo.songs$ | async)?.length || 0 }} {{ t('common.songs') }}</span
-    >
-    @if ((canInstall$ | async) || iosInstallHint) {
+    <app-file-loader
+      #fileLoader
+      [compact]="isCompact()"
+      (folderApplied)="onFolderApplied($event)"
+    />
+    @if (!isCompact()) {
+      @if ((canInstall$ | async) || iosInstallHint) {
+        <button
+          class="install-btn"
+          (click)="installApp()"
+          [title]="
+            iosInstallHint
+              ? t('header.installHintIos')
+              : t('header.installHint')
+          "
+        >
+          <span class="material-icons">download</span>
+          <span class="install-label">{{ t('common.install') }}</span>
+        </button>
+      }
+    }
+    <app-theme-customizer #themeCustomizer [activeTheme]="resolveTheme()" [showTrigger]="!isCompact()" />
+    <app-lyrics-batch-embed #batchEmbed [showTrigger]="!isCompact()" />
+    @if (!isCompact()) {
+      <div class="lang-select" role="group" [attr.aria-label]="t('header.language')">
+        <span class="material-icons">translate</span>
+        <select
+          class="lang-opt"
+          [value]="currentLanguage()"
+          (change)="setLanguage($event)"
+          [title]="t('header.language')"
+        >
+          @for (l of languages; track l.code) {
+            <option [value]="l.code">{{ l.label }}</option>
+          }
+        </select>
+      </div>
+      <div class="theme-bar" role="group" [attr.aria-label]="t('header.theme')">
+        @for (th of themes; track th.value) {
+          <button
+            type="button"
+            class="theme-opt"
+            [class.active]="resolveTheme() === th.value"
+            [attr.aria-pressed]="resolveTheme() === th.value"
+            (click)="setTheme(th.value)"
+            [title]="t(th.labelKey)"
+            [attr.aria-label]="t(th.labelKey)"
+          >
+            <span class="material-icons">{{ th.icon }}</span>
+            @if (resolveTheme() === th.value) {
+              <span class="active-mark material-icons" aria-hidden="true">check</span>
+            }
+          </button>
+        }
+      </div>
       <button
-        class="install-btn"
-        (click)="installApp()"
-        [title]="
-          iosInstallHint
-            ? t('header.installHintIos')
-            : t('header.installHint')
-        "
+        type="button"
+        class="help-btn"
+        (click)="openShortcuts()"
+        [title]="t('shortcuts.title')"
+        [attr.aria-label]="t('shortcuts.title')"
       >
-        <span class="material-icons">download</span>
-        <span class="install-label">{{ t('common.install') }}</span>
+        <span class="material-icons" aria-hidden="true">keyboard</span>
+      </button>
+    } @else {
+      <button
+        #moreButton
+        type="button"
+        class="more-btn"
+        (click)="openMore()"
+        [title]="t('header.more')"
+        [attr.aria-label]="t('header.more')"
+        [attr.aria-expanded]="moreOpen()"
+        aria-haspopup="dialog"
+      >
+        <span class="material-icons" aria-hidden="true">menu</span>
+        <span class="more-label">{{ t('header.more') }}</span>
       </button>
     }
-    <app-theme-customizer [activeTheme]="resolveTheme()" />
-    <app-lyrics-batch-embed />
-    <div class="lang-select" role="group" [attr.aria-label]="t('header.language')">
-      <span class="material-icons">translate</span>
-      <select
-        class="lang-opt"
-        [value]="currentLanguage()"
-        (change)="setLanguage($event)"
-        [title]="t('header.language')"
-      >
-        @for (l of languages; track l.code) {
-          <option [value]="l.code">{{ l.label }}</option>
-        }
-      </select>
-    </div>
-    <div class="theme-bar" role="group" aria-label="Tema">
-      <button
-        class="theme-opt"
-        [class.active]="resolveTheme() === 'dark'"
-        (click)="setTheme('dark')"
-        [title]="t('header.themeDark')"
-      >
-        <span class="material-icons">brightness_4</span>
-      </button>
-      <button
-        class="theme-opt"
-        [class.active]="resolveTheme() === 'light'"
-        (click)="setTheme('light')"
-        [title]="t('header.themeLight')"
-      >
-        <span class="material-icons">wb_sunny</span>
-      </button>
-      <button
-        class="theme-opt"
-        [class.active]="resolveTheme() === 'dynamic'"
-        (click)="setTheme('dynamic')"
-        [title]="t('header.themeDynamic')"
-      >
-        <span class="material-icons">auto_awesome</span>
-      </button>
-      <button
-        class="theme-opt"
-        [class.active]="resolveTheme() === 'custom'"
-        (click)="setTheme('custom')"
-        [title]="t('header.themeCustom')"
-      >
-        <span class="material-icons">palette</span>
-      </button>
-    </div>
   </header>
+
+  @if (moreOpen()) {
+    <div class="more-backdrop" (click)="closeMore()">
+      <section
+        class="more-sheet"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="t('header.more')"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="more-head">
+          <h3>{{ t('header.more') }}</h3>
+          <button
+            type="button"
+            class="more-close"
+            (click)="closeMore()"
+            [title]="t('header.close')"
+            [attr.aria-label]="t('header.close')"
+          >
+            <span class="material-icons">close</span>
+          </button>
+        </div>
+        <div class="more-group">
+          <label class="more-group-label" for="more-language">{{ t('header.language') }}</label>
+          <div class="lang-select more-lang">
+            <span class="material-icons">translate</span>
+            <select
+              id="more-language"
+              class="lang-opt"
+              [value]="currentLanguage()"
+              (change)="setLanguage($event)"
+              [title]="t('header.language')"
+            >
+              @for (l of languages; track l.code) {
+                <option [value]="l.code">{{ l.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <div class="more-group">
+          <span class="more-group-label">{{ t('header.theme') }}</span>
+          <div class="more-themes" role="group" [attr.aria-label]="t('header.theme')">
+            @for (th of themes; track th.value) {
+              <button
+                type="button"
+                class="more-theme"
+                [class.active]="resolveTheme() === th.value"
+                (click)="setTheme(th.value)"
+                [attr.aria-pressed]="resolveTheme() === th.value"
+                [title]="t(th.labelKey)"
+              >
+                <span class="material-icons">{{ th.icon }}</span>
+                <span>{{ t(th.labelKey) }}</span>
+                @if (resolveTheme() === th.value) {
+                  <span class="active-check material-icons" aria-hidden="true">check</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+        @if (isCompact() && volumeAdjustable()) {
+          <div class="more-group">
+            <label class="more-group-label" for="more-volume">{{ t('controls.volume') }}</label>
+            <div class="more-volume">
+              <button
+                type="button"
+                class="mute-btn"
+                (click)="toggleMute()"
+                [title]="muted() ? t('controls.unmute') : t('controls.mute')"
+                [attr.aria-label]="muted() ? t('controls.unmute') : t('controls.mute')"
+                [attr.aria-pressed]="muted()"
+              >
+                <span class="material-icons" aria-hidden="true">{{ muted() ? 'volume_off' : 'volume_up' }}</span>
+              </button>
+              <input
+                id="more-volume"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                [value]="(volume$ | async) ?? 0.8"
+                (input)="setVolume($event)"
+                class="vol-slider"
+                [attr.aria-label]="t('controls.volume')"
+              />
+            </div>
+          </div>
+        }
+        <div class="more-actions">
+          <button
+            type="button"
+            class="more-action wake-lock-toggle"
+            role="switch"
+            [attr.aria-checked]="keepAwakeEnabled()"
+            (click)="toggleKeepAwake()"
+          >
+            <span class="material-icons" aria-hidden="true">light_mode</span>
+            <span>{{ t('wakeLock.keepOn') }}</span>
+            @if (keepAwakeEnabled()) {
+              <span class="active-check material-icons" aria-hidden="true">check</span>
+            }
+          </button>
+          <button type="button" class="more-action" (click)="openShortcutsFromMore()">
+            <span class="material-icons" aria-hidden="true">keyboard</span>
+            <span>{{ t('shortcuts.title') }}</span>
+          </button>
+          <button type="button" class="more-action" (click)="openBackgroundFromMore()">
+            <span class="material-icons">image</span>
+            <span>{{ t('header.background') }}</span>
+          </button>
+          <button type="button" class="more-action" (click)="openBatchFromMore()">
+            <span class="material-icons">playlist_add</span>
+            <span>{{ t('batch.title') }}</span>
+          </button>
+          @if ((canInstall$ | async) || iosInstallHint) {
+            <button type="button" class="more-action" (click)="installFromMore()">
+              <span class="material-icons">download</span>
+              <span>{{ t('common.install') }}</span>
+            </button>
+          }
+          <button type="button" class="more-action" (click)="changeFolderFromMore()">
+            <span class="material-icons">folder_open</span>
+            <span>{{ t('fileloader.changeFolder') }}</span>
+          </button>
+          <button type="button" class="more-action" (click)="refreshFolderFromMore()">
+            <span class="material-icons">sync</span>
+            <span>{{ t('fileloader.refresh') }}</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (shortcutsOpen()) {
+    <div class="shortcuts-backdrop" (click)="closeShortcuts()">
+      <section
+        class="shortcuts-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-title"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="more-head">
+          <h2 id="shortcuts-title" class="shortcuts-title">{{ t('shortcuts.title') }}</h2>
+          <button
+            #shortcutsClose
+            type="button"
+            class="more-close"
+            (click)="closeShortcuts()"
+            [title]="t('header.close')"
+            [attr.aria-label]="t('header.close')"
+          >
+            <span class="material-icons">close</span>
+          </button>
+        </div>
+        <dl class="shortcuts-list">
+          @for (item of shortcutHelp; track item.labelKey) {
+            <div class="shortcut-row">
+              <dt><kbd>{{ item.keys }}</kbd></dt>
+              <dd>{{ t(item.labelKey) }}</dd>
+            </div>
+          }
+        </dl>
+      </section>
+    </div>
+  }
 
   <div class="controls-bar">
     <div class="np-wrap">
@@ -116,38 +294,83 @@
     <div class="mode-row">
       @for (m of modes; track m.value) {
         <button
+          type="button"
           class="mode-btn"
           [class.active]="(playMode$ | async) === m.value"
+          [attr.aria-pressed]="(playMode$ | async) === m.value"
           (click)="setMode(m.value)"
           [title]="t(m.labelKey)"
         >
           <span class="material-icons">{{ m.icon }}</span>
+          @if ((playMode$ | async) === m.value) {
+            <span class="active-check material-icons" aria-hidden="true">check</span>
+          }
         </button>
       }
     </div>
 
     <div class="progress-row">
       <span class="time">{{ formatTime(currentTime$ | async) }}</span>
-      <div class="seekbar" (click)="seek($event)">
-        <div class="seek-fill" [style.width.%]="progress()"></div>
-        <div class="seek-thumb" [style.left.%]="progress()"></div>
-      </div>
+      <app-seek-bar />
       <span class="time">{{ formatTime(duration$ | async) }}</span>
     </div>
 
-    <div class="vol-wrap">
-      <span class="vol-icon material-icons">volume_up</span>
-      <input
-        type="range"
-        min="0"
-        max="1"
-        step="0.01"
-        [value]="(volume$ | async) ?? 0.8"
-        (input)="setVolume($event)"
-        class="vol-slider"
-      />
-    </div>
+    @if (!isCompact() && volumeAdjustable()) {
+      <div class="vol-wrap">
+        <button
+          type="button"
+          class="mute-btn"
+          (click)="toggleMute()"
+          [title]="muted() ? t('controls.unmute') : t('controls.mute')"
+          [attr.aria-label]="muted() ? t('controls.unmute') : t('controls.mute')"
+          [attr.aria-pressed]="muted()"
+        >
+          <span class="material-icons" aria-hidden="true">{{ muted() ? 'volume_off' : 'volume_up' }}</span>
+        </button>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          [value]="(volume$ | async) ?? 0.8"
+          (input)="setVolume($event)"
+          class="vol-slider"
+          [attr.aria-label]="t('controls.volume')"
+        />
+      </div>
+    }
   </div>
+
+  @if (resumeOffer(); as offer) {
+    <div class="resume-notice" role="status">
+      <span class="material-icons" aria-hidden="true">history</span>
+      <span class="resume-text">
+        {{
+          t('resume.offer', {
+            title: offer.song.title || offer.song.fileName,
+            time: formatResumeTime(offer.seconds),
+          })
+        }}
+      </span>
+      <div class="resume-actions">
+        <button
+          type="button"
+          class="resume-continue"
+          (click)="continueResume()"
+        >
+          <span class="material-icons" aria-hidden="true">play_arrow</span>
+          {{ t('resume.continue') }}
+        </button>
+        <button
+          type="button"
+          class="resume-dismiss"
+          (click)="dismissResume()"
+        >
+          {{ t('resume.dismiss') }}
+        </button>
+      </div>
+    </div>
+  }
 
   <main class="main" [class.is-mobile]="isMobile()">
     <div class="view-switch" role="tablist" [attr.aria-label]="t('tabs.list')">
@@ -180,77 +403,146 @@
         [attr.aria-hidden]="mainView() !== 'library'"
         [attr.inert]="mainView() !== 'library' ? '' : null"
       >
-        <app-song-list (collapse)="setMainView('player')" />
+        <app-song-list
+          #songList
+          [catalogState]="catalogState()"
+          (collapse)="setMainView('player')"
+          (chooseFolder)="chooseFolderFromEmpty()"
+          (reauthorizeFolder)="reauthorizeFolder()"
+        />
       </section>
 
       <section
         class="view-page player-page"
+        [class.tablet-stacked]="isTabletNarrow()"
         role="tabpanel"
         [attr.aria-hidden]="mainView() !== 'player'"
         [attr.inert]="mainView() !== 'player' ? '' : null"
       >
+        <div class="mobile-tabs" role="tablist" [attr.aria-label]="t('tabs.player')">
+          <button
+            type="button"
+            role="tab"
+            class="mob-tab"
+            [class.active]="mobilePanel() === 'lyrics'"
+            [attr.aria-selected]="mobilePanel() === 'lyrics'"
+            (click)="setMobilePanel('lyrics')"
+          >
+            <span class="material-icons" aria-hidden="true">lyrics</span>
+            <span class="mob-tab-label">{{ t('tabs.lyrics') }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="mob-tab"
+            [class.active]="mobilePanel() === 'viz'"
+            [attr.aria-selected]="mobilePanel() === 'viz'"
+            (click)="setMobilePanel('viz')"
+          >
+            <span class="material-icons" aria-hidden="true">album</span>
+            <span class="mob-tab-label">{{ t('tabs.viz') }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="mob-tab"
+            [class.active]="mobilePanel() === 'list'"
+            [attr.aria-selected]="mobilePanel() === 'list'"
+            (click)="setMobilePanel('list')"
+          >
+            <span class="material-icons" aria-hidden="true">queue_music</span>
+            <span class="mob-tab-label">{{ t('tabs.queue') }}</span>
+          </button>
+        </div>
+
         <section
+          id="player-queue-panel"
           class="panel panel-queue"
-          [style.flex-basis.%]="isMobile() ? null : listWidth()"
+          [class.hidden]="isMobile() ? mobilePanel() !== 'list' : isTablet() && !tabletQueueOpen()"
+          [style.flex-basis.%]="isMobile() || isTablet() ? null : listWidth()"
         >
-          <app-queue-panel />
+          <app-queue-panel
+            [dismissible]="isTablet()"
+            (dismiss)="closeTabletQueue()"
+          />
         </section>
 
-        @if (!isMobile()) {
+        @if (!isMobile() && !isTablet() && !isTouch()) {
           <div
             class="resize-handle"
             role="separator"
+            tabindex="0"
             [attr.aria-label]="t('queue.title')"
             (pointerdown)="startResize(0, $event)"
+            (keydown)="onResizeKeydown(0, $event)"
             (dblclick)="resetPanels($event)"
           ></div>
         }
 
         <section
           class="panel panel-lyrics"
-          [style.flex-basis.%]="isMobile() ? null : lyricsWidth()"
+          [class.hidden]="isMobile() && mobilePanel() !== 'lyrics'"
+          [style.flex-basis.%]="isMobile() || isTablet() ? null : lyricsWidth()"
         >
-          <app-lyrics-display (collapse)="setMainView('library')" />
+          <app-lyrics-display #lyricsDisplay (collapse)="setMainView('library')" />
         </section>
 
-        @if (!isMobile()) {
+        @if (!isMobile() && !isTablet() && !isTouch()) {
           <div
             class="resize-handle"
             role="separator"
+            tabindex="0"
             [attr.aria-label]="t('lyrics.title')"
             (pointerdown)="startResize(1, $event)"
+            (keydown)="onResizeKeydown(1, $event)"
             (dblclick)="resetPanels($event)"
           ></div>
         }
 
-        <section class="panel panel-viz">
+        <section
+          class="panel panel-viz"
+          [class.hidden]="isMobile() && mobilePanel() !== 'viz'"
+        >
           <div class="right-panel-switch" role="tablist" [attr.aria-label]="t('karaoke.tab')">
             <button
               type="button"
               role="tab"
               class="right-tab"
+              [disabled]="isMobile()"
               [class.active]="rightPanel() === 'viz'"
               [attr.aria-selected]="rightPanel() === 'viz'"
               (click)="setRightPanel('viz')"
             >
-              <span class="material-icons">graphic_eq</span>
+              <span class="material-icons" aria-hidden="true">graphic_eq</span>
               <span>{{ t('karaoke.tabViz') }}</span>
             </button>
             <button
               type="button"
               role="tab"
               class="right-tab"
+              [disabled]="isMobile()"
               [class.active]="rightPanel() === 'karaoke'"
               [attr.aria-selected]="rightPanel() === 'karaoke'"
               (click)="setRightPanel('karaoke')"
             >
-              <span class="material-icons">mic</span>
+              <span class="material-icons" aria-hidden="true">mic</span>
               <span>{{ t('karaoke.tab') }}</span>
+            </button>
+            <button
+              type="button"
+              class="queue-toggle"
+              [attr.aria-expanded]="tabletQueueOpen()"
+              aria-controls="player-queue-panel"
+              [title]="t('queue.title')"
+              (click)="toggleTabletQueue()"
+            >
+              <span class="material-icons" aria-hidden="true">queue_music</span>
+              <span>{{ t('tabs.queue') }}</span>
             </button>
           </div>
           <div class="right-panel-body">
-            <app-spectrogram [hidden]="rightPanel() !== 'viz'" />
-            <app-karaoke-panel [hidden]="rightPanel() !== 'karaoke'" />
+            <app-spectrogram #spectrogram [hidden]="!isMobile() && rightPanel() !== 'viz'" />
+            <app-karaoke-panel [hidden]="isMobile() || rightPanel() !== 'karaoke'" />
           </div>
         </section>
       </section>

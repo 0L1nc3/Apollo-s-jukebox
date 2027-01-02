@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, HostListener } from '@angular/core';
+import { Component, inject, input, signal, computed, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ISongRepository } from '../../interfaces/song-repository.interface';
@@ -26,8 +26,10 @@ import { readEmbeddedLyrics } from '../../utils/embedded-lyrics';
   imports: [CommonModule],
   templateUrl: 'lyrics-batch-embed.component.html',
   styleUrls: ['lyrics-batch-embed.component.scss'],
+  host: { '[class.no-trigger]': '!showTrigger()' },
 })
 export class LyricsBatchEmbedComponent {
+  readonly showTrigger = input(true);
   private songRepo = inject<ISongRepository>(SONG_REPOSITORY);
   private lyricsService = inject<ILyricsService>(LYRICS_SERVICE);
   private persistence = inject<IPersistenceStore>(PERSISTENCE_STORE);
@@ -131,7 +133,7 @@ export class LyricsBatchEmbedComponent {
     return song.lyricsRaw ?? '';
   }
 
-  protected openModal(): void {
+  openModal(): void {
     this.editingId.set(null);
     this.pickerLoading.set(false);
     this.pickerError.set(false);

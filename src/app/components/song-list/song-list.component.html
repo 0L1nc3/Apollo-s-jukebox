@@ -1,4 +1,28 @@
-<div class="song-list">
+<div class="song-list" [class.mobile]="isMobile()">
+  <ng-template #emptyState>
+    <div class="empty-state">
+      @if (catalogState() === 'permissionLost') {
+        <span class="empty-text">{{ i18n.t('songlist.permissionLost') }}</span>
+        <button
+          type="button"
+          class="empty-action"
+          (click)="reauthorizeFolder.emit()"
+        >
+          {{ i18n.t('fileloader.reauthorize') }}
+        </button>
+      } @else if (catalogState() === 'noAudio') {
+        <span class="empty-text">{{ i18n.t('fileloader.noCompatibleAudio') }}</span>
+        <button type="button" class="empty-action" (click)="chooseFolder.emit()">
+          {{ i18n.t('fileloader.chooseFolder') }}
+        </button>
+      } @else {
+        <span class="empty-text">{{ i18n.t('songlist.emptyNoSongs') }}</span>
+        <button type="button" class="empty-action" (click)="chooseFolder.emit()">
+          {{ i18n.t('fileloader.chooseFolder') }}
+        </button>
+      }
+    </div>
+  </ng-template>
   <div class="list-header">
     <button
       type="button"
@@ -91,12 +115,25 @@
       <div class="search-box">
         <span class="search-icon material-icons">search</span>
         <input
+          #searchInput
           type="text"
           [placeholder]="i18n.t('songlist.searchPlaceholder')"
+          [attr.aria-label]="i18n.t('songlist.search')"
           [(ngModel)]="searchTerm"
           (ngModelChange)="onSearch()"
           class="search-input"
         />
+        @if (searchTerm) {
+          <button
+            type="button"
+            class="search-clear"
+            (click)="clearSearch()"
+            [title]="i18n.t('songlist.clearSearch')"
+            [attr.aria-label]="i18n.t('songlist.clearSearch')"
+          >
+            <span class="material-icons" aria-hidden="true">close</span>
+          </button>
+        }
       </div>
     </div>
   </div>
@@ -160,13 +197,13 @@
             </span>
           </div>
         } @empty {
-          <p class="grid-empty">
+          <div class="grid-empty">
             @if (searchTerm) {
-              {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
+              <span class="empty-text">{{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}</span>
             } @else {
-              {{ i18n.t('songlist.emptyNoSongs') }}
+              <ng-container [ngTemplateOutlet]="emptyState" />
             }
-          </p>
+          </div>
         }
       </div>
     </div>
@@ -192,8 +229,10 @@
           @if (groupMode() === 'none') {
             @for (song of filteredSongs$ | async; track song.id; let i = $index) {
               <tr
-                (dblclick)="play(song)"
+                (click)="onRowClick(song, $event)"
+                (dblclick)="onRowDoubleClick(song)"
                 [class.active]="activeId === song.id"
+                [attr.aria-current]="activeId === song.id ? 'true' : null"
               >
                 <td class="num">{{ i + 1 }}</td>
                 @for (col of visibleColumns(); track col) {
@@ -210,6 +249,15 @@
                     }
                   </td>
                 }
+                <td class="mobile-cell">
+                  <span class="mobile-title">
+                    @if (activeId === song.id) {
+                      <span class="material-icons mobile-active-icon" aria-hidden="true">graphic_eq</span>
+                    }
+                    {{ song.title || song.fileName }}
+                  </span>
+                  <span class="mobile-meta">{{ songMeta(song) }}</span>
+                </td>
                 <td class="actions">
                   <button
                     type="button"
@@ -237,7 +285,7 @@
                   @if (searchTerm) {
                     {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
                   } @else {
-                    {{ i18n.t('songlist.emptyNoSongs') }}
+                    <ng-container [ngTemplateOutlet]="emptyState" />
                   }
                 </td>
               </tr>
@@ -298,8 +346,10 @@
                 @if (activeGroupId() === group.id || (!activeGroupId() && !isMobile() && !isGroupCollapsed(group.id))) {
                   @for (song of group.songs; track song.id; let i = $index) {
                     <tr
-                      (dblclick)="play(song, group.songs)"
+                      (click)="onRowClick(song, $event, group.songs)"
+                      (dblclick)="onRowDoubleClick(song, group.songs)"
                       [class.active]="activeId === song.id"
+                      [attr.aria-current]="activeId === song.id ? 'true' : null"
                     >
                       <td class="num">{{ i + 1 }}</td>
                       @for (col of visibleColumns(); track col) {
@@ -316,6 +366,15 @@
                           }
                         </td>
                       }
+                      <td class="mobile-cell">
+                        <span class="mobile-title">
+                          @if (activeId === song.id) {
+                            <span class="material-icons mobile-active-icon" aria-hidden="true">graphic_eq</span>
+                          }
+                          {{ song.title || song.fileName }}
+                        </span>
+                        <span class="mobile-meta">{{ songMeta(song) }}</span>
+                      </td>
                       <td class="actions">
                         <button
                           type="button"
@@ -346,7 +405,7 @@
                   @if (searchTerm) {
                     {{ i18n.t('songlist.emptyResults', { query: searchTerm }) }}
                   } @else {
-                    {{ i18n.t('songlist.emptyNoSongs') }}
+                    <ng-container [ngTemplateOutlet]="emptyState" />
                   }
                 </td>
               </tr>

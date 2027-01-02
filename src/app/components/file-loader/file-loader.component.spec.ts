@@ -121,6 +121,9 @@ describe('FileLoaderComponent', () => {
     await Promise.resolve();
     expect(catalog.buildSongsFromFiles).toHaveBeenCalled();
     expect(persistence.saveFolder).toHaveBeenCalled();
+    const savedFolder = persistence.saveFolder.calls.mostRecent().args[0];
+    expect(savedFolder.catalog.map((entry: any) => entry.id)).toEqual(['a', 'b']);
+    expect(savedFolder.handle).toBeUndefined();
     expect(songRepo.setSongs).toHaveBeenCalled();
     expect(component.loadedCount()).toBe(2);
   });
@@ -129,6 +132,69 @@ describe('FileLoaderComponent', () => {
     const event = { target: { files: [], value: '' } } as unknown as Event;
     component.onFilesSelected(event);
     expect(catalog.buildSongsFromFiles).not.toHaveBeenCalled();
+  });
+
+  it('renders a compact folder summary without desktop folder buttons', async () => {
+    persistence.loadFolder.and.resolveTo(folder);
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains('compact')).toBeTrue();
+    expect(host.querySelector('.folder-compact')).not.toBeNull();
+    expect(host.querySelector('.folder-info')).toBeNull();
+    expect(host.querySelector('.drop-zone')).toBeNull();
+    expect(host.querySelector('.change-btn')).toBeNull();
+    expect(host.querySelector('input[type=file][webkitdirectory]')).not.toBeNull();
+    expect(host.textContent).toContain('2');
+    expect(host.textContent).toContain('MyMusic');
+  });
+
+  it('renders compact empty state without the desktop drop-zone', () => {
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.folder-compact')?.textContent).toContain(
+      'fileloader.dropZone',
+    );
+    expect(host.querySelector('.drop-zone')).toBeNull();
+  });
+
+  it('reports a folder with no compatible audio instead of showing zero songs', async () => {
+    catalog.buildSongsFromFiles.and.returnValue([]);
+    const applied: number[] = [];
+    component.folderApplied.subscribe((n) => applied.push(n));
+    const file = new File(['x'], 'cover.jpg', { type: 'image/jpeg' });
+    component.onFilesSelected({ target: { files: [file], value: 'x' } } as unknown as Event);
+    await fixture.whenStable();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(component.noCompatibleAudio()).toBeTrue();
+    expect(applied).toEqual([0]);
+    expect(host.querySelector('.folder-info')?.textContent).toContain(
+      'fileloader.noCompatibleAudio',
+    );
+    expect(host.querySelector('.folder-info')?.textContent).not.toContain('0');
+  });
+
+  it('restores the no-compatible state on init in compact mode', async () => {
+    persistence.loadFolder.and.resolveTo({
+      id: 'default',
+      name: 'Empty',
+      catalog: [],
+    });
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(component.noCompatibleAudio()).toBeTrue();
+    expect(host.querySelector('.folder-compact')?.textContent).toContain(
+      'fileloader.noCompatibleAudio',
+    );
   });
 
   it('shows loading and notice in template', () => {

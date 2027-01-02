@@ -57,3 +57,28 @@ body::before {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover);
 }
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+[role='button']:focus-visible,
+[role='tab']:focus-visible,
+[role='slider']:focus-visible,
+[role='separator']:focus-visible {
+  outline: 2px solid var(--text-highest) !important;
+  outline-offset: 2px !important;
+}
+
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type='file']),
+  [role='button'],
+  [role='slider'],
+  [role='tab'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

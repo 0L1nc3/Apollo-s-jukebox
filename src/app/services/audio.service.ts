@@ -108,6 +108,17 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
   }
 
   play(song: Song, allSongs: Song[]): void {
+    void this.load(this.prepareQueue(song, allSongs));
+  }
+
+  loadPaused(song: Song, allSongs: Song[], startTime: number): void {
+    void this.load(this.prepareQueue(song, allSongs), {
+      autoplay: false,
+      startAt: startTime,
+    });
+  }
+
+  private prepareQueue(song: Song, allSongs: Song[]): Song {
     this.sourceSongs = allSongs.slice();
     this.manualQueue = [];
     this.currentManualEntry = null;
@@ -116,7 +127,7 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     if (this.currentIndex === -1) this.currentIndex = 0;
     this.syncQueue();
     const entry = this.autoQueue[this.currentIndex];
-    void this.load(entry ? entry.song : song);
+    return entry ? entry.song : song;
   }
 
   private buildAutoQueue(
@@ -171,7 +182,12 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     void this.load(entry.song);
   }
 
-  private async load(song: Song): Promise<void> {
+  private async load(
+    song: Song,
+    options: { autoplay?: boolean; startAt?: number } = {},
+  ): Promise<void> {
+    const autoplay = options.autoplay !== false;
+    const startAt = Math.max(0, options.startAt ?? 0);
     const generation = ++this.loadGeneration;
     this.playbackSongId = song.id;
     this.loading = true;
@@ -212,6 +228,14 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     this.audioEl.addEventListener('loadedmetadata', () => {
       this._duration.next(this.audioEl!.duration);
       if (!song.duration) song.duration = this.audioEl!.duration;
+      if (!autoplay) {
+        const duration = this.audioEl!.duration;
+        const target = Number.isFinite(duration)
+          ? Math.min(startAt, duration)
+          : startAt;
+        this.audioEl!.currentTime = Math.max(0, target);
+        this._currentTime.next(this.audioEl!.currentTime);
+      }
     });
 
     this.audioEl.addEventListener('timeupdate', () => {
@@ -226,9 +250,19 @@ export class AudioService implements OnDestroy, IAudioPlayer, IPlaybackOrchestra
     });
 
     this.previousSong = song;
+    if (!autoplay) {
+      this._isPlaying.next(false);
+      this._currentSong.next(song);
+      this._currentTime.next(startAt);
+      this.syncQueue();
+      this.setupMediaSession(song);
+      void this.enrich(song, file);
+      return;
+    }
     this.audioEl.play().then(() => {
       this._isPlaying.next(true);
       this._currentSong.next(song);
+      this._currentTime.next(0);
       this.syncQueue();
       this.startAnalysis();
       this.setupMediaSession(song);

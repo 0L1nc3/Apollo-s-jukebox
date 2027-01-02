@@ -1,6 +1,9 @@
 :host {
   display: inline-flex;
 }
+:host(.no-trigger) {
+  display: contents;
+}
 
 .batch-btn {
   display: inline-flex;
@@ -103,7 +106,11 @@
 .seg button.active {
   background: var(--brand);
   color: var(--brand-contrast);
-  box-shadow: inset 0 0 0 1px var(--glow-brand-strong);
+  box-shadow: inset 0 0 0 1px var(--text-highest);
+}
+.seg button.active::before {
+  content: '✓';
+  margin-right: 0.25rem;
 }
 
 .filter-row select,

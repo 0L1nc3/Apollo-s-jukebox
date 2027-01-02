@@ -20,8 +20,9 @@ import { IPreferencesService } from '../interfaces/preferences.interface';
 import { GroupMode, GroupView } from '../models/group.model';
 import { PanelLayout, sanitizePanelLayout } from '../panel-layout.util';
 import { clampCoverHeight } from '../cover-layout.util';
+import { ResumeState, isResumeState } from '../utils/resume.util';
 
-const THEMES: ThemeName[] = ['dark', 'light', 'dynamic', 'custom'];
+const THEMES: ThemeName[] = ['dark', 'light', 'dynamic'];
 const PLAY_MODES: PlayMode[] = ['sequential', 'random', 'loop', 'loop-one'];
 const SORT_FIELDS: SortField[] = ['title', 'artist', 'album', 'track', 'year', 'genre', 'duration', 'lastModified'];
 const SORT_DIRECTIONS: SortDirection[] = ['asc', 'desc'];
@@ -36,6 +37,7 @@ const KEYS = {
   customTheme: 'apollo.customTheme',
   background: 'apollo.background',
   volume: 'apollo.volume',
+  previousVolume: 'apollo.previousVolume',
   mode: 'apollo.playMode',
   sortField: 'apollo.sort.field',
   sortDirection: 'apollo.sort.direction',
@@ -47,6 +49,8 @@ const KEYS = {
   vizEnabled: 'apollo.vizEnabled',
   panelLayout: 'apollo.panelLayout',
   coverPercent: 'apollo.coverPercent',
+  resume: 'apollo.resume',
+  keepAwake: 'apollo.keepAwake',
 } as const;
 
 @Injectable({ providedIn: 'root' })
@@ -62,11 +66,13 @@ export class PreferencesService implements IPreferencesService {
 
   loadTheme(): ThemeName | null {
     const value = this.safeGet(KEYS.theme) as ThemeName | null;
+    if (value === 'custom') return 'dark';
     return value && THEMES.includes(value) ? value : null;
   }
 
   saveTheme(t: ThemeName): void {
-    this.safeSet(KEYS.theme, t);
+    const theme: ThemeName = t === 'custom' ? 'dark' : t;
+    if (THEMES.includes(theme)) this.safeSet(KEYS.theme, theme);
   }
 
   loadCustomTheme(): CustomTheme | null {
@@ -130,6 +136,19 @@ export class PreferencesService implements IPreferencesService {
 
   saveVolume(v: number): void {
     this.safeSet(KEYS.volume, String(v));
+  }
+
+  loadPreviousVolume(): number | null {
+    const raw = this.safeGet(KEYS.previousVolume);
+    if (raw === null) return null;
+    const v = Number(raw);
+    return Number.isFinite(v) && v > 0 && v <= 1 ? v : null;
+  }
+
+  savePreviousVolume(v: number): void {
+    if (Number.isFinite(v) && v > 0 && v <= 1) {
+      this.safeSet(KEYS.previousVolume, String(v));
+    }
   }
 
   loadPlayMode(): PlayMode | null {
@@ -245,6 +264,35 @@ export class PreferencesService implements IPreferencesService {
     this.safeSet(KEYS.coverPercent, String(clampCoverHeight(pct)));
   }
 
+  loadResumeState(): ResumeState | null {
+    const raw = this.safeGet(KEYS.resume);
+    if (raw === null) return null;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      return isResumeState(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  saveResumeState(state: ResumeState): void {
+    if (isResumeState(state)) {
+      this.safeSet(KEYS.resume, JSON.stringify(state));
+    }
+  }
+
+  clearResumeState(): void {
+    this.safeRemove(KEYS.resume);
+  }
+
+  loadKeepAwake(): boolean {
+    return this.safeGet(KEYS.keepAwake) === '1';
+  }
+
+  saveKeepAwake(active: boolean): void {
+    this.safeSet(KEYS.keepAwake, active ? '1' : '0');
+  }
+
   private safeGet(key: string): string | null {
     try {
       return localStorage.getItem(key);
@@ -256,6 +304,13 @@ export class PreferencesService implements IPreferencesService {
   private safeSet(key: string, value: string): void {
     try {
       localStorage.setItem(key, value);
+    } catch {
+    }
+  }
+
+  private safeRemove(key: string): void {
+    try {
+      localStorage.removeItem(key);
     } catch {
     }
   }

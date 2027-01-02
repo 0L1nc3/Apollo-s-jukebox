@@ -20,6 +20,7 @@ import {
   TRANSLATION_SERVICE,
   TRANSLATION_PROVIDER,
   UI_I18N,
+  WAKE_LOCK_SERVICE,
 } from './interfaces/tokens';
 import { AudioService } from './services/audio.service';
 import { MicInputService } from './services/mic-input.service';
@@ -41,6 +42,7 @@ import { EdgeTranslateProvider } from './services/translation/edge-translate-pro
 import { TranslationService } from './services/translation/translation.service';
 import { PwaService } from './services/pwa.service';
 import { UiI18nService } from './i18n/ui-i18n.service';
+import { WakeLockService } from './services/wake-lock.service';
 import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
@@ -69,6 +71,7 @@ export const appConfig: ApplicationConfig = {
     { provide: TRANSLATION_PROVIDER, useClass: GoogleGtxProvider, multi: true },
     { provide: TRANSLATION_PROVIDER, useClass: EdgeTranslateProvider, multi: true },
     { provide: UI_I18N, useClass: UiI18nService },
+    { provide: WAKE_LOCK_SERVICE, useExisting: WakeLockService },
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',

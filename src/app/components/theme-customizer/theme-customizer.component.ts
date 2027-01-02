@@ -12,7 +12,7 @@ import {
   customThemeBackdrops,
 } from '../../models/custom-theme.model';
 import { BackgroundConfig, DEFAULT_BACKGROUND_CONFIG } from '../../models/background.model';
-import { readableTextColor } from '../../utils/contrast.util';
+import { TEXT_CONTRAST_THRESHOLD, readableTextColor } from '../../utils/contrast.util';
 import { ICustomThemeService } from '../../interfaces/custom-theme.interface';
 import { IBackgroundService } from '../../interfaces/background.interface';
 import { IPreferencesService } from '../../interfaces/preferences.interface';
@@ -29,9 +29,11 @@ import { IUiI18nService } from '../../i18n/i18n.interface';
   standalone: true,
   templateUrl: 'theme-customizer.component.html',
   styleUrls: ['theme-customizer.component.scss'],
+  host: { '[class.no-trigger]': '!showTrigger()' },
 })
 export class ThemeCustomizerComponent {
   readonly activeTheme = input<ThemeName>('dark');
+  readonly showTrigger = input(true);
 
   private readonly service = inject<ICustomThemeService>(CUSTOM_THEME_SERVICE);
   private readonly background = inject<IBackgroundService>(BACKGROUND_SERVICE);
@@ -59,7 +61,10 @@ export class ThemeCustomizerComponent {
 
   protected readonly contrastAdjusted = computed(() => {
     const theme = this.draft();
-    return readableTextColor(customThemeBackdrops(theme), theme.text) !== theme.text;
+    return (
+      readableTextColor(customThemeBackdrops(theme), theme.text, TEXT_CONTRAST_THRESHOLD) !==
+      theme.text
+    );
   });
 
   protected readonly imageOpacityLabel = computed(() => {

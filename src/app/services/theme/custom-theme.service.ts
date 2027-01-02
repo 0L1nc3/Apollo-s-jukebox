@@ -4,7 +4,7 @@ import { IPreferencesService } from '../../interfaces/preferences.interface';
 import { ICustomThemeService } from '../../interfaces/custom-theme.interface';
 import { COLOR_PALETTE_SERVICE, PREFERENCES_SERVICE } from '../../interfaces/tokens';
 import { ColorPalette } from '../../interfaces/color-palette.interface';
-import { readableTextColor } from '../../utils/contrast.util';
+import { TEXT_CONTRAST_THRESHOLD, readableTextColor } from '../../utils/contrast.util';
 import {
   CustomTheme,
   DEFAULT_CUSTOM_THEME,
@@ -61,7 +61,7 @@ export class CustomThemeService implements ICustomThemeService {
 
   private contrastCorrectedPalette(theme: CustomTheme): ColorPalette {
     const palette = customThemeToPalette(theme);
-    const text = readableTextColor(customThemeBackdrops(theme), theme.text);
+    const text = readableTextColor(customThemeBackdrops(theme), theme.text, TEXT_CONTRAST_THRESHOLD);
     if (text !== theme.text) {
       palette.text = text;
       palette.textRgb = hexToRgbString(text);

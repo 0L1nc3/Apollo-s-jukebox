@@ -347,10 +347,12 @@ describe('SongListComponent', () => {
     fixture.detectChanges();
     const viewButtons = qa<HTMLButtonElement>(fixture.nativeElement, '.view-opt');
     expect(viewButtons.length).toBe(2);
+    expect(viewButtons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
 
     viewButtons[1].click();
     fixture.detectChanges();
     expect((component as any).groupView()).toBe('grid');
+    expect(viewButtons.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
     expect(saveGroupViewSpy).toHaveBeenCalledWith('grid');
     expect(qa(fixture.nativeElement, '.group-card').length).toBe(3);
     expect(q<HTMLElement>(fixture.nativeElement, 'table')).toBeNull();
@@ -400,6 +402,197 @@ describe('SongListComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Alpha');
   });
 
+  describe('empty and error states (U08)', () => {
+    it('offers to choose a folder when there are no songs', () => {
+      songs$.next([]);
+      fixture.componentRef.setInput('catalogState', 'noFolder');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('songlist.emptyNoSongs');
+      const chooseSpy = spyOn(component.chooseFolder, 'emit');
+      const button = q<HTMLButtonElement>(host, '.empty-action')!;
+      expect(button.textContent).toContain('fileloader.chooseFolder');
+      button.click();
+      expect(chooseSpy).toHaveBeenCalled();
+    });
+
+    it('explains when a folder has no compatible audio', () => {
+      songs$.next([]);
+      fixture.componentRef.setInput('catalogState', 'noAudio');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('fileloader.noCompatibleAudio');
+      expect(host.textContent).not.toContain('songlist.emptyNoSongs');
+      expect(host.querySelector('.empty-action')?.textContent).toContain(
+        'fileloader.chooseFolder',
+      );
+    });
+
+    it('offers to grant access again when folder permission is lost', () => {
+      songs$.next([]);
+      fixture.componentRef.setInput('catalogState', 'permissionLost');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('songlist.permissionLost');
+      const reauthSpy = spyOn(component.reauthorizeFolder, 'emit');
+      const button = q<HTMLButtonElement>(host, '.empty-action')!;
+      expect(button.textContent).toContain('fileloader.reauthorize');
+      button.click();
+      expect(reauthSpy).toHaveBeenCalled();
+    });
+
+    it('shows no notices when songs are present', () => {
+      fixture.componentRef.setInput('catalogState', 'ready');
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(qa(host, 'tbody tr').length).toBe(3);
+      expect(host.querySelector('.empty-state')).toBeNull();
+      expect(host.querySelector('.empty-action')).toBeNull();
+    });
+  });
+
+  describe('mobile list (U07)', () => {
+    it('renders two-line mobile rows with title and artist · album', () => {
+      (component as any).isMobile.set(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const list = q<HTMLElement>(host, '.song-list')!;
+      expect(list.classList.contains('mobile')).toBeTrue();
+      const rows = qa<HTMLTableRowElement>(host, 'tbody tr');
+      expect(rows.length).toBe(3);
+      const firstCell = rows[0].querySelector('.mobile-cell') as HTMLElement;
+      expect(firstCell.querySelector('.mobile-title')?.textContent).toContain('Alpha');
+      expect(firstCell.querySelector('.mobile-meta')?.textContent).toBe('Zed · One');
+      expect(rows[2].querySelector('.mobile-meta')?.textContent).toBe('— · —');
+    });
+
+    it('marks the active song in mobile rows', () => {
+      (component as any).isMobile.set(true);
+      currentSong$.next(s1);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const rows = qa<HTMLTableRowElement>(host, 'tbody tr');
+      expect(rows[0].classList.contains('active')).toBeTrue();
+      expect(rows[0].getAttribute('aria-current')).toBe('true');
+      expect(rows[0].querySelector('.mobile-active-icon')?.textContent).toBe('graphic_eq');
+      expect(rows[1].classList.contains('active')).toBeFalse();
+      expect(rows[1].getAttribute('aria-current')).toBeNull();
+    });
+
+    it('clears the search from the clear button and keeps no-results text', () => {
+      (component as any).isMobile.set(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const input = q<HTMLInputElement>(host, '.search-input')!;
+      input.value = 'zzzz';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(host.textContent).toContain('songlist.emptyResults:zzzz');
+
+      const clear = q<HTMLButtonElement>(host, '.search-clear')!;
+      expect(clear.getAttribute('aria-label')).toBe('songlist.clearSearch');
+      clear.click();
+      fixture.detectChanges();
+      expect(component.searchTerm).toBe('');
+      expect(qa(host, 'tbody tr').length).toBe(3);
+      expect(host.querySelector('.search-clear')).toBeNull();
+    });
+
+    it('keeps sorting and grouping available on mobile without table headers', () => {
+      (component as any).isMobile.set(true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const sortToggle = q<HTMLButtonElement>(host, '.sort-toggle')!;
+      sortToggle.click();
+      fixture.detectChanges();
+      const sortOption = q<HTMLButtonElement>(host, '.sort-opt')!;
+      sortOption.click();
+      expect(toggleSortSpy).toHaveBeenCalledWith('title');
+
+      const select = q<HTMLSelectElement>(host, '.group-select')!;
+      select.value = 'album';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(saveGroupModeSpy).toHaveBeenCalledWith('album');
+      expect(qa(host, 'tr.group-row').length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('touch and labels (U04)', () => {
+    const stubCoarse = (coarse: boolean): void => {
+      (window.matchMedia as jasmine.Spy).and.callFake((query: string) => ({
+        matches: query.includes('coarse') ? coarse : false,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList);
+    };
+
+    it('labels the search input for assistive technology', () => {
+      const input = q<HTMLInputElement>(fixture.nativeElement, '.search-input')!;
+      expect(input.getAttribute('aria-label')).toBe('songlist.search');
+    });
+
+    it('plays on a single tap on touch, while queueing stays isolated', () => {
+      stubCoarse(true);
+      playSpy.calls.reset();
+      addToQueueSpy.calls.reset();
+      const touchFixture = TestBed.createComponent(SongListComponent);
+      touchFixture.detectChanges();
+      const host = touchFixture.nativeElement as HTMLElement;
+
+      const queueBtn = q<HTMLButtonElement>(host, 'tbody tr .row-queue')!;
+      queueBtn.click();
+      expect(addToQueueSpy).toHaveBeenCalledWith(s1);
+      expect(playSpy).not.toHaveBeenCalled();
+
+      const row = q<HTMLTableRowElement>(host, 'tbody tr')!;
+      row.click();
+      expect(playSpy).toHaveBeenCalledTimes(1);
+      expect(playSpy.calls.mostRecent().args[0].id).toBe('1');
+      expect(playSpy.calls.mostRecent().args[1].map((x: Song) => x.id)).toEqual(['1', '2', '3']);
+
+      playSpy.calls.reset();
+      row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(playSpy).not.toHaveBeenCalled();
+      touchFixture.destroy();
+    });
+
+    it('keeps double click only for desktop pointers', () => {
+      stubCoarse(false);
+      const desktopFixture = TestBed.createComponent(SongListComponent);
+      desktopFixture.detectChanges();
+      const row = q<HTMLTableRowElement>(desktopFixture.nativeElement, 'tbody tr')!;
+      row.click();
+      expect(playSpy).not.toHaveBeenCalled();
+      row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(playSpy).toHaveBeenCalled();
+      desktopFixture.destroy();
+    });
+
+    it('uses the group song list when tapping a grouped row on touch', () => {
+      stubCoarse(true);
+      playSpy.calls.reset();
+      const touchFixture = TestBed.createComponent(SongListComponent);
+      touchFixture.detectChanges();
+      touchFixture.componentInstance.setGroupMode('album');
+      touchFixture.detectChanges();
+      const host = touchFixture.nativeElement as HTMLElement;
+      const songRow = Array.from(
+        host.querySelectorAll('tbody tr:not(.group-row)'),
+      ).find((r) => r.textContent?.includes('Alpha')) as HTMLTableRowElement;
+      songRow.click();
+      const args = playSpy.calls.mostRecent().args;
+      expect(args[0].id).toBe('1');
+      expect(args[1].map((x: Song) => x.id)).toEqual(['1']);
+      touchFixture.destroy();
+    });
+  });
+
   it('setGroupView resets navigation when changing view', () => {
     component.enterGroup('album:one|zed');
     expect((component as any).activeGroupId()).toBeTruthy();
@@ -407,4 +600,15 @@ describe('SongListComponent', () => {
     expect((component as any).activeGroupId()).toBeNull();
     expect(saveGroupViewSpy).toHaveBeenCalledWith('list');
   });
+  it('focusSearch focuses and selects the search input', () => {
+    const input = q<HTMLInputElement>(fixture.nativeElement, '.search-input')!;
+    input.value = 'abc';
+    input.focus();
+    input.blur();
+    component.focusSearch();
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(3);
+  });
+
 });

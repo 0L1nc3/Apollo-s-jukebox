@@ -5,9 +5,12 @@ import {
   OnInit,
   OnDestroy,
   signal,
+  input,
   Output,
   EventEmitter,
   HostListener,
+  ElementRef,
+  ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -78,9 +81,14 @@ export class SongListComponent implements OnInit, OnDestroy {
   protected groupMode = signal<GroupMode>(this.prefs.loadGroupMode() ?? 'none');
   protected groupView = signal<GroupView>(this.prefs.loadGroupView() ?? 'list');
   protected isMobile = signal(false);
+  protected isTouch = signal(false);
   protected activeGroupId = signal<string | null>(null);
   protected collapsedGroups = signal<ReadonlySet<string>>(new Set());
+  @ViewChild('searchInput') private searchInput?: ElementRef<HTMLInputElement>;
+  readonly catalogState = input<'ready' | 'noFolder' | 'noAudio' | 'permissionLost'>('noFolder');
   @Output() readonly collapse = new EventEmitter<void>();
+  @Output() readonly chooseFolder = new EventEmitter<void>();
+  @Output() readonly reauthorizeFolder = new EventEmitter<void>();
 
   private allSongs$ = this.songRepo.songs$;
   private search$ = new BehaviorSubject<string>(this.prefs.loadSearch());
@@ -120,6 +128,8 @@ export class SongListComponent implements OnInit, OnDestroy {
   private visibleSongs: Song[] = [];
   private mqMobile: MediaQueryList | null = null;
   private mqMobileHandler: ((e: MediaQueryListEvent) => void) | null = null;
+  private mqCoarse: MediaQueryList | null = null;
+  private mqCoarseHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
   ngOnInit(): void {
     this.searchTerm = this.prefs.loadSearch();
@@ -133,12 +143,19 @@ export class SongListComponent implements OnInit, OnDestroy {
         if (!e.matches) this.activeGroupId.set(null);
       };
       this.mqMobile.addEventListener('change', this.mqMobileHandler);
+      this.mqCoarse = window.matchMedia('(pointer: coarse)');
+      this.isTouch.set(this.mqCoarse.matches);
+      this.mqCoarseHandler = (e: MediaQueryListEvent) => this.isTouch.set(e.matches);
+      this.mqCoarse.addEventListener('change', this.mqCoarseHandler);
     }
   }
 
   ngOnDestroy(): void {
     if (this.mqMobile && this.mqMobileHandler) {
       this.mqMobile.removeEventListener('change', this.mqMobileHandler);
+    }
+    if (this.mqCoarse && this.mqCoarseHandler) {
+      this.mqCoarse.removeEventListener('change', this.mqCoarseHandler);
     }
   }
 
@@ -157,6 +174,23 @@ export class SongListComponent implements OnInit, OnDestroy {
   onSearch(): void {
     this.prefs.saveSearch(this.searchTerm);
     this.search$.next(this.searchTerm);
+  }
+
+  clearSearch(): void {
+    this.searchTerm = '';
+    this.onSearch();
+    this.searchInput?.nativeElement.focus();
+  }
+
+  focusSearch(): void {
+    const input = this.searchInput?.nativeElement;
+    if (!input) return;
+    input.focus();
+    input.select();
+  }
+
+  songMeta(song: Song): string {
+    return `${song.artist || '—'} · ${song.album || '—'}`;
   }
 
   setGroupModeFromEvent(event: Event): void {
@@ -266,6 +300,18 @@ export class SongListComponent implements OnInit, OnDestroy {
 
   playSong(song: Song, event?: Event, context?: Song[]): void {
     event?.stopPropagation();
+    this.play(song, context);
+  }
+
+  onRowClick(song: Song, event: MouseEvent, context?: Song[]): void {
+    if (!this.isTouch()) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, label')) return;
+    this.play(song, context);
+  }
+
+  onRowDoubleClick(song: Song, context?: Song[]): void {
+    if (this.isTouch()) return;
     this.play(song, context);
   }
 

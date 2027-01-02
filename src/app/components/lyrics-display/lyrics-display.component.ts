@@ -378,6 +378,11 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  openSearchEditor(): void {
+    this.openPicker();
+    this.queryEditOpen.set(true);
+  }
+
   openPicker(): void {
     const song = this.currentSong;
     if (!song || this.showPicker()) return;
@@ -465,6 +470,10 @@ export class LyricsDisplayComponent implements AfterViewInit, OnDestroy {
 
   t(key: string, params?: Record<string, string | number>): string {
     return this.i18n.t(key, params);
+  }
+
+  centerActiveLine(): void {
+    this.scrollToActive();
   }
 
   private scrollToActive(): void {

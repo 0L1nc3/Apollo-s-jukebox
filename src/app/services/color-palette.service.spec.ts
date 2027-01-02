@@ -1,5 +1,12 @@
 import { ColorPaletteService } from './color-palette.service';
 import { ColorPalette } from '../interfaces/color-palette.interface';
+import {
+  TEXT_CONTRAST_THRESHOLD,
+  contrastRatioOf,
+  minContrastOf,
+  mixHexColors,
+  rgbToHex,
+} from '../utils/contrast.util';
 
 interface Rgb {
   r: number;
@@ -212,4 +219,101 @@ describe('ColorPaletteService', () => {
       expect(dimmerLum).toBeLessThan(brandLum * 0.6);
     });
   });
+
+  describe('apply() contrast guarantees', () => {
+    const palettes: ColorPalette[] = [
+      {
+        primary: '#e03030',
+        accent: '#ff6a6a',
+        background: '#e8e8e8',
+        surface: '#f0f0f0',
+        text: '#141418',
+        brandRgb: '224, 48, 48',
+        accentRgb: '255, 106, 106',
+        bgRgb: '232, 232, 232',
+        textRgb: '20, 20, 24',
+      },
+      {
+        primary: '#ff3366',
+        accent: '#ffcc00',
+        background: '#0b0d10',
+        surface: '#111820',
+        text: '#f5f5f5',
+        brandRgb: '255, 51, 102',
+        accentRgb: '255, 204, 0',
+        bgRgb: '11, 13, 16',
+        textRgb: '245, 245, 245',
+      },
+      {
+        primary: '#777777',
+        accent: '#888888',
+        background: '#767676',
+        surface: '#808080',
+        text: '#dddddd',
+        brandRgb: '119, 119, 119',
+        accentRgb: '136, 136, 136',
+        bgRgb: '118, 118, 118',
+        textRgb: '221, 221, 221',
+      },
+    ];
+
+    afterEach(() => service.clear());
+
+    const parseRgba = (value: string): { hex: string; alpha: number } => {
+      const match = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(value);
+      if (!match) return { hex: '#000000', alpha: 0 };
+      return {
+        hex: rgbToHex({ r: +match[1], g: +match[2], b: +match[3] }),
+        alpha: match[4] === undefined ? 1 : +match[4],
+      };
+    };
+
+    const backdropsFor = (token: (name: string) => string): string[] => {
+      const stops = [...token('--bg-app').matchAll(/#[0-9a-f]{6}/gi)].map((m) => m[0]);
+      const solid = token('--bg-solid');
+      const surface = parseRgba(token('--bg-surface'));
+      const raised = parseRgba(token('--bg-raised'));
+      const values = new Set<string>([...stops, solid]);
+      for (const stop of stops) {
+        values.add(mixHexColors(stop, surface.hex, surface.alpha));
+        values.add(mixHexColors(stop, raised.hex, raised.alpha));
+      }
+      return [...values];
+    };
+
+    it('keeps text and brand tokens readable across light, dark and mid-tone palettes', () => {
+      const textTokens = [
+        '--text-highest',
+        '--text-high',
+        '--text-base',
+        '--text-soft',
+        '--text-muted',
+        '--text-dim',
+        '--text-fainter',
+        '--text-faint',
+        '--text-subtle',
+        '--brand-text',
+        '--brand-accent',
+      ];
+      for (const palette of palettes) {
+        service.apply(palette);
+        const style = getComputedStyle(document.documentElement);
+        const token = (name: string): string => style.getPropertyValue(name).trim();
+        const backdrops = backdropsFor(token);
+        expect(backdrops.length).toBeGreaterThan(2);
+        for (const name of textTokens) {
+          const value = token(name);
+          expect(value).withContext(name).toMatch(/^#[0-9a-f]{6}$/i);
+          expect(minContrastOf(value, backdrops))
+            .withContext(`${name} for ${palette.background}`)
+            .toBeGreaterThanOrEqual(TEXT_CONTRAST_THRESHOLD);
+        }
+        expect(
+          contrastRatioOf(token('--brand'), token('--brand-contrast')),
+        ).toBeGreaterThanOrEqual(TEXT_CONTRAST_THRESHOLD);
+        service.clear();
+      }
+    });
+  });
+
 });
